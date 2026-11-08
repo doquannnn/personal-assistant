@@ -8,7 +8,7 @@ Type=simple
 # NGROK_DOMAIN=<tên>.ngrok-free.app (static domain miễn phí của ngrok).
 # Authtoken nằm trong ~/.config/ngrok/ngrok.yml (tự chạy: ngrok config add-authtoken ...).
 EnvironmentFile=%h/.config/personal-assistant/tunnel.env
-ExecStart=/usr/bin/ngrok http --url=${NGROK_DOMAIN} --log=stdout --log-format=logfmt 127.0.0.1:8700
+ExecStart=%h/.local/bin/ngrok http --url=${NGROK_DOMAIN} --log=stdout --log-format=logfmt 127.0.0.1:8700
 Restart=always
 RestartSec=5
 NoNewPrivileges=true

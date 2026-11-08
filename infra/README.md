@@ -24,13 +24,15 @@ Cổng 8080 đã bị llama-server dùng, nên Caddy dùng **8700**.
 | `Caddyfile` | Serve `app/build/web` + proxy `/api/*` → `:8642` |
 | `systemd/pa-web.service` | User service chạy Caddy |
 | `systemd/pa-tunnel.service` | User service chạy `ngrok http --url=$NGROK_DOMAIN 127.0.0.1:8700` |
-| `install.sh` | Cài caddy + ngrok, cài unit, bật linger, enable service (chạy lại thoải mái) |
+| `install.sh` | Tải caddy + ngrok (binary tĩnh, vào `~/.local/bin`, không cần sudo), cài unit, bật linger, enable service (chạy lại thoải mái) |
 | `deploy.sh` | `flutter build web --release` rồi restart `pa-web` |
 
 Cấu hình riêng của máy (không commit) nằm ở `~/.config/personal-assistant/`:
 `web.env` (`PA_REPO=...`, install.sh tự ghi) và `tunnel.env` (`NGROK_DOMAIN=...`, bạn điền).
 
 ## 1. Bật API server của Hermes
+
+(Trên máy này đã bật sẵn; key lưu ở `~/.config/personal-assistant/api_key`.)
 
 Trong `~/.hermes/.env` cần có (sinh key bằng `openssl rand -hex 32`):
 
@@ -39,7 +41,12 @@ API_SERVER_ENABLED=true
 API_SERVER_KEY=<chuỗi bí mật dài>
 ```
 
-Khởi động lại Hermes rồi kiểm tra: `curl -s -H "Authorization: Bearer <key>" http://127.0.0.1:8642/v1/models`.
+Khởi động lại Hermes rồi kiểm tra:
+
+```bash
+curl -s http://127.0.0.1:8642/health
+curl -s -H "Authorization: Bearer $(cat ~/.config/personal-assistant/api_key)" http://127.0.0.1:8642/v1/models
+```
 Vì app ra Internet qua ngrok, **`API_SERVER_KEY` là lớp bảo vệ duy nhất** của agent —
 dùng key dài, ngẫu nhiên, đừng chia sẻ.
 
@@ -58,9 +65,14 @@ Chạy từ bản checkout chính của repo (không phải worktree):
 ./infra/install.sh
 ```
 
-Script cài `caddy` (apt), `ngrok` (apt repo chính thức của ngrok), copy unit vào
-`~/.config/systemd/user`, bật `loginctl enable-linger` (service chạy cả khi chưa
-đăng nhập, tự lên sau reboot), rồi enable + start `pa-web`.
+Script **không cần sudo**:
+- tải `caddy` (GitHub release chính thức, có kiểm tra SHA-512) và `ngrok` (bản v3 stable
+  chính thức) vào `~/.local/bin` — muốn cập nhật thì chạy `UPGRADE=1 ./infra/install.sh`;
+- copy unit vào `~/.config/systemd/user`;
+- bật `loginctl enable-linger` (service chạy cả khi chưa đăng nhập, tự lên sau reboot).
+  Nếu máy không cho bật linger không cần sudo, script in lệnh `sudo loginctl enable-linger $USER`
+  để bạn tự chạy;
+- enable + start `pa-web`.
 
 Script **không** tự đụng tới authtoken. Bạn tự làm:
 
@@ -94,7 +106,7 @@ nên iPhone nhận bản mới ở lần mở kế tiếp.
    (*Add to Home Screen*) → **Thêm**.
 4. Mở app từ biểu tượng trên màn hình chính. App chạy độc lập với Safari nên có thể
    hiện lại trang cảnh báo của ngrok một lần nữa → bấm **Visit Site** lần nữa.
-5. Nhập **API key** (giá trị `API_SERVER_KEY` ở bước 1) khi app hỏi.
+5. Nhập **API key** (giá trị `API_SERVER_KEY` ở bước 1, xem bằng `cat ~/.config/personal-assistant/api_key`) khi app hỏi.
 
 Trang cảnh báo của ngrok có thể xuất hiện lại sau một thời gian (cookie hết hạn);
 chỉ cần bấm **Visit Site**.
@@ -107,7 +119,10 @@ journalctl --user -u pa-web -u pa-tunnel -f
 systemctl --user restart pa-tunnel
 ```
 
-- Kiểm tra local: `curl -I http://127.0.0.1:8700/` và `curl http://127.0.0.1:8700/api/v1/models -H "Authorization: Bearer <key>"`.
+- Kiểm tra local: `curl -I http://127.0.0.1:8700/` và `curl http://127.0.0.1:8700/api/health`.
+- Client web gửi kèm header `ngrok-skip-browser-warning: 1` cho mọi request API, để fetch/SSE
+  không bao giờ nhận nhầm trang cảnh báo HTML của ngrok.
 - URL công khai/tunnel đang chạy: <https://dashboard.ngrok.com/endpoints>.
 - Đổi đường dẫn repo → chạy lại `install.sh` (nó ghi lại `web.env`).
-- Gỡ: `systemctl --user disable --now pa-web pa-tunnel` rồi xoá hai file trong `~/.config/systemd/user/`.
+- Gỡ: `systemctl --user disable --now pa-web pa-tunnel`, xoá hai file trong `~/.config/systemd/user/`
+  và `~/.local/bin/{caddy,ngrok}`.

@@ -4,54 +4,71 @@
 #
 #   ./infra/install.sh
 #
-# Chạy lại bao nhiêu lần cũng được (idempotent). Cần sudo cho apt và
-# loginctl. Script KHÔNG tự cấu hình authtoken ngrok — xem hướng dẫn cuối.
+# Không cần sudo: caddy và ngrok được tải dạng binary tĩnh (bản chính thức)
+# vào ~/.local/bin. Chạy lại bao nhiêu lần cũng được (idempotent); muốn
+# cập nhật binary thì chạy với UPGRADE=1.
+# Script KHÔNG tự cấu hình authtoken ngrok — xem hướng dẫn cuối.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+BIN_DIR="$HOME/.local/bin"
 CONF_DIR="$HOME/.config/personal-assistant"
 UNIT_DIR="$HOME/.config/systemd/user"
 WEB_ENV="$CONF_DIR/web.env"
 TUNNEL_ENV="$CONF_DIR/tunnel.env"
 NGROK_YML="$HOME/.config/ngrok/ngrok.yml"
+UPGRADE="${UPGRADE:-0}"
 
 say()  { printf '\033[1;34m▲\033[0m %s\n' "$*"; }
 warn() { printf '\033[1;33m!\033[0m %s\n' "$*"; }
+die()  { printf '\033[1;31m✗\033[0m %s\n' "$*" >&2; exit 1; }
 
 if [[ "$ROOT" == */.claude/worktrees/* ]]; then
   warn "Đang chạy từ một git worktree ($ROOT)."
   warn "Service sẽ trỏ vào worktree này; nên chạy từ bản checkout chính của repo."
 fi
 
-# ── 1. Caddy ────────────────────────────────────────────────────────────
-if command -v caddy >/dev/null; then
-  say "caddy đã có: $(caddy version | head -1)"
+case "$(uname -m)" in
+  x86_64)  ARCH=amd64 ;;
+  aarch64) ARCH=arm64 ;;
+  *) die "Kiến trúc $(uname -m) chưa được hỗ trợ" ;;
+esac
+
+TMP="$(mktemp -d)"
+trap 'rm -rf "$TMP"' EXIT
+mkdir -p "$BIN_DIR"
+
+# ── 1. Caddy (GitHub release chính thức, kiểm tra SHA-512) ──────────────
+if [[ -x "$BIN_DIR/caddy" && "$UPGRADE" != 1 ]]; then
+  say "caddy đã có: $("$BIN_DIR/caddy" version | head -1)"
 else
-  say "Cài caddy (apt)…"
-  sudo apt-get update
-  sudo apt-get install -y caddy
+  tag="$(curl -fsSLI -o /dev/null -w '%{url_effective}' \
+           https://github.com/caddyserver/caddy/releases/latest)"
+  tag="${tag##*/}"            # v2.x.y
+  ver="${tag#v}"
+  [[ "$ver" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || die "Không đọc được phiên bản Caddy mới nhất ($tag)"
+  base="https://github.com/caddyserver/caddy/releases/download/$tag"
+  tarball="caddy_${ver}_linux_${ARCH}.tar.gz"
+  say "Tải caddy $ver ($ARCH)…"
+  curl -fsSL -o "$TMP/$tarball" "$base/$tarball"
+  curl -fsSL -o "$TMP/checksums.txt" "$base/caddy_${ver}_checksums.txt"
+  (cd "$TMP" && grep " $tarball\$" checksums.txt | sha512sum -c --quiet -) \
+    || die "Checksum caddy không khớp"
+  tar -xzf "$TMP/$tarball" -C "$TMP" caddy
+  install -m 0755 "$TMP/caddy" "$BIN_DIR/caddy"
+  say "Đã cài $BIN_DIR/caddy ($("$BIN_DIR/caddy" version | head -1))"
 fi
 
-# Gói apt bật sẵn caddy.service hệ thống (cổng :80, /etc/caddy/Caddyfile).
-# Ta không dùng nó — tắt đi cho gọn (chỉ khi nó đang bật).
-if systemctl is-enabled --quiet caddy.service 2>/dev/null \
-   || systemctl is-active --quiet caddy.service 2>/dev/null; then
-  say "Tắt caddy.service hệ thống (không dùng; Caddy của dự án chạy dạng user service)…"
-  sudo systemctl disable --now caddy.service
-fi
-
-# ── 2. ngrok (apt repo chính thức) ──────────────────────────────────────
-if command -v ngrok >/dev/null; then
-  say "ngrok đã có: $(ngrok version)"
+# ── 2. ngrok (bản stable chính thức của ngrok) ──────────────────────────
+if [[ -x "$BIN_DIR/ngrok" && "$UPGRADE" != 1 ]]; then
+  say "ngrok đã có: $("$BIN_DIR/ngrok" version)"
 else
-  say "Thêm apt repo ngrok và cài ngrok…"
-  sudo install -d -m 0755 /etc/apt/keyrings
-  curl -fsSL https://ngrok-agent.s3.amazonaws.com/ngrok.asc \
-    | sudo tee /etc/apt/keyrings/ngrok.asc >/dev/null
-  echo "deb [signed-by=/etc/apt/keyrings/ngrok.asc] https://ngrok-agent.s3.amazonaws.com bookworm main" \
-    | sudo tee /etc/apt/sources.list.d/ngrok.list >/dev/null
-  sudo apt-get update
-  sudo apt-get install -y ngrok
+  say "Tải ngrok v3 stable ($ARCH)…"
+  curl -fsSL -o "$TMP/ngrok.tgz" \
+    "https://bin.equinox.io/c/bNyj1mQVY4c/ngrok-v3-stable-linux-${ARCH}.tgz"
+  tar -xzf "$TMP/ngrok.tgz" -C "$TMP" ngrok
+  install -m 0755 "$TMP/ngrok" "$BIN_DIR/ngrok"
+  say "Đã cài $BIN_DIR/ngrok ($("$BIN_DIR/ngrok" version))"
 fi
 
 # ── 3. File env ─────────────────────────────────────────────────────────
@@ -89,12 +106,17 @@ for unit in pa-web.service pa-tunnel.service; do
     changed=1
   fi
 done
-(( changed )) && systemctl --user daemon-reload
+if (( changed )); then systemctl --user daemon-reload; fi
 
 # Cho user service chạy cả khi chưa đăng nhập / sau khi reboot.
+# Bật linger cho chính mình thường không cần sudo (polkit cho phép).
 if [[ "$(loginctl show-user "$USER" -p Linger --value 2>/dev/null)" != "yes" ]]; then
-  say "Bật linger cho $USER…"
-  sudo loginctl enable-linger "$USER"
+  if loginctl enable-linger "$USER" 2>/dev/null; then
+    say "Đã bật linger cho $USER"
+  else
+    warn "Không bật được linger. Tự chạy lệnh sau để service chạy cả khi chưa đăng nhập:"
+    echo "      sudo loginctl enable-linger $USER"
+  fi
 fi
 
 # ── 5. Enable + start ───────────────────────────────────────────────────
