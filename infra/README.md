@@ -1,0 +1,113 @@
+# infra — Đưa Personal Assistant lên iPhone (PWA) qua ngrok
+
+Máy Linux này làm server. Không cần Tailscale, không cần mua tên miền:
+ngrok cấp miễn phí một **static domain** `*.ngrok-free.app` có HTTPS sẵn,
+truy cập được từ mọi nơi.
+
+```
+iPhone (Safari / PWA)
+   │  https://<tên>.ngrok-free.app
+   ▼
+ngrok cloud ──tunnel──► pa-tunnel.service (ngrok agent)
+                              │
+                              ▼
+                   pa-web.service — Caddy 127.0.0.1:8700
+                     ├─ /api/*  → Hermes API server 127.0.0.1:8642 (SSE, không buffer)
+                     └─ /*      → app/build/web (Flutter web, fallback /index.html)
+```
+
+App web và API **cùng origin** (`/api/...`) nên không cần CORS.
+Cổng 8080 đã bị llama-server dùng, nên Caddy dùng **8700**.
+
+| File | Vai trò |
+|---|---|
+| `Caddyfile` | Serve `app/build/web` + proxy `/api/*` → `:8642` |
+| `systemd/pa-web.service` | User service chạy Caddy |
+| `systemd/pa-tunnel.service` | User service chạy `ngrok http --url=$NGROK_DOMAIN 127.0.0.1:8700` |
+| `install.sh` | Cài caddy + ngrok, cài unit, bật linger, enable service (chạy lại thoải mái) |
+| `deploy.sh` | `flutter build web --release` rồi restart `pa-web` |
+
+Cấu hình riêng của máy (không commit) nằm ở `~/.config/personal-assistant/`:
+`web.env` (`PA_REPO=...`, install.sh tự ghi) và `tunnel.env` (`NGROK_DOMAIN=...`, bạn điền).
+
+## 1. Bật API server của Hermes
+
+Trong `~/.hermes/.env` cần có (sinh key bằng `openssl rand -hex 32`):
+
+```
+API_SERVER_ENABLED=true
+API_SERVER_KEY=<chuỗi bí mật dài>
+```
+
+Khởi động lại Hermes rồi kiểm tra: `curl -s -H "Authorization: Bearer <key>" http://127.0.0.1:8642/v1/models`.
+Vì app ra Internet qua ngrok, **`API_SERVER_KEY` là lớp bảo vệ duy nhất** của agent —
+dùng key dài, ngẫu nhiên, đừng chia sẻ.
+
+## 2. Đăng ký ngrok, lấy authtoken + static domain
+
+1. Đăng ký miễn phí tại <https://dashboard.ngrok.com/signup>.
+2. Lấy authtoken: <https://dashboard.ngrok.com/get-started/your-authtoken>.
+3. Lấy static domain miễn phí (mỗi tài khoản free có 1): <https://dashboard.ngrok.com/domains>
+   → dạng `ten-gi-do.ngrok-free.app`.
+
+## 3. Cài đặt
+
+Chạy từ bản checkout chính của repo (không phải worktree):
+
+```bash
+./infra/install.sh
+```
+
+Script cài `caddy` (apt), `ngrok` (apt repo chính thức của ngrok), copy unit vào
+`~/.config/systemd/user`, bật `loginctl enable-linger` (service chạy cả khi chưa
+đăng nhập, tự lên sau reboot), rồi enable + start `pa-web`.
+
+Script **không** tự đụng tới authtoken. Bạn tự làm:
+
+```bash
+ngrok config add-authtoken <AUTHTOKEN>
+```
+
+Rồi điền domain vào `~/.config/personal-assistant/tunnel.env`:
+
+```
+NGROK_DOMAIN=ten-gi-do.ngrok-free.app
+```
+
+Chạy lại `./infra/install.sh` — lần này `pa-tunnel` sẽ được enable và chạy.
+
+## 4. Build & deploy app
+
+```bash
+./infra/deploy.sh
+```
+
+Mỗi lần sửa code Flutter, chạy lại lệnh này. `index.html`, `flutter_service_worker.js`,
+`flutter_bootstrap.js`, `manifest.json` được trả về với `Cache-Control: no-cache`
+nên iPhone nhận bản mới ở lần mở kế tiếp.
+
+## 5. Cài PWA trên iPhone
+
+1. Mở **Safari** (bắt buộc Safari) → vào `https://<tên>.ngrok-free.app`.
+2. ngrok bản free hiện một trang cảnh báo trước lần truy cập đầu → bấm **Visit Site**.
+3. Bấm nút **Chia sẻ** (ô vuông có mũi tên lên) → **Thêm vào MH chính**
+   (*Add to Home Screen*) → **Thêm**.
+4. Mở app từ biểu tượng trên màn hình chính. App chạy độc lập với Safari nên có thể
+   hiện lại trang cảnh báo của ngrok một lần nữa → bấm **Visit Site** lần nữa.
+5. Nhập **API key** (giá trị `API_SERVER_KEY` ở bước 1) khi app hỏi.
+
+Trang cảnh báo của ngrok có thể xuất hiện lại sau một thời gian (cookie hết hạn);
+chỉ cần bấm **Visit Site**.
+
+## Vận hành
+
+```bash
+systemctl --user status pa-web pa-tunnel
+journalctl --user -u pa-web -u pa-tunnel -f
+systemctl --user restart pa-tunnel
+```
+
+- Kiểm tra local: `curl -I http://127.0.0.1:8700/` và `curl http://127.0.0.1:8700/api/v1/models -H "Authorization: Bearer <key>"`.
+- URL công khai/tunnel đang chạy: <https://dashboard.ngrok.com/endpoints>.
+- Đổi đường dẫn repo → chạy lại `install.sh` (nó ghi lại `web.env`).
+- Gỡ: `systemctl --user disable --now pa-web pa-tunnel` rồi xoá hai file trong `~/.config/systemd/user/`.
