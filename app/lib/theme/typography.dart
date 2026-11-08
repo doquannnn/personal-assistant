@@ -1,0 +1,66 @@
+import 'package:flutter/painting.dart';
+
+/// Two families only: Geist Sans for reading, Geist Mono for stamping.
+/// Both are bundled as variable fonts so the signature 450 weight works.
+abstract final class AppType {
+  static const sans = 'Geist';
+  static const mono = 'GeistMono';
+
+  static const _features = [
+    FontFeature.disable('calt'),
+    FontFeature.enable('rlig'),
+    FontFeature('ss11'),
+  ];
+
+  static TextStyle _sans(double size, double weight,
+          {double height = 1.5, double tracking = 0}) =>
+      TextStyle(
+        fontFamily: sans,
+        fontSize: size,
+        height: height,
+        letterSpacing: tracking,
+        fontWeight: _nearest(weight),
+        fontVariations: [FontVariation.weight(weight)],
+        fontFeatures: _features,
+      );
+
+  static FontWeight _nearest(double w) =>
+      FontWeight.values[((w / 100).round() - 1).clamp(0, 8)];
+
+  /// 64 / 1.0 / -0.06em — hero only.
+  static final display = _sans(64, 450, height: 1, tracking: -3.84);
+
+  /// 56 / 1.0 / -0.06em
+  static final headingLg = _sans(56, 450, height: 1, tracking: -3.36);
+
+  /// Screen titles on mobile ("Conversations"): 40 / 1.0 / -0.06em.
+  static final title = _sans(40, 450, height: 1, tracking: -2.4);
+
+  /// 30 / 1.1 / -0.05em
+  static final heading = _sans(30, 450, height: 1.1, tracking: -1.5);
+
+  static final bodyLg = _sans(17, 400, height: 1.5);
+  static final body = _sans(16, 400, height: 1.5);
+  static final bodyStrong = _sans(16, 500, height: 1.4, tracking: -0.2);
+  static final small = _sans(14, 400, height: 1.43);
+  static final caption = _sans(13, 400, height: 1.54);
+
+  /// Mono eyebrow: 11 / uppercase / 0.071em. Callers uppercase the text.
+  static final eyebrow = TextStyle(
+    fontFamily: mono,
+    fontSize: 11,
+    height: 1.5,
+    letterSpacing: 11 * 0.071,
+    fontWeight: FontWeight.w400,
+    fontVariations: const [FontVariation('wght', 400)],
+    fontFeatures: _features,
+  );
+
+  static final monoSmall = TextStyle(
+    fontFamily: mono,
+    fontSize: 12,
+    height: 1.6,
+    fontVariations: const [FontVariation('wght', 400)],
+    fontFeatures: _features,
+  );
+}
