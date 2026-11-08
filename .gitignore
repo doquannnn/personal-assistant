@@ -1,0 +1,4 @@
+.env
+.claude/
+**/.dart_tool/
+**/build/
