@@ -1,0 +1,69 @@
+#!/usr/bin/env bash
+# Chạy Flutter app trên web và tự mở trình duyệt.
+#
+#   ./dev.sh             chế độ dev: hot reload (r), hot restart (R), thoát (q / Ctrl+C)
+#   ./dev.sh --release   build release rồi serve bản tĩnh (giống production)
+#   PORT=9000 ./dev.sh   đổi cổng (mặc định 8765)
+#
+# Khi thoát (q, Ctrl+C, đóng terminal) mọi tiến trình con bị dọn sạch,
+# cổng được giải phóng.
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+APP="$ROOT/app"
+PORT="${PORT:-8765}"
+URL="http://localhost:$PORT"
+MODE="dev"
+[[ "${1:-}" == "--release" ]] && MODE="release"
+
+FLUTTER="$(command -v flutter || echo "$HOME/flutter/bin/flutter")"
+[[ -x "$FLUTTER" ]] || { echo "✗ Không tìm thấy Flutter (PATH hoặc ~/flutter)"; exit 1; }
+
+port_pids() { lsof -ti "tcp:$PORT" -sTCP:LISTEN 2>/dev/null || true; }
+
+if [[ -n "$(port_pids)" ]]; then
+  echo "✗ Cổng $PORT đang bị chiếm bởi:"
+  ps -o pid=,cmd= -p "$(port_pids | paste -sd,)"
+  read -rp "  Tắt tiến trình đó? [y/N] " ans
+  [[ "$ans" =~ ^[Yy]$ ]] || { echo "  Thử: PORT=$((PORT + 1)) ./dev.sh"; exit 1; }
+  kill $(port_pids) 2>/dev/null || true
+  sleep 0.5
+fi
+
+OPENER_PID=""
+cleanup() {
+  trap - EXIT INT TERM HUP
+  [[ -n "$OPENER_PID" ]] && kill "$OPENER_PID" 2>/dev/null || true
+  # Dọn mọi tiến trình con (flutter tool, dart compiler, http server…).
+  pkill -TERM -P $$ 2>/dev/null || true
+  sleep 0.3
+  local left; left="$(port_pids)"
+  [[ -n "$left" ]] && kill -9 $left 2>/dev/null || true
+  echo
+  echo "▲ Đã dừng, cổng $PORT đã giải phóng."
+}
+trap cleanup EXIT
+trap 'exit 130' INT TERM HUP
+
+# Đợi server sẵn sàng rồi mở trình duyệt (chạy nền).
+open_when_ready() {
+  for _ in $(seq 1 240); do
+    if curl -sf -o /dev/null "$URL"; then
+      xdg-open "$URL" >/dev/null 2>&1 || echo "▲ Mở: $URL"
+      return
+    fi
+    sleep 0.5
+  done
+}
+open_when_ready &
+OPENER_PID=$!
+
+cd "$APP"
+echo "▲ $MODE · $URL"
+
+if [[ "$MODE" == "release" ]]; then
+  "$FLUTTER" build web --release
+  python3 -m http.server "$PORT" --bind 127.0.0.1 --directory build/web
+else
+  "$FLUTTER" run -d web-server --web-hostname 127.0.0.1 --web-port "$PORT"
+fi

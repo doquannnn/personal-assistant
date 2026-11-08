@@ -1,0 +1,70 @@
+import 'dart:async';
+import 'dart:math';
+
+import 'models.dart';
+
+/// Contract the UI talks to. The real implementation will call the Hermes
+/// agent (`POST /chat` → SSE) over Tailscale; for now [MockAssistantClient]
+/// fakes conversations and token streaming so the UI flow can be designed.
+abstract class AssistantClient {
+  Future<List<Conversation>> listConversations();
+  Stream<String> send(Conversation conversation, String text);
+}
+
+class MockAssistantClient implements AssistantClient {
+  final _rng = Random(7);
+
+  @override
+  Future<List<Conversation>> listConversations() async {
+    final now = DateTime.now();
+    Conversation c(String id, String title, Duration ago, String q, String a,
+            {bool attach = false}) =>
+        Conversation(
+          id: id,
+          title: title,
+          updatedAt: now.subtract(ago),
+          hasAttachment: attach,
+          messages: [
+            Message(role: Role.user, text: q, at: now.subtract(ago)),
+            Message(role: Role.assistant, text: a, at: now.subtract(ago)),
+          ],
+        );
+
+    return [
+      c('1', 'Tóm tắt buổi sáng', const Duration(hours: 2), 'Hôm nay mình có gì?',
+          'Chào buổi sáng, Quân. Hôm nay lịch của bạn trống. Bạn còn 14 việc chưa hoàn thành trong Reminders, 3 việc đến hạn hôm nay.'),
+      c('2', 'Đổi tiền tệ', const Duration(days: 3), '¥500 là bao nhiêu tiền Việt?',
+          'Theo tỷ giá hiện tại, ¥500 xấp xỉ 84.589 ₫. Tỷ giá có thể chênh lệch tuỳ ngân hàng.',
+          attach: true),
+      c('3', 'Nhắc việc PhotoCraft', const Duration(days: 9), 'Nhắc mình review bản PhotoCraft',
+          'Đã thêm vào danh sách Reminders, hạn 18:00 thứ Sáu.', attach: true),
+      c('4', 'Cấu hình Tailscale', const Duration(days: 21), 'Làm sao cho app chỉ truy cập qua Tailscale?',
+          'Bind API server vào địa chỉ tailnet (100.x.y.z) thay vì 0.0.0.0, rồi bật ACL chỉ cho thiết bị của bạn gọi cổng 8642.'),
+      c('5', 'Câu đố trên màn hình', const Duration(days: 40), 'Cái gì của con chim nhưng lại trên cơ thể con người?',
+          'Câu trả lời là “chân chim” — những nếp nhăn nhỏ ở đuôi mắt.'),
+      c('6', 'Công thức phở bò', const Duration(days: 52), 'Nước dùng phở cần những gì?',
+          'Xương ống bò, gừng và hành nướng, quế, hồi, thảo quả, đinh hương, hạt mùi. Ninh lửa nhỏ 6–8 tiếng, hớt bọt thường xuyên.'),
+    ];
+  }
+
+  @override
+  Stream<String> send(Conversation conversation, String text) async* {
+    await Future<void>.delayed(const Duration(milliseconds: 900));
+    final reply = _replyFor(text);
+    for (final word in reply.split(' ')) {
+      await Future<void>.delayed(Duration(milliseconds: 30 + _rng.nextInt(60)));
+      yield '$word ';
+    }
+  }
+
+  String _replyFor(String text) {
+    final t = text.toLowerCase();
+    if (t.contains('thời tiết') || t.contains('weather')) {
+      return 'Hà Nội hôm nay 24°C, nhiều mây, chiều tối có thể mưa rào nhẹ. Bạn nên mang theo ô.';
+    }
+    if (t.contains('lịch') || t.contains('hôm nay')) {
+      return 'Hôm nay bạn không có sự kiện nào trên lịch. Có 3 việc đến hạn: gửi báo cáo tuần, gọi cho mẹ và gia hạn tên miền.';
+    }
+    return 'Đây là phản hồi mẫu từ client giả lập. Khi kết nối tới Hermes Agent, câu trả lời sẽ được stream trực tiếp qua SSE từ máy chủ của bạn.';
+  }
+}
