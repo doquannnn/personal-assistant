@@ -6,7 +6,6 @@
 #
 # ngrok (pa-tunnel.service) chuyển https://<domain>.ngrok-free.app → 127.0.0.1:8700.
 # Client web gọi API cùng origin qua /api/..., nên không cần CORS.
-
 {
 	# Chỉ nghe HTTP nội bộ; TLS do ngrok lo.
 	auto_https off
