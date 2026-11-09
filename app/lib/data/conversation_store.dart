@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 
 import 'assistant_client.dart';
+import 'hermes_client.dart';
 import 'models.dart';
 
 /// In-memory app state: conversation list + the one in-flight reply.
@@ -16,6 +17,10 @@ class ConversationStore extends ChangeNotifier {
   StreamSubscription<String>? _sub;
   String? streamingId;
   bool awaitingFirstToken = false;
+
+  /// Set when the server rejected the API key; the app root shows the
+  /// connect screen while this is true.
+  bool authError = false;
 
   List<Conversation> get items =>
       List.unmodifiable([..._items]..sort((a, b) => b.updatedAt.compareTo(a.updatedAt)));
@@ -57,8 +62,13 @@ class ConversationStore extends ChangeNotifier {
         notifyListeners();
       },
       onDone: _finish,
-      onError: (_) {
-        reply.text = reply.text.isEmpty ? 'Không kết nối được tới trợ lý.' : reply.text;
+      onError: (Object e) {
+        if (e is AuthRequired) {
+          authError = true;
+          reply.text = 'API key không hợp lệ hoặc chưa nhập. Hãy nhập lại key.';
+        } else if (reply.text.isEmpty) {
+          reply.text = 'Không kết nối được tới trợ lý.';
+        }
         _finish();
       },
     );
@@ -71,7 +81,13 @@ class ConversationStore extends ChangeNotifier {
     _finish();
   }
 
+  void clearAuthError() {
+    authError = false;
+    notifyListeners();
+  }
+
   void _finish() {
+    _client.saveConversations(_items);
     _sub = null;
     streamingId = null;
     awaitingFirstToken = false;

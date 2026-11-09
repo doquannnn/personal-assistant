@@ -3,15 +3,20 @@ import 'dart:math';
 
 import 'models.dart';
 
-/// Contract the UI talks to. The real implementation will call the Hermes
-/// agent (`POST /chat` → SSE) over Tailscale; for now [MockAssistantClient]
-/// fakes conversations and token streaming so the UI flow can be designed.
+/// Contract the UI talks to. [HermesAssistantClient] (hermes_client.dart)
+/// calls the real agent; [MockAssistantClient] fakes conversations and token
+/// streaming for UI work (`--dart-define=MOCK=true`).
 abstract class AssistantClient {
+  const AssistantClient();
+
   Future<List<Conversation>> listConversations();
   Stream<String> send(Conversation conversation, String text);
+
+  /// Persist the conversation list (no-op for clients that don't store).
+  Future<void> saveConversations(List<Conversation> items) async {}
 }
 
-class MockAssistantClient implements AssistantClient {
+class MockAssistantClient extends AssistantClient {
   final _rng = Random(7);
 
   @override
