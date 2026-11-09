@@ -6,7 +6,10 @@
 
   <meta charset="UTF-8">
   <meta content="IE=Edge" http-equiv="X-UA-Compatible">
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <!-- maximum-scale=1: iOS auto-zooms into text fields with font-size < 16px
+       (Flutter's hidden input) and a home-screen app never zooms back out,
+       leaving the UI enlarged and cut off. Pinch-zoom is unaffected on iOS. -->
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
   <meta name="description" content="Trợ lý cá nhân chạy trên máy chủ của bạn.">
 
   <!-- Installed to the iOS home screen: standalone, edge-to-edge. -->
