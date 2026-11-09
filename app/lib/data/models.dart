@@ -1,12 +1,16 @@
 enum Role { user, assistant }
 
 class Message {
-  Message({required this.role, required this.text, DateTime? at})
+  Message({required this.role, required this.text, DateTime? at, this.responseTime})
       : at = at ?? DateTime.now();
 
   final Role role;
   String text; // mutable while streaming
   final DateTime at;
+
+  /// Assistant only: how long the reply took, from send to the last token.
+  /// Null while streaming, or when the server didn't give enough timestamps.
+  Duration? responseTime;
 }
 
 class Conversation {

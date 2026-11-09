@@ -86,6 +86,7 @@ class HermesAssistantClient extends AssistantClient {
     final json = await _getJson(_sessions('/${Uri.encodeComponent(conversation.id)}/messages')
         .replace(queryParameters: {'limit': '500', 'order': 'latest'}));
     final out = <Message>[];
+    DateTime? askedAt;
     for (final m in (json['data'] as List).cast<Map<String, dynamic>>()) {
       final role = switch (m['role']) {
         'user' => Role.user,
@@ -96,9 +97,28 @@ class HermesAssistantClient extends AssistantClient {
       // Skip tool calls/results, session metadata and interrupted turns.
       if (role == null || content is! String || content.trim().isEmpty) continue;
       if (m['display_kind'] == 'failed_turn') continue;
-      out.add(Message(role: role, text: content, at: _time(m['timestamp'])));
+      final at = _time(m['timestamp']);
+      Duration? took;
+      if (role == Role.user) {
+        askedAt = at;
+      } else if (askedAt != null) {
+        // First reply after a question: answer time minus question time.
+        final d = at.difference(askedAt);
+        if (!d.isNegative) took = d;
+        askedAt = null;
+      }
+      out.add(Message(role: role, text: content, at: at, responseTime: took));
     }
     return out;
+  }
+
+  @override
+  Future<void> deleteConversation(Conversation conversation) async {
+    if (!conversation.remote) return;
+    final url = _sessions('/${Uri.encodeComponent(conversation.id)}');
+    final res = await _http.delete(url, headers: _headers());
+    if (res.statusCode == 404) return; // already gone (another device)
+    _check(res.statusCode, res.body, url);
   }
 
   Future<void> _create(Conversation c) async {

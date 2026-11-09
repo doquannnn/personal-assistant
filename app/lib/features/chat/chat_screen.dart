@@ -1,4 +1,7 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
+import 'package:flutter/scheduler.dart';
 
 import '../../data/conversation_store.dart';
 import '../../data/models.dart';
@@ -102,6 +105,7 @@ class _ChatScreenState extends State<ChatScreen> {
                           messages: c.messages,
                           streaming: streaming,
                           awaitingFirstToken: streaming && widget.store.awaitingFirstToken,
+                          startedAt: streaming ? widget.store.replyStartedAt : null,
                         ),
                       ),
               ),
@@ -240,12 +244,14 @@ class _Transcript extends StatelessWidget {
     required this.messages,
     required this.streaming,
     required this.awaitingFirstToken,
+    required this.startedAt,
   });
 
   final ScrollController controller;
   final List<Message> messages;
   final bool streaming;
   final bool awaitingFirstToken;
+  final DateTime? startedAt;
 
   @override
   Widget build(BuildContext context) {
@@ -267,6 +273,7 @@ class _Transcript extends StatelessWidget {
                   m,
                   thinking: isLast && awaitingFirstToken,
                   live: isLast && streaming,
+                  startedAt: isLast && streaming ? startedAt : null,
                 ),
         );
       },
@@ -302,10 +309,16 @@ class _UserMessage extends StatelessWidget {
 }
 
 class _AssistantMessage extends StatelessWidget {
-  const _AssistantMessage(this.m, {required this.thinking, required this.live});
+  const _AssistantMessage(
+    this.m, {
+    required this.thinking,
+    required this.live,
+    this.startedAt,
+  });
   final Message m;
   final bool thinking;
   final bool live;
+  final DateTime? startedAt;
 
   @override
   Widget build(BuildContext context) {
@@ -321,6 +334,13 @@ class _AssistantMessage extends StatelessWidget {
             Eyebrow(thinking ? 'Đang suy nghĩ…' : 'Trợ lý · $time'),
           ],
         ),
+        if (live && startedAt != null || m.responseTime != null) ...[
+          const SizedBox(height: 8),
+          ResponseTimeBar(
+            startedAt: live ? startedAt : null,
+            elapsed: live ? null : m.responseTime,
+          ),
+        ],
         if (!thinking) ...[
           const SizedBox(height: 8),
           SelectableText(
@@ -329,6 +349,107 @@ class _AssistantMessage extends StatelessWidget {
           ),
         ],
       ],
+    );
+  }
+}
+
+/// How long the assistant took to answer: a hairline track whose fill grows
+/// with the elapsed time (square-root scale, full at one minute) plus a mono
+/// readout. Ticks live while the reply streams ([startedAt]); otherwise shows
+/// the final [elapsed].
+class ResponseTimeBar extends StatefulWidget {
+  const ResponseTimeBar({super.key, this.startedAt, this.elapsed})
+      : assert(startedAt != null || elapsed != null);
+
+  final DateTime? startedAt;
+  final Duration? elapsed;
+
+  static const _full = Duration(minutes: 1);
+
+  /// 0.8s → "0,8s", 12.3s → "12s", 75s → "1p 15s".
+  static String format(Duration d) {
+    final ms = d.inMilliseconds;
+    if (ms < 10000) return '${(ms / 1000).toStringAsFixed(1).replaceAll('.', ',')}s';
+    if (ms < 60000) return '${(ms / 1000).round()}s';
+    final s = d.inSeconds;
+    return '${s ~/ 60}p ${(s % 60).toString().padLeft(2, '0')}s';
+  }
+
+  @override
+  State<ResponseTimeBar> createState() => _ResponseTimeBarState();
+}
+
+class _ResponseTimeBarState extends State<ResponseTimeBar>
+    with SingleTickerProviderStateMixin {
+  late final Ticker _ticker = createTicker((_) => setState(() {}));
+
+  bool get _live => widget.startedAt != null;
+
+  @override
+  void initState() {
+    super.initState();
+    if (_live) _ticker.start();
+  }
+
+  @override
+  void didUpdateWidget(ResponseTimeBar old) {
+    super.didUpdateWidget(old);
+    if (_live && !_ticker.isActive) _ticker.start();
+    if (!_live && _ticker.isActive) _ticker.stop();
+  }
+
+  @override
+  void dispose() {
+    _ticker.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    final d = _live ? DateTime.now().difference(widget.startedAt!) : widget.elapsed!;
+    final t = math.sqrt(
+      (d.inMilliseconds / ResponseTimeBar._full.inMilliseconds).clamp(0.0, 1.0),
+    );
+    final label = ResponseTimeBar.format(d);
+    return Semantics(
+      label: _live ? 'Đang phản hồi, $label' : 'Phản hồi trong $label',
+      child: ExcludeSemantics(
+        child: Row(
+          children: [
+            Expanded(
+              child: LayoutBuilder(
+                builder: (context, box) => Container(
+                  height: 2,
+                  decoration: BoxDecoration(
+                    color: p.hairline,
+                    borderRadius: BorderRadius.circular(1),
+                  ),
+                  alignment: Alignment.centerLeft,
+                  child: AnimatedContainer(
+                    // Snaps while ticking; eases in when a stored value arrives.
+                    duration: Duration(milliseconds: _live ? 0 : 400),
+                    curve: Curves.easeOutCubic,
+                    width: math.max(2, box.maxWidth * t),
+                    decoration: BoxDecoration(
+                      color: _live ? p.accent : p.textFaint,
+                      borderRadius: BorderRadius.circular(1),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(width: 10),
+            Text(
+              label,
+              style: AppType.eyebrow.copyWith(
+                color: _live ? p.accent : p.textMuted,
+                fontFeatures: const [FontFeature.tabularFigures()],
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }
