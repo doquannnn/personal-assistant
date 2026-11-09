@@ -1,0 +1,138 @@
+# infra — Đưa Personal Assistant lên iPhone (PWA) qua ngrok
+
+Máy Linux này làm server. Không cần Tailscale, không cần mua tên miền:
+ngrok cấp miễn phí một **static domain** `*.ngrok-free.app` hoặc `*.ngrok-free.dev` có HTTPS sẵn,
+truy cập được từ mọi nơi.
+
+```
+iPhone (Safari / PWA)
+   │  https://<tên>.ngrok-free.app
+   ▼
+ngrok cloud ──tunnel──► pa-tunnel.service (ngrok agent)
+                              │
+                              ▼
+                   pa-web.service — Caddy 127.0.0.1:8700
+                     ├─ /api/*  → Hermes API server 127.0.0.1:8642 (SSE, không buffer)
+                     └─ /*      → app/build/web (Flutter web, fallback /index.html)
+```
+
+App web và API **cùng origin** (`/api/...`), nhưng trình duyệt vẫn gửi header `Origin`, nên domain ngrok phải nằm trong `API_SERVER_CORS_ORIGINS` của Hermes (xem bước 1).
+Cổng 8080 đã bị llama-server dùng, nên Caddy dùng **8700**.
+
+| File | Vai trò |
+|---|---|
+| `Caddyfile` | Serve `app/build/web` + proxy `/api/*` → `:8642` |
+| `systemd/pa-web.service` | User service chạy Caddy |
+| `systemd/pa-tunnel.service` | User service chạy `ngrok http --url=$NGROK_DOMAIN 127.0.0.1:8700` |
+| `install.sh` | Tải caddy + ngrok (binary tĩnh, vào `~/.local/bin`, không cần sudo), cài unit, bật linger, enable service (chạy lại thoải mái) |
+| `autodeploy.sh` + `systemd/pa-deploy.{service,timer}` | Mỗi 2 phút kiểm tra `origin/main`; có commit mới → checkout vào thư mục deploy, build, đổi bản phục vụ |
+| `deploy.sh` | Deploy ngay, không chờ timer |
+
+Cấu hình riêng của máy (không commit) nằm ở `~/.config/personal-assistant/`:
+`web.env` (`PA_REPO=...`, install.sh tự ghi) và `tunnel.env` (`NGROK_DOMAIN=...`, bạn điền).
+
+## 1. Bật API server của Hermes
+
+(Trên máy này đã bật sẵn; key lưu ở `~/.config/personal-assistant/api_key`.)
+
+Trong `~/.hermes/.env` cần có (sinh key bằng `openssl rand -hex 32`):
+
+```
+API_SERVER_ENABLED=true
+API_SERVER_KEY=<chuỗi bí mật dài>
+# Bắt buộc: Hermes trả 403 cho request từ trình duyệt có Origin không nằm trong danh sách này.
+API_SERVER_CORS_ORIGINS=https://<tên>.ngrok-free.dev
+```
+
+Khởi động lại Hermes rồi kiểm tra:
+
+```bash
+curl -s http://127.0.0.1:8642/health
+curl -s -H "Authorization: Bearer $(cat ~/.config/personal-assistant/api_key)" http://127.0.0.1:8642/v1/models
+```
+Vì app ra Internet qua ngrok, **`API_SERVER_KEY` là lớp bảo vệ duy nhất** của agent —
+dùng key dài, ngẫu nhiên, đừng chia sẻ.
+
+## 2. Đăng ký ngrok, lấy authtoken + static domain
+
+1. Đăng ký miễn phí tại <https://dashboard.ngrok.com/signup>.
+2. Lấy authtoken: <https://dashboard.ngrok.com/get-started/your-authtoken>.
+3. Lấy static domain miễn phí (mỗi tài khoản free có 1): <https://dashboard.ngrok.com/domains>
+   → dạng `ten-gi-do.ngrok-free.app`.
+
+## 3. Cài đặt
+
+Chạy từ bất kỳ bản checkout nào của repo (bản được phục vụ là thư mục deploy riêng, xem mục 4):
+
+```bash
+./infra/install.sh
+```
+
+Script **không cần sudo**:
+- tải `caddy` (GitHub release chính thức, có kiểm tra SHA-512) và `ngrok` (bản v3 stable
+  chính thức) vào `~/.local/bin` — muốn cập nhật thì chạy `UPGRADE=1 ./infra/install.sh`;
+- copy unit vào `~/.config/systemd/user`;
+- bật `loginctl enable-linger` (service chạy cả khi chưa đăng nhập, tự lên sau reboot).
+  Nếu máy không cho bật linger không cần sudo, script in lệnh `sudo loginctl enable-linger $USER`
+  để bạn tự chạy;
+- enable + start `pa-web`.
+
+Script **không** tự đụng tới authtoken. Bạn tự làm:
+
+```bash
+ngrok config add-authtoken <AUTHTOKEN>
+```
+
+Rồi điền domain vào `~/.config/personal-assistant/tunnel.env`:
+
+```
+NGROK_DOMAIN=ten-gi-do.ngrok-free.app
+```
+
+Chạy lại `./infra/install.sh` — lần này `pa-tunnel` sẽ được enable và chạy.
+
+## 4. Deploy — tự động khi merge vào `main`
+
+Bản được phục vụ nằm ở `~/.local/share/personal-assistant/deploy`: một git worktree
+riêng (detached HEAD), **tách khỏi bản checkout bạn đang code**. `pa-deploy.timer` cứ
+2 phút chạy `git fetch origin main`; khi `main` có commit mới (ví dụ vừa merge PR trên
+GitHub) nó checkout commit đó, `flutter build web --release` ra thư mục tạm rồi đổi
+sang bản mới. Nếu `Caddyfile` đổi thì reload `pa-web`. iPhone nhận bản mới ở lần mở kế tiếp.
+
+- Chỉ đi tới: nếu `origin/main` chưa chứa bản đang chạy (PR chưa merge, hoặc main bị
+  force-push) thì giữ nguyên bản hiện tại. Ép deploy `origin/main`: `FORCE=1 ./infra/deploy.sh`.
+- Deploy ngay không chờ timer: `./infra/deploy.sh`.
+- Xem log: `journalctl --user -u pa-deploy -f`.
+- Chỉ merge vào `main` **và push lên GitHub** mới được deploy (timer đọc `origin/main`).
+- Thay đổi file unit systemd thì cần chạy lại `./infra/install.sh`.
+
+`index.html`, `flutter_service_worker.js`, `flutter_bootstrap.js`, `manifest.json` được
+trả về với `Cache-Control: no-cache` nên không bị cache bản cũ.
+
+## 5. Cài PWA trên iPhone
+
+1. Mở **Safari** (bắt buộc Safari) → vào `https://<tên>.ngrok-free.app`.
+2. ngrok bản free hiện một trang cảnh báo trước lần truy cập đầu → bấm **Visit Site**.
+3. Bấm nút **Chia sẻ** (ô vuông có mũi tên lên) → **Thêm vào MH chính**
+   (*Add to Home Screen*) → **Thêm**.
+4. Mở app từ biểu tượng trên màn hình chính. App chạy độc lập với Safari nên có thể
+   hiện lại trang cảnh báo của ngrok một lần nữa → bấm **Visit Site** lần nữa.
+5. Nhập **API key** (giá trị `API_SERVER_KEY` ở bước 1, xem bằng `cat ~/.config/personal-assistant/api_key`) khi app hỏi.
+
+Trang cảnh báo của ngrok có thể xuất hiện lại sau một thời gian (cookie hết hạn);
+chỉ cần bấm **Visit Site**.
+
+## Vận hành
+
+```bash
+systemctl --user status pa-web pa-tunnel pa-deploy.timer
+journalctl --user -u pa-web -u pa-tunnel -f
+systemctl --user restart pa-tunnel
+```
+
+- Kiểm tra local: `curl -I http://127.0.0.1:8700/` và `curl http://127.0.0.1:8700/api/health`.
+- Client web gửi kèm header `ngrok-skip-browser-warning: 1` cho mọi request API, để fetch/SSE
+  không bao giờ nhận nhầm trang cảnh báo HTML của ngrok.
+- URL công khai/tunnel đang chạy: <https://dashboard.ngrok.com/endpoints>.
+- Gỡ: `systemctl --user disable --now pa-web pa-tunnel`, xoá hai file trong `~/.config/systemd/user/`
+  và `~/.local/bin/{caddy,ngrok}`.

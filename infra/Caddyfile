@@ -1,0 +1,45 @@
+# Caddy cho Personal Assistant — serve Flutter web (PWA) + proxy API Hermes.
+#
+# Chạy bởi systemd user unit infra/systemd/pa-web.service.
+# Biến môi trường PA_REPO = đường dẫn tuyệt đối tới repo (đặt trong
+# ~/.config/personal-assistant/web.env, do infra/install.sh tạo).
+#
+# ngrok (pa-tunnel.service) chuyển https://<domain>.ngrok-free.app → 127.0.0.1:8700.
+# Client web gọi API cùng origin qua /api/..., nên không cần CORS.
+{
+	# Chỉ nghe HTTP nội bộ; TLS do ngrok lo.
+	auto_https off
+	# Admin API riêng (tránh cổng 2019 mặc định nếu có caddy hệ thống).
+	admin 127.0.0.1:2700
+}
+
+# Không ghi host trong địa chỉ site: Host header đến từ ngrok là
+# <domain>.ngrok-free.app, nên chỉ lọc theo cổng + bind 127.0.0.1.
+http://:8700 {
+	bind 127.0.0.1
+
+	# /api/v1/chat/completions → http://127.0.0.1:8642/v1/chat/completions
+	handle_path /api/* {
+		reverse_proxy 127.0.0.1:8642 {
+			# Đẩy từng chunk SSE ngay, không buffer.
+			flush_interval -1
+		}
+	}
+
+	handle {
+		root * "{$PA_REPO}/app/build/web"
+
+		# Các file quyết định phiên bản app: luôn hỏi lại server
+		# để bản deploy mới tới được iPhone.
+		@nocache path / /index.html /flutter_service_worker.js /flutter_bootstrap.js /manifest.json
+
+		# route giữ đúng thứ tự: rewrite SPA trước, rồi mới gắn header
+		# (để deep link được rewrite về /index.html cũng no-cache).
+		route {
+			try_files {path} /index.html
+			header @nocache Cache-Control "no-cache"
+			encode zstd gzip
+			file_server
+		}
+	}
+}

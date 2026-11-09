@@ -4,6 +4,7 @@
 #   ./dev.sh             chế độ dev: hot reload (r), hot restart (R), thoát (q / Ctrl+C)
 #   ./dev.sh --release   build release rồi serve bản tĩnh (giống production)
 #   PORT=9000 ./dev.sh   đổi cổng (mặc định 8765)
+#   MOCK=false ./dev.sh  gọi Hermes thật (mặc định dùng client giả lập)
 #
 # Khi thoát (q, Ctrl+C, đóng terminal) mọi tiến trình con bị dọn sạch,
 # cổng được giải phóng.
@@ -14,6 +15,7 @@ APP="$ROOT/app"
 PORT="${PORT:-8765}"
 URL="http://localhost:$PORT"
 MODE="dev"
+DEFINES=(--dart-define="MOCK=${MOCK:-true}")
 [[ "${1:-}" == "--release" ]] && MODE="release"
 
 FLUTTER="$(command -v flutter || echo "$HOME/flutter/bin/flutter")"
@@ -62,8 +64,8 @@ cd "$APP"
 echo "▲ $MODE · $URL"
 
 if [[ "$MODE" == "release" ]]; then
-  "$FLUTTER" build web --release
+  "$FLUTTER" build web --release "${DEFINES[@]}"
   python3 -m http.server "$PORT" --bind 127.0.0.1 --directory build/web
 else
-  "$FLUTTER" run -d web-server --web-hostname 127.0.0.1 --web-port "$PORT"
+  "$FLUTTER" run -d web-server --web-hostname 127.0.0.1 --web-port "$PORT" "${DEFINES[@]}"
 fi

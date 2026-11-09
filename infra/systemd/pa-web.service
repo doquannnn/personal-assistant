@@ -1,0 +1,18 @@
+[Unit]
+Description=Personal Assistant web (Caddy: Flutter web + /api proxy to Hermes :8642)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=notify
+# PA_REPO=<đường dẫn tuyệt đối tới repo>, do infra/install.sh tạo.
+EnvironmentFile=%h/.config/personal-assistant/web.env
+ExecStart=%h/.local/bin/caddy run --config "${PA_REPO}/infra/Caddyfile" --adapter caddyfile
+ExecReload=%h/.local/bin/caddy reload --config "${PA_REPO}/infra/Caddyfile" --adapter caddyfile --address 127.0.0.1:2700
+Restart=always
+RestartSec=3
+TimeoutStopSec=5s
+NoNewPrivileges=true
+
+[Install]
+WantedBy=default.target
