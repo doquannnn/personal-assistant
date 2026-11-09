@@ -16,7 +16,7 @@ ngrok cloud ──tunnel──► pa-tunnel.service (ngrok agent)
                      └─ /*      → app/build/web (Flutter web, fallback /index.html)
 ```
 
-App web và API **cùng origin** (`/api/...`) nên không cần CORS.
+App web và API **cùng origin** (`/api/...`), nhưng trình duyệt vẫn gửi header `Origin`, nên domain ngrok phải nằm trong `API_SERVER_CORS_ORIGINS` của Hermes (xem bước 1).
 Cổng 8080 đã bị llama-server dùng, nên Caddy dùng **8700**.
 
 | File | Vai trò |
