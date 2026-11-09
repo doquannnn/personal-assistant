@@ -4,7 +4,13 @@
 ┌──────────────────────────────────────────────────┐
 │ 1. CLIENT: Flutter app (iOS/Android/Web/Desktop) │
 └──────────────────────────────────────────────────┘
-                         │ HTTPS + SSE, qua Tailscale
+                         │ HTTPS + SSE, https://<tên>.ngrok-free.app
+                         ▼  Bearer API_SERVER_KEY
+┌──────────────────────────────────────────────────┐
+│ ngrok tunnel → Caddy 127.0.0.1:8700              │
+│   /api/* → :8642   ·   /* → app/build/web (PWA)  │
+└──────────────────────────────────────────────────┘
+                         │
                          ▼
 ┌──────────────────────────────────────────────────┐
 │ 2. AGENT: Máy Linux — Hermes Agent (Python)      │
@@ -19,7 +25,7 @@
 │ hoặc cloud API      │   └──────────────────────────────┘
 └─────────────────────┘
 
-5. HẠ TẦNG: Tailscale, Docker, systemd, backup
+5. HẠ TẦNG: ngrok + Caddy, Docker, systemd, backup
 ```
 
 ## Thành phần
@@ -27,11 +33,13 @@
 1. **Client — Flutter (Dart), đa nền tảng**
    - Một codebase cho iOS, Android, Web, macOS/Windows/Linux.
    - Chat UI, nhận streaming qua SSE; gọi REST cho các thao tác khác.
-   - Chỉ kết nối tới agent qua Tailscale (không public ra internet).
+   - Trên iPhone dùng dạng PWA (Safari → Thêm vào MH chính), serve từ máy Linux.
+   - Bản web gọi API cùng origin qua `/api/...` (không cần CORS); mọi request gửi
+     `Authorization: Bearer <API_SERVER_KEY>`.
 
 2. **Agent — Hermes Agent (Python)**
    - API server: FastAPI + uvicorn, cổng `8642`; endpoint chat trả SSE.
-   - Gateway: auth (token), điều phối request → vòng lặp agent (LLM ↔ tool).
+   - Gateway: auth (Bearer `API_SERVER_KEY`), điều phối request → vòng lặp agent (LLM ↔ tool).
    - `SOUL.md`: tính cách / system prompt.
    - `memories/`: bộ nhớ dài hạn của người dùng.
    - `skills/`: kỹ năng/quy trình agent dùng lại.
@@ -46,9 +54,13 @@
    - Giao tiếp với agent qua MCP (stdio cho local, HTTP cho remote).
 
 5. **Hạ tầng**
-   - Tailscale: mạng riêng client ↔ agent.
+   - ngrok (static domain miễn phí `*.ngrok-free.app`): HTTPS công khai, truy cập từ
+     mọi nơi, không cần mở cổng router hay mua tên miền.
+   - Caddy (`127.0.0.1:8700`): serve Flutter web + reverse proxy `/api/*` → Hermes `:8642`
+     (`flush_interval -1` để SSE không bị buffer).
+   - Chi tiết cài đặt: [`infra/README.md`](infra/README.md).
    - Docker: đóng gói agent, MCP servers, model.
-   - systemd: chạy nền, tự khởi động lại.
+   - systemd (user units `pa-web`, `pa-tunnel` + linger): chạy nền, tự khởi động lại.
    - Backup: định kỳ `memories/`, `SOUL.md`, `skills/`, cấu hình.
 
 ## Gợi ý cấu trúc repo
@@ -57,11 +69,13 @@
 app/          # Flutter client
 agent/        # Hermes Agent (Python): api/, core/, providers/, SOUL.md, memories/, skills/, cron/
 mcp_servers/  # calendar/, notes/, smarthome/ …
-infra/        # docker-compose, systemd units, script backup
+infra/        # Caddyfile, systemd units, install/deploy, (sau này) backup
 ```
 
 ## Nguyên tắc
 
 - Client mỏng: mọi logic AI nằm ở agent.
 - Tool mới = thêm MCP server, không sửa core agent.
-- Không lộ cổng ra internet; secrets để trong `.env`, không commit.
+- Chỉ một cửa ra Internet: ngrok → Caddy. Hermes và các dịch vụ khác chỉ nghe
+  `127.0.0.1`; `API_SERVER_KEY` là lớp bảo vệ của agent nên phải dài, ngẫu nhiên.
+- Secrets để trong `.env` / `~/.config/...`, không commit.
