@@ -1,0 +1,19 @@
+[Unit]
+Description=Personal Assistant local LLM (llama.cpp Vulkan, OpenAI API 127.0.0.1:8080)
+# Lifecycle follows Hermes: starting hermes-gateway starts this (WantedBy below),
+# stopping/restarting hermes-gateway stops/restarts this (PartOf).
+PartOf=hermes-gateway.service
+Before=hermes-gateway.service
+
+[Service]
+Type=simple
+# PA_LLM_REPO=<đường dẫn tuyệt đối tới repo>, do infra/install-llm.sh tạo.
+EnvironmentFile=%h/.config/personal-assistant/llm.env
+ExecStart=/bin/bash -c 'exec "$PA_LLM_REPO/infra/llama-server.sh"'
+Restart=on-failure
+RestartSec=5
+TimeoutStopSec=15
+NoNewPrivileges=true
+
+[Install]
+WantedBy=hermes-gateway.service
