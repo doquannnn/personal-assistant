@@ -9,11 +9,17 @@ import 'models.dart';
 abstract class AssistantClient {
   const AssistantClient();
 
+  /// Conversation list; entries may come back with [Conversation.loaded]
+  /// false, to be filled in by [loadMessages] when opened.
   Future<List<Conversation>> listConversations();
-  Stream<String> send(Conversation conversation, String text);
 
-  /// Persist the conversation list (no-op for clients that don't store).
-  Future<void> saveConversations(List<Conversation> items) async {}
+  /// Full transcript of a stored conversation.
+  Future<List<Message>> loadMessages(Conversation conversation) async =>
+      conversation.messages;
+
+  /// Streams the assistant's reply to [text]. The server stores both turns,
+  /// so every device sees the same history.
+  Stream<String> send(Conversation conversation, String text);
 }
 
 class MockAssistantClient extends AssistantClient {

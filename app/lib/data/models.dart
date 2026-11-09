@@ -16,6 +16,9 @@ class Conversation {
     required this.updatedAt,
     List<Message>? messages,
     this.hasAttachment = false,
+    this.remote = false,
+    this.loaded = true,
+    this.summary = '',
   }) : messages = messages ?? [];
 
   final String id;
@@ -24,7 +27,17 @@ class Conversation {
   final List<Message> messages;
   final bool hasAttachment;
 
+  /// True once the conversation exists on the server (Hermes session row).
+  bool remote;
+
+  /// False while [messages] hasn't been fetched from the server yet.
+  bool loaded;
+
+  /// Server-provided one-line preview, used until [messages] is loaded.
+  String summary;
+
   String get preview {
+    if (messages.isEmpty) return summary.replaceAll('\n', ' ');
     final last = messages.lastWhere(
       (m) => m.role == Role.assistant,
       orElse: () => messages.isEmpty ? Message(role: Role.user, text: '') : messages.last,

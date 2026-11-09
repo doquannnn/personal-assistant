@@ -7,6 +7,8 @@ import 'hermes_client.dart';
 import 'models.dart';
 
 /// In-memory app state: conversation list + the one in-flight reply.
+/// The server is the source of truth; [load] re-syncs (on start, on resume,
+/// when returning to the list) so every device shows the same history.
 class ConversationStore extends ChangeNotifier {
   ConversationStore(this._client);
 
@@ -25,16 +27,71 @@ class ConversationStore extends ChangeNotifier {
   List<Conversation> get items =>
       List.unmodifiable([..._items]..sort((a, b) => b.updatedAt.compareTo(a.updatedAt)));
 
+  /// Fetches the list and merges it into the existing objects, so a chat
+  /// screen holding a [Conversation] keeps seeing the same instance.
   Future<void> load() async {
-    _items
-      ..clear()
-      ..addAll(await _client.listConversations());
+    try {
+      final fresh = await _client.listConversations();
+      final byId = {for (final c in _items) c.id: c};
+      final keep = <Conversation>[];
+      for (final f in fresh) {
+        final old = byId.remove(f.id);
+        if (old == null) {
+          keep.add(f);
+          continue;
+        }
+        // Another device added turns: refetch the transcript when opened.
+        if (f.updatedAt.isAfter(old.updatedAt) && old.id != streamingId) {
+          old.loaded = f.loaded;
+        }
+        old
+          ..title = f.title
+          ..summary = f.summary
+          ..remote = true;
+        if (f.updatedAt.isAfter(old.updatedAt)) old.updatedAt = f.updatedAt;
+        keep.add(old);
+      }
+      // Local-only (not yet sent) or mid-stream conversations stay.
+      keep.addAll(byId.values.where((c) => !c.remote || c.id == streamingId));
+      _items
+        ..clear()
+        ..addAll(keep);
+    } on AuthRequired {
+      authError = true;
+    } catch (_) {
+      // Offline / server down: keep what we have.
+    }
     loading = false;
     notifyListeners();
   }
 
+  final _fetching = <String>{};
+
+  /// Fetches [c]'s transcript when not loaded yet (or always with [force]);
+  /// the cached messages stay on screen meanwhile.
+  Future<void> open(Conversation c, {bool force = false}) async {
+    if (!c.remote || c.id == streamingId || _fetching.contains(c.id)) return;
+    if (c.loaded && !force) return;
+    _fetching.add(c.id);
+    try {
+      final msgs = await _client.loadMessages(c);
+      if (c.id == streamingId) return; // a send started meanwhile
+      c.messages
+        ..clear()
+        ..addAll(msgs);
+      c.loaded = true;
+    } on AuthRequired {
+      authError = true;
+    } catch (_) {
+      c.loaded = true; // offline: show what we have instead of refetch loops
+    } finally {
+      _fetching.remove(c.id);
+    }
+    notifyListeners();
+  }
+
   Conversation create() => Conversation(
-        id: DateTime.now().microsecondsSinceEpoch.toString(),
+        id: 'pa_${DateTime.now().microsecondsSinceEpoch}',
         title: 'Hội thoại mới',
         updatedAt: DateTime.now(),
       );
@@ -87,7 +144,6 @@ class ConversationStore extends ChangeNotifier {
   }
 
   void _finish() {
-    _client.saveConversations(_items);
     _sub = null;
     streamingId = null;
     awaitingFirstToken = false;
