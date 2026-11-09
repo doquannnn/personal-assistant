@@ -1,7 +1,7 @@
 # infra — Đưa Personal Assistant lên iPhone (PWA) qua ngrok
 
 Máy Linux này làm server. Không cần Tailscale, không cần mua tên miền:
-ngrok cấp miễn phí một **static domain** `*.ngrok-free.app` có HTTPS sẵn,
+ngrok cấp miễn phí một **static domain** `*.ngrok-free.app` hoặc `*.ngrok-free.dev` có HTTPS sẵn,
 truy cập được từ mọi nơi.
 
 ```
