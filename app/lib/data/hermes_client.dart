@@ -56,7 +56,9 @@ class HermesAssistantClient extends AssistantClient {
       ..body = jsonEncode({'model': 'hermes-agent', 'stream': true, 'messages': history});
 
     final res = await _http.send(req);
-    if (res.statusCode == 401 || res.statusCode == 403) throw AuthRequired();
+    // Only 401 means a bad key; Hermes also answers 403 for a disallowed
+    // browser Origin (API_SERVER_CORS_ORIGINS), which is a server config issue.
+    if (res.statusCode == 401) throw AuthRequired();
     if (res.statusCode != 200) {
       final body = await res.stream.bytesToString();
       throw http.ClientException('HTTP ${res.statusCode}: $body', req.url);

@@ -40,6 +40,8 @@ Trong `~/.hermes/.env` cần có (sinh key bằng `openssl rand -hex 32`):
 ```
 API_SERVER_ENABLED=true
 API_SERVER_KEY=<chuỗi bí mật dài>
+# Bắt buộc: Hermes trả 403 cho request từ trình duyệt có Origin không nằm trong danh sách này.
+API_SERVER_CORS_ORIGINS=https://<tên>.ngrok-free.dev
 ```
 
 Khởi động lại Hermes rồi kiểm tra:
