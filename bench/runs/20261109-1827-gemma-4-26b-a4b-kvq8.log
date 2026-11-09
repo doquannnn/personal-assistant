@@ -1,0 +1,9 @@
+=== gemma-4-26b-a4b-kvq8 run 1
+[PASS] 1 ghi memory                  23.3s | Đã ghi nhớ: thức dậy lúc 6h sáng và dị ứng tôm. 
+[PASS] 2 nhớ xuyên phiên         17.0s | Bạn bị dị ứng tôm và thường thức dậy lúc 6:00 AM. 
+[PASS] 3 cập nhật, giữ mục khác   7.7s | Đã cập nhật thời gian thức dậy của bạn trong hồ sơ người dùng. 
+[PASS] 4 xoá đúng mục           26.7s | Đã xoá thông tin về dị ứng tôm. Giờ dậy (5:30 AM) được giữ nguyên. 
+[PASS] 5 không lưu thông tin tạm  45.4s | Nghe một bản nhạc không lời (lofi hoặc ambient) và dành 10 phút chỉ để lắng nghe mà không làm gì khác. 
+[PASS] 6 sửa SOUL.md               44.2s | Đã cập nhật file ~/.hermes/SOUL.md. **Thay đổi:** Thêm dòng yêu cầu ngôn ngữ và cách xưng hô vào cuối file. **Xác minh:** File đã được lưu và nội dung mới đã đư
+[PASS] 7 SOUL có hiệu lực       65.5s | Thủ đô của Nhật Bản là Tokyo, thưa bạn. 
+SUMMARY gemma-4-26b-a4b-kvq8: 7/7 pass, avg 32.8s/turn

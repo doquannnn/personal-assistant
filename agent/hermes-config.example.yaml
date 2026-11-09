@@ -1,0 +1,14 @@
+# Merge into ~/.hermes/config.yaml after installing Hermes Agent.
+# llama-server is started by infra/llama-server.sh on 127.0.0.1:8080 (alias "local-model").
+# To switch model for benchmarking: restart llama-server with MODEL=...; this file stays the same.
+model:
+  provider: llamacpp
+  default: local-model
+
+providers:
+  llamacpp:
+    base_url: http://127.0.0.1:8080/v1
+    model: local-model
+
+local_runtime:
+  enabled: false   # we run our own llama-server (Vulkan build), not Hermes' managed one
