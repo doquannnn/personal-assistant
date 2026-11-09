@@ -1,63 +1,81 @@
 #!/usr/bin/env bash
 # Bật toàn bộ Personal Assistant bằng một lệnh, Ctrl+C là tắt hết.
 #
-#   ./start.sh             LLM + Hermes + PWA (bản release, giống production)
-#   ./start.sh --dev       PWA ở chế độ dev (hot reload r/R, thoát q)
-#   ./start.sh --logs      kèm log của llama-server + hermes-gateway trên terminal
-#   PORT=9000 ./start.sh   đổi cổng PWA (mặc định 8765)
+#   ./start.sh             LLM + Hermes + PWA (Caddy :8700) + ngrok + auto-deploy
+#   ./start.sh --dev       thêm Flutter dev server :8765 (hot reload r/R, thoát q)
+#   ./start.sh --logs      kèm log của tất cả dịch vụ trên terminal
 #
 # Thứ tự bật:
-#   1. hermes-gateway (systemd user) -> kéo theo llama-server (WantedBy/PartOf)
-#   2. đợi llama-server :8080 và Hermes API :8642 sẵn sàng
-#   3. PWA qua ./dev.sh (chạy foreground)
-# Khi thoát (Ctrl+C, q, đóng terminal, PWA lỗi): PWA dừng, rồi stop hermes-gateway
-# -> llama-server dừng theo (PartOf), giải phóng VRAM/RAM.
-# Dịch vụ chỉ chạy qua script này: lần chạy đầu sẽ tắt tự chạy lúc boot của gateway.
+#   1. hermes-gateway -> kéo theo llama-server (WantedBy/PartOf)
+#   2. pa-web (Caddy: app/build/web + /api -> Hermes), pa-tunnel (ngrok, nếu đã
+#      cấu hình), pa-deploy.timer (tự build khi origin/main có commit mới)
+#   3. đợi các cổng sẵn sàng, in URL, rồi giữ terminal (hoặc chạy ./dev.sh với --dev)
+# Khi thoát (Ctrl+C, đóng terminal, q ở --dev): stop toàn bộ unit ở trên,
+# giải phóng cổng và VRAM/RAM của model.
+# Dịch vụ chỉ chạy qua script này: mỗi lần chạy sẽ tắt tự chạy lúc boot của các
+# unit trên (infra/install.sh có enable lại thì lần chạy sau tắt tiếp).
 set -uo pipefail   # không -e: dịch vụ chậm phản hồi chỉ cảnh báo, không dừng script
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "$ROOT/infra/lib.sh"
 
+CONF_DIR="$HOME/.config/personal-assistant"
 GATEWAY=hermes-gateway.service
 LLM=llama-server.service
+WEB=pa-web.service
+TUNNEL=pa-tunnel.service
+DEPLOY_TIMER=pa-deploy.timer
+# Unit tự chạy lúc boot nếu enable (llama-server chỉ đi theo gateway nên không cần).
+BOOT_UNITS=("$GATEWAY" "$WEB" "$TUNNEL" "$DEPLOY_TIMER")
+# Thứ tự stop: lối vào trước, model sau cùng. pa-deploy.service có thể đang build.
+STOP_UNITS=("$TUNNEL" "$DEPLOY_TIMER" pa-deploy.service "$WEB" "$GATEWAY" "$LLM")
 
-PWA_ARGS=(--release)
+DEV=0
 SHOW_LOGS=0
 for arg in "$@"; do
   case "$arg" in
-    --dev)     PWA_ARGS=() ;;
+    --dev)     DEV=1 ;;
     --logs)    SHOW_LOGS=1 ;;
     -h|--help) usage "$0"; exit 0 ;;
     *)         die "Tham số lạ: $arg (xem ./start.sh --help)" 2 ;;
   esac
 done
 
+# ngrok chỉ chạy được khi có authtoken + static domain (xem infra/README.md).
+NGROK_DOMAIN="$( [[ -f "$CONF_DIR/tunnel.env" ]] && . "$CONF_DIR/tunnel.env"; echo "${NGROK_DOMAIN:-}")"
+TUNNEL_READY=0
+[[ -n "$NGROK_DOMAIN" ]] && grep -qs '^ *authtoken:' "$HOME/.config/ngrok/ngrok.yml" && TUNNEL_READY=1
+
 LOGS_PID=""
+HOLD_PID=""
 cleanup() {
   trap - EXIT INT TERM HUP
   echo
-  [[ -n "$LOGS_PID" ]] && kill "$LOGS_PID" 2>/dev/null
-  say "Đang dừng $GATEWAY + $LLM…"
-  # Stop cả hai tường minh (PartOf đã đủ, nhưng phòng khi unit cài khác).
-  systemctl --user stop "$GATEWAY" "$LLM"
+  # Tiến trình nền của script không tương tác bỏ qua SIGINT, phải kill tay.
+  [[ -n "$LOGS_PID$HOLD_PID" ]] && kill $LOGS_PID $HOLD_PID 2>/dev/null
+  say "Đang dừng ${STOP_UNITS[*]}…"
+  systemctl --user stop "${STOP_UNITS[@]}"
   ok "Đã dừng toàn bộ dịch vụ."
 }
 trap cleanup EXIT
 trap 'exit 130' INT TERM HUP
 
-command -v tailscale >/dev/null && ! tailscale status >/dev/null 2>&1 \
-  && warn "Tailscale chưa kết nối — client ngoài máy này sẽ không gọi được agent."
+for unit in "${BOOT_UNITS[@]}"; do
+  if systemctl --user is-enabled --quiet "$unit" 2>/dev/null \
+     && systemctl --user disable --quiet "$unit"; then
+    ok "Đã tắt tự chạy lúc boot của $unit (bật lại: systemctl --user enable $unit)"
+  fi
+done
 
-if systemctl --user is-enabled --quiet "$GATEWAY" 2>/dev/null \
-   && systemctl --user disable --quiet "$GATEWAY"; then
-  ok "Đã tắt tự chạy lúc boot của $GATEWAY (bật lại: systemctl --user enable $GATEWAY)"
-fi
+START_UNITS=("$GATEWAY" "$LLM" "$WEB" "$DEPLOY_TIMER")
+(( TUNNEL_READY )) && START_UNITS+=("$TUNNEL") \
+  || warn "ngrok chưa cấu hình (authtoken/NGROK_DOMAIN) — bỏ qua $TUNNEL, xem infra/README.md mục 2."
 
-say "Bật $GATEWAY (kéo theo $LLM)…"
-systemctl --user start "$GATEWAY" "$LLM" || die "Không start được dịch vụ"
+say "Bật ${START_UNITS[*]}…"
+systemctl --user start "${START_UNITS[@]}" || die "Không start được dịch vụ"
 
 if (( SHOW_LOGS )); then
-  journalctl --user -f -n 0 -o cat -u "$GATEWAY" -u "$LLM" &
+  journalctl --user -f -n 0 -o cat $(printf -- '-u %s ' "${STOP_UNITS[@]}") &
   LOGS_PID=$!
 fi
 
@@ -66,6 +84,27 @@ wait_http "llama-server (:8080)" http://127.0.0.1:8080/health 180 \
   || warn "Xem log: journalctl --user -u $LLM -e"
 wait_http "Hermes API (:8642)" http://127.0.0.1:8642/health 60 \
   || warn "Xem log: journalctl --user -u $GATEWAY -e"
+wait_http "PWA + /api qua Caddy (:8700)" http://127.0.0.1:8700/api/health 30 \
+  || warn "Xem log: journalctl --user -u $WEB -e (chưa build? ./infra/deploy.sh)"
+if (( TUNNEL_READY )); then
+  # Header này bỏ qua trang cảnh báo của ngrok free.
+  WAIT_HTTP_HEADER="ngrok-skip-browser-warning: 1" \
+    wait_http "ngrok (https://$NGROK_DOMAIN)" "https://$NGROK_DOMAIN/api/health" 30 \
+    || warn "Xem log: journalctl --user -u $TUNNEL -e"
+fi
 
-say "Bật PWA — Ctrl+C để tắt tất cả."
-"$ROOT/dev.sh" "${PWA_ARGS[@]}"
+echo
+say "iPhone/PWA: ${NGROK_DOMAIN:+https://$NGROK_DOMAIN · }local http://127.0.0.1:8700"
+if (( DEV )); then
+  say "Bật Flutter dev server — Ctrl+C để tắt tất cả."
+  "$ROOT/dev.sh"
+else
+  say "Đang chạy — Ctrl+C để tắt tất cả."
+  # Giữ terminal tới khi có tín hiệu; wait bị ngắt ngay khi Ctrl+C.
+  if [[ -n "$LOGS_PID" ]]; then
+    wait "$LOGS_PID"
+  else
+    sleep infinity & HOLD_PID=$!
+    wait "$HOLD_PID"
+  fi
+fi

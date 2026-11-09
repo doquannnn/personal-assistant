@@ -124,6 +124,16 @@ chỉ cần bấm **Visit Site**.
 
 ## Vận hành
 
+Các dịch vụ **không tự chạy lúc boot**; bật/tắt cả cụm bằng script ở gốc repo:
+
+```bash
+./start.sh          # hermes-gateway + llama-server + pa-web + pa-tunnel + pa-deploy.timer
+                    # Ctrl+C -> stop tất cả
+```
+
+`start.sh` tự `disable` các unit trên mỗi lần chạy, nên dù `install.sh` có enable lại
+thì từ lần chạy `start.sh` kế tiếp chúng cũng không tự lên lúc boot nữa.
+
 ```bash
 systemctl --user status pa-web pa-tunnel pa-deploy.timer
 journalctl --user -u pa-web -u pa-tunnel -f
