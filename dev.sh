@@ -10,6 +10,7 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+source "$ROOT/infra/lib.sh"
 APP="$ROOT/app"
 PORT="${PORT:-8765}"
 URL="http://localhost:$PORT"
@@ -17,15 +18,15 @@ MODE="dev"
 [[ "${1:-}" == "--release" ]] && MODE="release"
 
 FLUTTER="$(command -v flutter || echo "$HOME/flutter/bin/flutter")"
-[[ -x "$FLUTTER" ]] || { echo "✗ Không tìm thấy Flutter (PATH hoặc ~/flutter)"; exit 1; }
+[[ -x "$FLUTTER" ]] || die "Không tìm thấy Flutter (PATH hoặc ~/flutter)"
 
 port_pids() { lsof -ti "tcp:$PORT" -sTCP:LISTEN 2>/dev/null || true; }
 
 if [[ -n "$(port_pids)" ]]; then
-  echo "✗ Cổng $PORT đang bị chiếm bởi:"
+  warn "Cổng $PORT đang bị chiếm bởi:"
   ps -o pid=,cmd= -p "$(port_pids | paste -sd,)"
   read -rp "  Tắt tiến trình đó? [y/N] " ans
-  [[ "$ans" =~ ^[Yy]$ ]] || { echo "  Thử: PORT=$((PORT + 1)) ./dev.sh"; exit 1; }
+  [[ "$ans" =~ ^[Yy]$ ]] || die "Thử: PORT=$((PORT + 1)) ./dev.sh"
   kill $(port_pids) 2>/dev/null || true
   sleep 0.5
 fi
@@ -40,26 +41,18 @@ cleanup() {
   local left; left="$(port_pids)"
   [[ -n "$left" ]] && kill -9 $left 2>/dev/null || true
   echo
-  echo "▲ Đã dừng, cổng $PORT đã giải phóng."
+  say "Đã dừng, cổng $PORT đã giải phóng."
 }
 trap cleanup EXIT
 trap 'exit 130' INT TERM HUP
 
-# Đợi server sẵn sàng rồi mở trình duyệt (chạy nền).
-open_when_ready() {
-  for _ in $(seq 1 240); do
-    if curl -sf -o /dev/null "$URL"; then
-      xdg-open "$URL" >/dev/null 2>&1 || echo "▲ Mở: $URL"
-      return
-    fi
-    sleep 0.5
-  done
-}
-open_when_ready &
+# Đợi server sẵn sàng rồi mở trình duyệt (chạy nền; build release có thể lâu).
+{ wait_http "PWA" "$URL" 300 >/dev/null 2>&1 \
+    && { xdg-open "$URL" >/dev/null 2>&1 || say "Mở: $URL"; }; } &
 OPENER_PID=$!
 
 cd "$APP"
-echo "▲ $MODE · $URL"
+say "$MODE · $URL"
 
 if [[ "$MODE" == "release" ]]; then
   "$FLUTTER" build web --release

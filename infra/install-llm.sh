@@ -15,8 +15,7 @@ UNIT_DIR="$HOME/.config/systemd/user"
 ENV_FILE="$CONF_DIR/llm.env"
 UNIT=llama-server.service
 
-say()  { printf '\033[1;34m▲\033[0m %s\n' "$*"; }
-warn() { printf '\033[1;33m!\033[0m %s\n' "$*"; }
+source "$ROOT/infra/lib.sh"
 
 if [[ "$ROOT" == */.claude/worktrees/* ]]; then
   warn "Đang chạy từ một git worktree ($ROOT); nên chạy từ bản checkout chính của repo."
