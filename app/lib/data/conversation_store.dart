@@ -20,6 +20,12 @@ class ConversationStore extends ChangeNotifier {
   String? streamingId;
   bool awaitingFirstToken = false;
 
+  /// The in-flight reply and when its question was sent, for the
+  /// response-time readout.
+  Message? _reply;
+  DateTime? _replyStartedAt;
+  DateTime? get replyStartedAt => _replyStartedAt;
+
   /// Set when the server rejected the API key; the app root shows the
   /// connect screen while this is true.
   bool authError = false;
@@ -104,8 +110,11 @@ class ConversationStore extends ChangeNotifier {
       c.title = _titleFrom(text);
       _items.add(c);
     }
-    c.messages.add(Message(role: Role.user, text: text));
+    final asked = DateTime.now();
+    c.messages.add(Message(role: Role.user, text: text, at: asked));
     final reply = Message(role: Role.assistant, text: '');
+    _replyStartedAt = asked;
+    _reply = reply;
     c.messages.add(reply);
     c.updatedAt = DateTime.now();
     streamingId = c.id;
@@ -143,7 +152,30 @@ class ConversationStore extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Removes [c] right away, then deletes it on the server; puts it back if
+  /// that fails, so nothing silently reappears on the next sync.
+  Future<bool> delete(Conversation c) async {
+    if (streamingId == c.id) stop();
+    final removed = _items.remove(c);
+    notifyListeners();
+    try {
+      await _client.deleteConversation(c);
+      return true;
+    } on AuthRequired {
+      authError = true;
+    } catch (_) {}
+    if (removed && !_items.contains(c)) _items.add(c);
+    notifyListeners();
+    return false;
+  }
+
   void _finish() {
+    final reply = _reply, started = _replyStartedAt;
+    if (reply != null && started != null && reply.text.trim().isNotEmpty) {
+      reply.responseTime = DateTime.now().difference(started);
+    }
+    _reply = null;
+    _replyStartedAt = null;
     _sub = null;
     streamingId = null;
     awaitingFirstToken = false;

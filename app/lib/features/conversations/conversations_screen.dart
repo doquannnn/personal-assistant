@@ -1,4 +1,7 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
+import 'package:flutter/physics.dart';
 
 import '../../data/conversation_store.dart';
 import '../../data/models.dart';
@@ -23,8 +26,12 @@ class _ConversationsScreenState extends State<ConversationsScreen> {
   final _searchFocus = FocusNode();
   bool _searching = false;
 
+  /// Id of the row currently swiped open to its delete button (one at a time).
+  final _openRow = ValueNotifier<String?>(null);
+
   @override
   void dispose() {
+    _openRow.dispose();
     _query.dispose();
     _searchFocus.dispose();
     super.dispose();
@@ -38,6 +45,16 @@ class _ConversationsScreenState extends State<ConversationsScreen> {
         ))
         // Back on the list: re-sync with other devices.
         .then((_) => widget.store.load());
+  }
+
+  Future<void> _delete(Conversation c) async {
+    if (_openRow.value == c.id) _openRow.value = null;
+    final ok = await widget.store.delete(c);
+    if (!ok && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Không xoá được hội thoại. Thử lại sau.')),
+      );
+    }
   }
 
   void _openSearch() {
@@ -93,9 +110,15 @@ class _ConversationsScreenState extends State<ConversationsScreen> {
                           padding: EdgeInsets.symmetric(horizontal: 24),
                           child: Hairline(),
                         ),
-                        itemBuilder: (_, i) => _ConversationTile(
-                          conversation: g.items[i],
-                          onTap: () => _open(g.items[i]),
+                        itemBuilder: (_, i) => SwipeToDelete(
+                          key: ValueKey(g.items[i].id),
+                          id: g.items[i].id,
+                          openRow: _openRow,
+                          onDelete: () => _delete(g.items[i]),
+                          child: _ConversationTile(
+                            conversation: g.items[i],
+                            onTap: () => _open(g.items[i]),
+                          ),
                         ),
                       ),
                     ],
@@ -171,6 +194,177 @@ class _ConversationsScreenState extends State<ConversationsScreen> {
       groups.last.items.add(c);
     }
     return groups;
+  }
+}
+
+/// Swipe right on a row: a light swipe parks it open on an X button (tap to
+/// delete); a hard fling or a drag past ~55% of the width deletes at once.
+/// Tapping a parked row, or opening another one, closes it again.
+class SwipeToDelete extends StatefulWidget {
+  const SwipeToDelete({
+    super.key,
+    required this.id,
+    required this.openRow,
+    required this.onDelete,
+    required this.child,
+  });
+
+  final String id;
+  final ValueNotifier<String?> openRow;
+  final VoidCallback onDelete;
+  final Widget child;
+
+  static const revealWidth = 76.0;
+  static const _flingVelocity = 1100.0; // px/s
+  static const _deleteFraction = 0.55;
+
+  @override
+  State<SwipeToDelete> createState() => _SwipeToDeleteState();
+}
+
+class _SwipeToDeleteState extends State<SwipeToDelete> with TickerProviderStateMixin {
+  // Offset of the row in px; driven by the drag, then animated to rest.
+  late final _slide = AnimationController.unbounded(vsync: this);
+  late final _collapse = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 220),
+    value: 1,
+  );
+  double _width = 1;
+  bool _deleting = false;
+
+  double get _dx => _slide.value;
+
+  @override
+  void initState() {
+    super.initState();
+    widget.openRow.addListener(_onOpenRow);
+  }
+
+  @override
+  void dispose() {
+    widget.openRow.removeListener(_onOpenRow);
+    _slide.dispose();
+    _collapse.dispose();
+    super.dispose();
+  }
+
+  void _onOpenRow() {
+    if (widget.openRow.value != widget.id && _dx > 0 && !_deleting) _settle(0);
+  }
+
+  void _settle(double to, {double velocity = 0}) {
+    _slide.animateWith(SpringSimulation(
+      const SpringDescription(mass: 1, stiffness: 520, damping: 42),
+      _dx,
+      to,
+      velocity,
+    ));
+  }
+
+  void _onUpdate(DragUpdateDetails d) {
+    if (_deleting) return;
+    if (widget.openRow.value != widget.id) widget.openRow.value = widget.id;
+    // Right only; rubber-band past the delete threshold.
+    final limit = _width * SwipeToDelete._deleteFraction;
+    var next = _dx + d.delta.dx;
+    if (next > limit) next = _dx + d.delta.dx * 0.5;
+    _slide.value = next.clamp(0.0, _width);
+  }
+
+  void _onEnd(DragEndDetails d) {
+    if (_deleting) return;
+    final v = d.primaryVelocity ?? 0;
+    if (v > SwipeToDelete._flingVelocity || _dx > _width * SwipeToDelete._deleteFraction) {
+      _remove(velocity: v);
+    } else if (v < -300 || _dx < SwipeToDelete.revealWidth / 2) {
+      _close(velocity: v);
+    } else {
+      _settle(SwipeToDelete.revealWidth, velocity: v);
+    }
+  }
+
+  void _close({double velocity = 0}) {
+    if (widget.openRow.value == widget.id) widget.openRow.value = null;
+    _settle(0, velocity: velocity);
+  }
+
+  Future<void> _remove({double velocity = 0}) async {
+    if (_deleting) return;
+    setState(() => _deleting = true);
+    await _slide.animateTo(_width,
+        duration: const Duration(milliseconds: 180), curve: Curves.easeOutCubic);
+    await _collapse.animateTo(0, curve: Curves.easeInOutCubic);
+    widget.onDelete();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    return SizeTransition(
+      sizeFactor: _collapse,
+      alignment: Alignment.topCenter,
+      child: LayoutBuilder(builder: (context, box) {
+        _width = box.maxWidth;
+        return GestureDetector(
+          behavior: HitTestBehavior.translucent,
+          onHorizontalDragUpdate: _onUpdate,
+          onHorizontalDragEnd: _onEnd,
+          child: AnimatedBuilder(
+            animation: _slide,
+            builder: (context, child) {
+              final dx = _dx.clamp(0.0, _width);
+              final open = dx > 0.5;
+              // Past the delete threshold the X grows as a "let go to delete" cue.
+              final armed = dx > _width * SwipeToDelete._deleteFraction;
+              final reveal = (dx / SwipeToDelete.revealWidth).clamp(0.0, 1.0);
+              return Stack(
+                children: [
+                  if (open)
+                    Positioned(
+                      left: 0,
+                      top: 0,
+                      bottom: 0,
+                      width: math.max(dx, SwipeToDelete.revealWidth),
+                      child: Center(
+                        child: Opacity(
+                          opacity: reveal,
+                          child: AnimatedScale(
+                            scale: (armed || _deleting ? 1.2 : 1.0) * (0.6 + 0.4 * reveal),
+                            duration: const Duration(milliseconds: 140),
+                            child: CircleButton(
+                              size: 40,
+                              filled: true,
+                              semanticLabel: 'Xoá hội thoại',
+                              onPressed: _deleting ? null : _remove,
+                              icon: const Icon(Icons.close_rounded),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  Transform.translate(
+                    offset: Offset(dx, 0),
+                    child: ColoredBox(
+                      color: p.canvas,
+                      child: open && !_deleting
+                          // Parked open: a tap on the row closes it instead of opening.
+                          ? GestureDetector(
+                              behavior: HitTestBehavior.opaque,
+                              onTap: _close,
+                              child: AbsorbPointer(child: child),
+                            )
+                          : child,
+                    ),
+                  ),
+                ],
+              );
+            },
+            child: widget.child,
+          ),
+        );
+      }),
+    );
   }
 }
 

@@ -20,6 +20,9 @@ abstract class AssistantClient {
   /// Streams the assistant's reply to [text]. The server stores both turns,
   /// so every device sees the same history.
   Stream<String> send(Conversation conversation, String text);
+
+  /// Deletes [conversation] everywhere. No-op for one never sent.
+  Future<void> deleteConversation(Conversation conversation) async {}
 }
 
 class MockAssistantClient extends AssistantClient {
@@ -37,7 +40,12 @@ class MockAssistantClient extends AssistantClient {
           hasAttachment: attach,
           messages: [
             Message(role: Role.user, text: q, at: now.subtract(ago)),
-            Message(role: Role.assistant, text: a, at: now.subtract(ago)),
+            Message(
+              role: Role.assistant,
+              text: a,
+              at: now.subtract(ago),
+              responseTime: Duration(milliseconds: 800 + _rng.nextInt(4000)),
+            ),
           ],
         );
 
