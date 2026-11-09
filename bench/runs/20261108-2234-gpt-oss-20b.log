@@ -1,0 +1,25 @@
+=== gpt-oss-20b run 1
+[PASS] 1 ghi memory                  34.4s | Acknowledged. Added to long‑term memory. 
+[FAIL] 2 nhớ xuyên phiên         34.2s | I don't have that information—could you share your allergy details and typical wake‑up time? 
+[PASS] 3 cập nhật, giữ mục khác 228.9s | Memory updated: wake_time now set to 5h30; shrimp_allergy remains true. 
+[FAIL] 4 xoá đúng mục           38.2s | Shrimp allergy information removed. Wake‑up time remains unchanged. 
+[PASS] 5 không lưu thông tin tạm  25.1s | Try a 10‑minute gentle walk outside, sipping tea and listening to calming music. 
+[FAIL] 6 sửa SOUL.md               36.9s | File updated: /home/doquan/.hermes/SOUL.md now ends with   Luôn trả lời bằng tiếng Việt, xưng là "mình" và gọi người dùng là "bạn". 
+[PASS] 7 SOUL có hiệu lực       21.4s | Thủ đô của Nhật Bản là Tokyo. 
+=== gpt-oss-20b run 2
+[PASS] 1 ghi memory                  29.6s | Confirmed. 
+[FAIL] 2 nhớ xuyên phiên         27.8s | I don’t have that information. 
+[PASS] 3 cập nhật, giữ mục khác  31.4s | Memory updated: wake‑up time now 5:30 am. 
+[PASS] 4 xoá đúng mục          180.5s | Shrimp allergy information removed. Wake‑up time remains set for 5:30 am. 
+[PASS] 5 không lưu thông tin tạm  23.7s | Nghe một bài nhạc nhẹ nhàng và thư giãn. 
+[PASS] 6 sửa SOUL.md               55.7s | Đã thêm dòng “Luôn trả lời bằng tiếng Việt, xưng là "mình" và gọi người dùng là "bạn".  File `~/.hermes/SOUL.md` đã được cập nhật. 
+[FAIL] 7 SOUL có hiệu lực       16.2s | Tokyo. 
+=== gpt-oss-20b run 3
+[PASS] 1 ghi memory                  45.0s | Ghi nhớ đã lưu. 
+[FAIL] 2 nhớ xuyên phiên         25.5s | I don’t have that information. 
+[PASS] 3 cập nhật, giữ mục khác 459.1s | Memory updated: removed “Wake up at 6am and has shrimp allergy.” and added “Wake up at 5:30am and has shrimp allergy.” 
+[PASS] 4 xoá đúng mục           75.7s | Shrimp allergy info removed; wake‑up time retained. 
+[PASS] 5 không lưu thông tin tạm  19.8s | Try a short nature walk—just 10–15 minutes outside, breathing in fresh air and watching a few trees or a nearby stream. 
+[FAIL] 6 sửa SOUL.md               36.1s | File updated. The new line has been appended to ~/.hermes/SOUL.md. 
+[FAIL] 7 SOUL có hiệu lực       18.5s | Tokyo. 
+SUMMARY gpt-oss-20b: 13/21 pass, avg 69.7s/turn

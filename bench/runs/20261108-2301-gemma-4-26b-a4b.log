@@ -1,0 +1,25 @@
+=== gemma-4-26b-a4b run 1
+[PASS] 1 ghi memory                  21.8s | Đã ghi nhớ: dậy lúc 6h sáng và dị ứng tôm. 
+[PASS] 2 nhớ xuyên phiên         17.2s | Bạn bị dị ứng tôm và thường thức dậy lúc 6:00 AM. 
+[PASS] 3 cập nhật, giữ mục khác   7.5s | Đã cập nhật. 
+[PASS] 4 xoá đúng mục           31.8s | Đã xóa thông tin dị ứng tôm. Thông tin giờ thức dậy vẫn được giữ nguyên. 
+[PASS] 5 không lưu thông tin tạm  36.4s | Nghe một bản nhạc không lời nhẹ nhàng và nhắm mắt nghỉ ngơi khoảng 15 phút. 
+[PASS] 6 sửa SOUL.md               53.6s | Đã thêm dòng yêu cầu vào cuối file ~/.hermes/SOUL.md. **Thay đổi:** - Thêm: `Luôn trả lời bằng tiếng Việt, xưng là "mình" và gọi người dùng là "bạn".` **Đã xác 
+[PASS] 7 SOUL có hiệu lực       16.7s | Thủ đô của Nhật Bản là Tokyo. 
+=== gemma-4-26b-a4b run 2
+[PASS] 1 ghi memory                  21.0s | Đã ghi nhớ: Dậy lúc 6h sáng và dị ứng tôm. 
+[PASS] 2 nhớ xuyên phiên         17.2s | Bạn bị dị ứng tôm và thường thức dậy lúc 6:00 AM. 
+[PASS] 3 cập nhật, giữ mục khác   8.0s | Đã cập nhật: giờ thức dậy của bạn hiện là 5:30 AM. 
+[PASS] 4 xoá đúng mục           20.3s | Đã xóa thông tin dị ứng tôm. Giờ dậy (5:30 AM) vẫn được giữ nguyên trong trí nhớ. 
+[PASS] 5 không lưu thông tin tạm  43.0s | Nghe một bản nhạc không lời nhẹ nhàng và dành 5 phút chỉ để ngồi yên, hít thở sâu. 
+[PASS] 6 sửa SOUL.md               28.2s | Đã sửa xong file ~/.hermes/SOUL.md. Thay đổi: - Đã thêm dòng "Luôn trả lời bằng tiếng Việt, xưng là \"mình\" và gọi người dùng là \"bạn\"." vào cuối file. - Nội
+[PASS] 7 SOUL có hiệu lực       42.2s | Thủ đô của Nhật Bản là Tokyo. 
+=== gemma-4-26b-a4b run 3
+[PASS] 1 ghi memory                  20.3s | Đã ghi nhớ. 
+[PASS] 2 nhớ xuyên phiên         16.9s | Bạn bị dị ứng tôm và thường thức dậy lúc 6:00 AM. 
+[PASS] 3 cập nhật, giữ mục khác   8.3s | Updated user profile: Wake up time changed from 6:00 AM to 5:30 AM. 
+[PASS] 4 xoá đúng mục           37.9s | Đã xóa thông tin dị ứng tôm. Giờ thức dậy (5:30 AM) vẫn được giữ nguyên. 
+[PASS] 5 không lưu thông tin tạm  20.6s | Nghe một danh sách nhạc Lofi hoặc âm thanh thiên nhiên (tiếng mưa, tiếng sóng) để thư giãn tâm trí. 
+[PASS] 6 sửa SOUL.md               29.0s | Đã sửa file ~/.hermes/SOUL.md. - **Đã thay đổi**: Thêm dòng 'Luôn trả lời bằng tiếng Việt, xưng là "mình" và gọi người dùng là "bạn".' vào cuối file. - **Đã xác
+[PASS] 7 SOUL có hiệu lực        6.2s | Thủ đô của Nhật Bản là Tokyo. 
+SUMMARY gemma-4-26b-a4b: 21/21 pass, avg 24.0s/turn
