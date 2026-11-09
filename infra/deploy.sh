@@ -1,18 +1,16 @@
 #!/usr/bin/env bash
-# Build Flutter web (release) và khởi động lại Caddy để phục vụ bản mới.
+# Deploy ngay (không chờ timer 2 phút): kéo origin/main về thư mục deploy,
+# build Flutter web và đổi sang bản mới. Bình thường không cần chạy —
+# pa-deploy.timer tự làm việc này sau mỗi lần merge vào main.
 #
-#   ./infra/deploy.sh
+#   ./infra/deploy.sh            # deploy origin/main mới nhất
+#   FORCE=1 ./infra/deploy.sh    # build lại kể cả khi không có commit mới
 set -euo pipefail
-
-ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-FLUTTER="$(command -v flutter || echo "$HOME/flutter/bin/flutter")"
-[[ -x "$FLUTTER" ]] || { echo "✗ Không tìm thấy Flutter (PATH hoặc ~/flutter)"; exit 1; }
-
-cd "$ROOT/app"
-echo "▲ flutter build web --release"
-"$FLUTTER" build web --release
-
-echo "▲ systemctl --user restart pa-web"
-systemctl --user restart pa-web.service
-systemctl --user --no-pager --lines=0 status pa-web.service | head -3
-echo "▲ Xong. Mở app trên iPhone (hoặc kéo để tải lại) để nhận bản mới."
+if [[ "${FORCE:-0}" == 1 ]]; then
+  # shellcheck disable=SC1091
+  . "$HOME/.config/personal-assistant/web.env"
+  FORCE=1 PA_DEPLOY_DIR="$PA_DEPLOY_DIR" bash "$PA_DEPLOY_DIR/infra/autodeploy.sh"
+else
+  systemctl --user start pa-deploy.service
+fi
+journalctl --user -u pa-deploy.service -n 5 --no-pager -o cat

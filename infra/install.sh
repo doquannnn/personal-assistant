@@ -23,10 +23,9 @@ say()  { printf '\033[1;34m▲\033[0m %s\n' "$*"; }
 warn() { printf '\033[1;33m!\033[0m %s\n' "$*"; }
 die()  { printf '\033[1;31m✗\033[0m %s\n' "$*" >&2; exit 1; }
 
-if [[ "$ROOT" == */.claude/worktrees/* ]]; then
-  warn "Đang chạy từ một git worktree ($ROOT)."
-  warn "Service sẽ trỏ vào worktree này; nên chạy từ bản checkout chính của repo."
-fi
+# Bản được phục vụ là một git worktree riêng (detached), do pa-deploy.timer tự
+# cập nhật theo origin/main — tách khỏi bản checkout bạn đang code.
+DEPLOY_DIR="${PA_DEPLOY_DIR:-$HOME/.local/share/personal-assistant/deploy}"
 
 case "$(uname -m)" in
   x86_64)  ARCH=amd64 ;;
@@ -71,15 +70,23 @@ else
   say "Đã cài $BIN_DIR/ngrok ($("$BIN_DIR/ngrok" version))"
 fi
 
-# ── 3. File env ─────────────────────────────────────────────────────────
+# ── 3. Thư mục deploy (git worktree detached) ─────────────────────────
+if [[ ! -e "$DEPLOY_DIR/.git" ]]; then
+  mkdir -p "$(dirname "$DEPLOY_DIR")"
+  # Bắt đầu từ commit hiện tại; timer sẽ đi tới origin/main khi main chứa nó.
+  git -C "$ROOT" worktree add --quiet --detach "$DEPLOY_DIR" HEAD
+  say "Đã tạo thư mục deploy $DEPLOY_DIR ($(git -C "$DEPLOY_DIR" log -1 --format=%h))"
+fi
+
+# ── 4. File env ─────────────────────────────────────────────────────────
 mkdir -p "$CONF_DIR"
 chmod 700 "$CONF_DIR"
 
 # web.env luôn được ghi lại để trỏ đúng repo hiện tại.
-printf 'PA_REPO=%s\n' "$ROOT" > "$WEB_ENV.tmp"
+printf 'PA_REPO=%s\nPA_DEPLOY_DIR=%s\n' "$DEPLOY_DIR" "$DEPLOY_DIR" > "$WEB_ENV.tmp"
 if ! cmp -s "$WEB_ENV.tmp" "$WEB_ENV" 2>/dev/null; then
   mv "$WEB_ENV.tmp" "$WEB_ENV"
-  say "Đã ghi $WEB_ENV (PA_REPO=$ROOT)"
+  say "Đã ghi $WEB_ENV (PA_REPO=$DEPLOY_DIR)"
 else
   rm -f "$WEB_ENV.tmp"
 fi
@@ -94,10 +101,10 @@ EOF
   say "Đã tạo $TUNNEL_ENV (cần điền NGROK_DOMAIN)"
 fi
 
-# ── 4. systemd user units ───────────────────────────────────────────────
+# ── 5. systemd user units ───────────────────────────────────────────────
 mkdir -p "$UNIT_DIR"
 changed=0
-for unit in pa-web.service pa-tunnel.service; do
+for unit in pa-web.service pa-tunnel.service pa-deploy.service pa-deploy.timer; do
   src="$ROOT/infra/systemd/$unit"
   dst="$UNIT_DIR/$unit"
   if ! cmp -s "$src" "$dst" 2>/dev/null; then
@@ -119,14 +126,17 @@ if [[ "$(loginctl show-user "$USER" -p Linger --value 2>/dev/null)" != "yes" ]];
   fi
 fi
 
-# ── 5. Enable + start ───────────────────────────────────────────────────
+# ── 6. Enable + start ───────────────────────────────────────────────────
 systemctl --user enable pa-web.service >/dev/null 2>&1
 systemctl --user restart pa-web.service
 say "pa-web: $(systemctl --user is-active pa-web.service) (http://127.0.0.1:8700)"
 
-if [[ ! -d "$ROOT/app/build/web" ]]; then
-  warn "Chưa có app/build/web — chạy ./infra/deploy.sh để build Flutter web."
+systemctl --user enable --now pa-deploy.timer >/dev/null 2>&1
+if [[ ! -d "$DEPLOY_DIR/app/build/web" ]]; then
+  say "Build bản đầu tiên (pa-deploy, có thể mất 1–2 phút)…"
+  systemctl --user start pa-deploy.service || warn "Build lỗi — xem: journalctl --user -u pa-deploy"
 fi
+say "pa-deploy.timer: $(systemctl --user is-active pa-deploy.timer) (tự deploy khi origin/main có commit mới)"
 
 # shellcheck disable=SC1090
 NGROK_DOMAIN="$(. "$TUNNEL_ENV"; echo "${NGROK_DOMAIN:-}")"

@@ -1,0 +1,11 @@
+[Unit]
+Description=Personal Assistant auto-deploy (origin/main -> build -> serve)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+EnvironmentFile=%h/.config/personal-assistant/web.env
+ExecStart=/usr/bin/env bash "${PA_REPO}/infra/autodeploy.sh"
+Nice=10
+TimeoutStartSec=15min

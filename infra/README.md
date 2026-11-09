@@ -25,7 +25,8 @@ Cổng 8080 đã bị llama-server dùng, nên Caddy dùng **8700**.
 | `systemd/pa-web.service` | User service chạy Caddy |
 | `systemd/pa-tunnel.service` | User service chạy `ngrok http --url=$NGROK_DOMAIN 127.0.0.1:8700` |
 | `install.sh` | Tải caddy + ngrok (binary tĩnh, vào `~/.local/bin`, không cần sudo), cài unit, bật linger, enable service (chạy lại thoải mái) |
-| `deploy.sh` | `flutter build web --release` rồi restart `pa-web` |
+| `autodeploy.sh` + `systemd/pa-deploy.{service,timer}` | Mỗi 2 phút kiểm tra `origin/main`; có commit mới → checkout vào thư mục deploy, build, đổi bản phục vụ |
+| `deploy.sh` | Deploy ngay, không chờ timer |
 
 Cấu hình riêng của máy (không commit) nằm ở `~/.config/personal-assistant/`:
 `web.env` (`PA_REPO=...`, install.sh tự ghi) và `tunnel.env` (`NGROK_DOMAIN=...`, bạn điền).
@@ -88,15 +89,23 @@ NGROK_DOMAIN=ten-gi-do.ngrok-free.app
 
 Chạy lại `./infra/install.sh` — lần này `pa-tunnel` sẽ được enable và chạy.
 
-## 4. Build & deploy app
+## 4. Deploy — tự động khi merge vào `main`
 
-```bash
-./infra/deploy.sh
-```
+Bản được phục vụ nằm ở `~/.local/share/personal-assistant/deploy`: một git worktree
+riêng (detached HEAD), **tách khỏi bản checkout bạn đang code**. `pa-deploy.timer` cứ
+2 phút chạy `git fetch origin main`; khi `main` có commit mới (ví dụ vừa merge PR trên
+GitHub) nó checkout commit đó, `flutter build web --release` ra thư mục tạm rồi đổi
+sang bản mới. Nếu `Caddyfile` đổi thì reload `pa-web`. iPhone nhận bản mới ở lần mở kế tiếp.
 
-Mỗi lần sửa code Flutter, chạy lại lệnh này. `index.html`, `flutter_service_worker.js`,
-`flutter_bootstrap.js`, `manifest.json` được trả về với `Cache-Control: no-cache`
-nên iPhone nhận bản mới ở lần mở kế tiếp.
+- Chỉ đi tới: nếu `origin/main` chưa chứa bản đang chạy (PR chưa merge, hoặc main bị
+  force-push) thì giữ nguyên bản hiện tại. Ép deploy `origin/main`: `FORCE=1 ./infra/deploy.sh`.
+- Deploy ngay không chờ timer: `./infra/deploy.sh`.
+- Xem log: `journalctl --user -u pa-deploy -f`.
+- Chỉ merge vào `main` **và push lên GitHub** mới được deploy (timer đọc `origin/main`).
+- Thay đổi file unit systemd thì cần chạy lại `./infra/install.sh`.
+
+`index.html`, `flutter_service_worker.js`, `flutter_bootstrap.js`, `manifest.json` được
+trả về với `Cache-Control: no-cache` nên không bị cache bản cũ.
 
 ## 5. Cài PWA trên iPhone
 
@@ -114,7 +123,7 @@ chỉ cần bấm **Visit Site**.
 ## Vận hành
 
 ```bash
-systemctl --user status pa-web pa-tunnel
+systemctl --user status pa-web pa-tunnel pa-deploy.timer
 journalctl --user -u pa-web -u pa-tunnel -f
 systemctl --user restart pa-tunnel
 ```
@@ -123,6 +132,5 @@ systemctl --user restart pa-tunnel
 - Client web gửi kèm header `ngrok-skip-browser-warning: 1` cho mọi request API, để fetch/SSE
   không bao giờ nhận nhầm trang cảnh báo HTML của ngrok.
 - URL công khai/tunnel đang chạy: <https://dashboard.ngrok.com/endpoints>.
-- Đổi đường dẫn repo → chạy lại `install.sh` (nó ghi lại `web.env`).
 - Gỡ: `systemctl --user disable --now pa-web pa-tunnel`, xoá hai file trong `~/.config/systemd/user/`
   và `~/.local/bin/{caddy,ngrok}`.
