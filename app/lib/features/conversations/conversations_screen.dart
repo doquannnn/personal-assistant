@@ -32,9 +32,12 @@ class _ConversationsScreenState extends State<ConversationsScreen> {
 
   void _open(Conversation? c) {
     _closeSearch();
-    Navigator.of(context).push(_fadeRoute(
-      ChatScreen(store: widget.store, conversation: c ?? widget.store.create()),
-    ));
+    Navigator.of(context)
+        .push(_fadeRoute(
+          ChatScreen(store: widget.store, conversation: c ?? widget.store.create()),
+        ))
+        // Back on the list: re-sync with other devices.
+        .then((_) => widget.store.load());
   }
 
   void _openSearch() {

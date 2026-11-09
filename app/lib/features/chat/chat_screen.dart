@@ -32,8 +32,11 @@ class _ChatScreenState extends State<ChatScreen> {
   void initState() {
     super.initState();
     widget.store.addListener(_onStore);
+    // Stored conversation: fetch the latest transcript (other devices may
+    // have added turns).
+    widget.store.open(c, force: true);
     // New conversation → open straight into typing, like Siri's type-to-ask.
-    if (c.messages.isEmpty) {
+    if (!c.remote && c.messages.isEmpty) {
       WidgetsBinding.instance.addPostFrameCallback((_) => _focus.requestFocus());
     }
   }
@@ -49,6 +52,9 @@ class _ChatScreenState extends State<ChatScreen> {
 
   void _onStore() {
     if (!mounted) return;
+    // A re-sync (app resumed, list refreshed) found newer turns from another
+    // device: refetch while this chat is open.
+    if (c.remote && !c.loaded) widget.store.open(c);
     setState(() {});
     // Transcript is reversed, so offset 0 is the newest line.
     if (_scroll.hasClients && _scroll.offset < 80) {
@@ -83,7 +89,10 @@ class _ChatScreenState extends State<ChatScreen> {
             Expanded(
               child: AnimatedSwitcher(
                 duration: const Duration(milliseconds: 260),
-                child: empty
+                child: empty && !c.loaded
+                    // Fetching a stored transcript: blank, not the suggestions.
+                    ? const SizedBox.expand(key: ValueKey('loading'))
+                    : empty
                     ? _Idle(key: const ValueKey('idle'), onSuggestion: _send)
                     : GestureDetector(
                         key: const ValueKey('list'),

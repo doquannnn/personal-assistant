@@ -13,9 +13,12 @@ class AuthRequired implements Exception {
   String toString() => 'API key không hợp lệ';
 }
 
-/// Talks to Hermes Agent's OpenAI-compatible API server, reached same-origin
-/// via the `/api` prefix (Caddy strips it and proxies to 127.0.0.1:8642).
-/// Conversations are kept on-device in [LocalStore].
+/// Talks to Hermes Agent's API server, reached same-origin via the `/api`
+/// prefix (Caddy strips it and proxies to 127.0.0.1:8642).
+///
+/// Conversations live server-side as Hermes sessions (`/api/sessions`, in
+/// ~/.hermes/state.db), so the web app, the iPhone PWA and any other client
+/// share one history. Only the API key is kept on-device ([LocalStore]).
 class HermesAssistantClient extends AssistantClient {
   HermesAssistantClient(this._local, {Uri? base})
       : _base = base ?? Uri.base.resolve('/api/');
@@ -24,64 +27,137 @@ class HermesAssistantClient extends AssistantClient {
   final Uri _base;
   final _http = http.Client();
 
-  @override
-  Future<List<Conversation>> listConversations() async =>
-      _local.loadConversations();
+  Map<String, String> _headers({bool json = false, bool sse = false}) {
+    final key = _local.apiKey;
+    if (key == null) throw AuthRequired();
+    return {
+      'Authorization': 'Bearer $key',
+      if (json) 'Content-Type': 'application/json',
+      'Accept': sse ? 'text/event-stream' : 'application/json',
+      // Free ngrok shows an HTML interstitial to browsers without this.
+      'ngrok-skip-browser-warning': '1',
+    };
+  }
+
+  Uri _sessions([String path = '']) => _base.resolve('api/sessions$path');
+
+  /// Only 401 means a bad key; Hermes also answers 403 for a disallowed
+  /// browser Origin (API_SERVER_CORS_ORIGINS), which is a server config issue.
+  void _check(int status, String body, Uri url) {
+    if (status == 401) throw AuthRequired();
+    if (status < 200 || status >= 300) {
+      throw http.ClientException('HTTP $status: $body', url);
+    }
+  }
+
+  Future<Map<String, dynamic>> _getJson(Uri url) async {
+    final res = await _http.get(url, headers: _headers());
+    _check(res.statusCode, res.body, url);
+    return jsonDecode(utf8.decode(res.bodyBytes)) as Map<String, dynamic>;
+  }
+
+  static DateTime _time(Object? epochSeconds) => epochSeconds is num
+      ? DateTime.fromMillisecondsSinceEpoch((epochSeconds * 1000).round())
+      : DateTime.now();
 
   @override
-  Future<void> saveConversations(List<Conversation> items) =>
-      _local.saveConversations(items);
+  Future<List<Conversation>> listConversations() async {
+    final json = await _getJson(
+        _sessions().replace(queryParameters: {'source': 'api_server', 'limit': '200'}));
+    return [
+      for (final s in (json['data'] as List).cast<Map<String, dynamic>>())
+        if (s['hidden'] != true && s['archived'] != true && (s['message_count'] ?? 0) > 0)
+          Conversation(
+            id: s['id'] as String,
+            title: (s['title'] as String?)?.trim().isNotEmpty == true
+                ? s['title'] as String
+                : (s['preview'] as String? ?? 'Hội thoại'),
+            updatedAt: _time(s['last_active'] ?? s['started_at']),
+            summary: s['preview'] as String? ?? '',
+            remote: true,
+            loaded: false,
+          ),
+    ];
+  }
+
+  @override
+  Future<List<Message>> loadMessages(Conversation conversation) async {
+    if (!conversation.remote) return conversation.messages;
+    final json = await _getJson(_sessions('/${Uri.encodeComponent(conversation.id)}/messages')
+        .replace(queryParameters: {'limit': '500', 'order': 'latest'}));
+    final out = <Message>[];
+    for (final m in (json['data'] as List).cast<Map<String, dynamic>>()) {
+      final role = switch (m['role']) {
+        'user' => Role.user,
+        'assistant' => Role.assistant,
+        _ => null,
+      };
+      final content = m['content'];
+      // Skip tool calls/results, session metadata and interrupted turns.
+      if (role == null || content is! String || content.trim().isEmpty) continue;
+      if (m['display_kind'] == 'failed_turn') continue;
+      out.add(Message(role: role, text: content, at: _time(m['timestamp'])));
+    }
+    return out;
+  }
+
+  Future<void> _create(Conversation c) async {
+    final url = _sessions();
+    final res = await _http.post(url,
+        headers: _headers(json: true),
+        body: jsonEncode({'id': c.id, 'title': c.title, 'source': 'api_server'}));
+    // 409: already created (e.g. a retry after a dropped response).
+    if (res.statusCode != 409) _check(res.statusCode, res.body, url);
+    c.remote = true;
+  }
 
   @override
   Stream<String> send(Conversation conversation, String text) async* {
-    final key = _local.apiKey;
-    if (key == null) throw AuthRequired();
+    if (!conversation.remote) await _create(conversation);
 
-    // The store has already appended the user turn and an empty assistant
-    // placeholder; send everything except that placeholder.
-    final history = [
-      for (final m in conversation.messages)
-        if (m.text.trim().isNotEmpty)
-          {'role': m.role == Role.user ? 'user' : 'assistant', 'content': m.text},
-    ];
-
-    final req = http.Request('POST', _base.resolve('v1/chat/completions'))
-      ..headers.addAll({
-        'Authorization': 'Bearer $key',
-        'Content-Type': 'application/json',
-        'Accept': 'text/event-stream',
-        // Free ngrok shows an HTML interstitial to browsers without this.
-        'ngrok-skip-browser-warning': '1',
-      })
-      ..body = jsonEncode({'model': 'hermes-agent', 'stream': true, 'messages': history});
+    final url = _sessions('/${Uri.encodeComponent(conversation.id)}/chat/stream');
+    final req = http.Request('POST', url)
+      ..headers.addAll(_headers(json: true, sse: true))
+      ..body = jsonEncode({'message': text});
 
     final res = await _http.send(req);
-    // Only 401 means a bad key; Hermes also answers 403 for a disallowed
-    // browser Origin (API_SERVER_CORS_ORIGINS), which is a server config issue.
-    if (res.statusCode == 401) throw AuthRequired();
     if (res.statusCode != 200) {
-      final body = await res.stream.bytesToString();
-      throw http.ClientException('HTTP ${res.statusCode}: $body', req.url);
+      _check(res.statusCode, await res.stream.bytesToString(), url);
     }
 
+    // Hermes session SSE: `event: <name>` + `data: <json>` frames.
+    var event = '';
+    var streamed = false;
     final lines = res.stream.transform(utf8.decoder).transform(const LineSplitter());
     await for (final line in lines) {
+      if (line.startsWith('event:')) {
+        event = line.substring(6).trim();
+        continue;
+      }
       if (!line.startsWith('data:')) continue;
-      final data = line.substring(5).trim();
-      if (data == '[DONE]') break;
-      if (data.isEmpty) continue;
-      final Object? json;
+      final Object? data;
       try {
-        json = jsonDecode(data);
+        data = jsonDecode(line.substring(5).trim());
       } catch (_) {
         continue;
       }
-      if (json is! Map) continue;
-      final choices = json['choices'];
-      if (choices is! List || choices.isEmpty) continue;
-      final delta = (choices.first as Map)['delta'];
-      final content = delta is Map ? delta['content'] : null;
-      if (content is String && content.isNotEmpty) yield content;
+      if (data is! Map) continue;
+      switch (event) {
+        case 'assistant.delta':
+          final d = data['delta'];
+          if (d is String && d.isNotEmpty) {
+            streamed = true;
+            yield d;
+          }
+        case 'assistant.completed':
+          // Models that don't stream deltas only deliver the final text here.
+          final content = data['content'];
+          if (!streamed && content is String && content.isNotEmpty) yield content;
+        case 'error':
+          throw http.ClientException('${data['message'] ?? 'Lỗi máy chủ'}', url);
+        case 'done':
+          return;
+      }
     }
   }
 }

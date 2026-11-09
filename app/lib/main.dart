@@ -16,7 +16,14 @@ Future<void> main() async {
   final local = await LocalStore.open();
   final AssistantClient client =
       _useMock ? MockAssistantClient() : HermesAssistantClient(local);
-  final store = ConversationStore(client)..load();
+  final store = ConversationStore(client);
+  if (_useMock) {
+    store.load();
+  } else {
+    local.dropLegacyConversations();
+    // Without a key the connect screen shows first; it loads after submit.
+    if (local.apiKey != null) store.load();
+  }
   runApp(AssistantApp(store: store, local: _useMock ? null : local));
 }
 
@@ -31,19 +38,31 @@ class AssistantApp extends StatefulWidget {
   State<AssistantApp> createState() => _AssistantAppState();
 }
 
-class _AssistantAppState extends State<AssistantApp> {
+class _AssistantAppState extends State<AssistantApp> with WidgetsBindingObserver {
   final _nav = GlobalKey<NavigatorState>();
 
   @override
   void initState() {
     super.initState();
     widget.store.addListener(_onStore);
+    WidgetsBinding.instance.addObserver(this);
   }
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     widget.store.removeListener(_onStore);
     super.dispose();
+  }
+
+  // Back in the foreground (PWA reopened, browser tab refocused): pick up
+  // whatever was said on other devices meanwhile.
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    final local = widget.local;
+    if (state == AppLifecycleState.resumed && (local == null || local.apiKey != null)) {
+      widget.store.load();
+    }
   }
 
   // A 401 can arrive while a chat route is pushed; drop back to the root so
@@ -73,6 +92,7 @@ class _AssistantAppState extends State<AssistantApp> {
             onSubmit: (key) async {
               await local.setApiKey(key);
               store.clearAuthError();
+              await store.load();
             },
           );
         },
