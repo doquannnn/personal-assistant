@@ -60,7 +60,7 @@ dùng key dài, ngẫu nhiên, đừng chia sẻ.
 
 ## 3. Cài đặt
 
-Chạy từ bản checkout chính của repo (không phải worktree):
+Chạy từ bất kỳ bản checkout nào của repo (bản được phục vụ là thư mục deploy riêng, xem mục 4):
 
 ```bash
 ./infra/install.sh
