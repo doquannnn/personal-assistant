@@ -132,7 +132,9 @@ Quy trình:
 Ghi chú:
 - Bản build preview nằm ở `~/.local/share/personal-assistant/preview/web` (build với
   `--base-href /preview/`), góc phải trên có dải **PREVIEW**.
-- Preview dùng chung Hermes và API key với bản chính (cùng origin): chat thử nằm chung
+- Trên iPhone, mỗi icon ở màn hình chính có bộ nhớ riêng: lần đầu mở **Assistant Preview**
+  phải nhập lại API key (trên PC cùng origin nên dùng chung key).
+- Preview dùng chung Hermes với bản chính: chat thử nằm chung
   lịch sử, nhớ xoá sau khi test hoặc dùng `./dev.sh` (giả lập) khi chỉ sửa UI.
 - Site `:8701` chỉ nghe `127.0.0.1` và bỏ header `Origin` khi proxy `/api`, nên không cần
   thêm nó vào `API_SERVER_CORS_ORIGINS`.
