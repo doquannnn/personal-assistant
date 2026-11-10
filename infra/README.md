@@ -27,6 +27,7 @@ Cổng 8080 đã bị llama-server dùng, nên Caddy dùng **8700**.
 | `install.sh` | Tải caddy + ngrok (binary tĩnh, vào `~/.local/bin`, không cần sudo), cài unit, bật linger, enable service (chạy lại thoải mái) |
 | `autodeploy.sh` + `systemd/pa-deploy.{service,timer}` | Mỗi 2 phút kiểm tra `origin/main`; có commit mới → checkout vào thư mục deploy, build, đổi bản phục vụ |
 | `deploy.sh` | Deploy ngay, không chờ timer |
+| `../preview.sh` | Build bản thử từ thư mục đang code ra `/preview/` (mục 4b) |
 
 Cấu hình riêng của máy (không commit) nằm ở `~/.config/personal-assistant/`:
 `web.env` (`PA_REPO=...`, install.sh tự ghi) và `tunnel.env` (`NGROK_DOMAIN=...`, bạn điền).
@@ -108,6 +109,36 @@ sang bản mới. Nếu `Caddyfile` đổi thì reload `pa-web`. iPhone nhận b
 
 `index.html`, `flutter_service_worker.js`, `flutter_bootstrap.js`, `manifest.json` được
 trả về với `Cache-Control: no-cache` nên không bị cache bản cũ.
+
+## 4b. Test trước khi merge (preview)
+
+Không cần commit/push để thử trên PC và iPhone. Bản preview build thẳng từ thư mục
+đang code (kể cả thay đổi chưa commit) và chạy song song với bản chính:
+
+| Ở đâu | URL | Lệnh |
+|---|---|---|
+| PC, hot reload + Hermes thật | `http://127.0.0.1:8701` | `./dev.sh --real` (hoặc `./start.sh --dev`) |
+| PC, chỉ UI (client giả lập) | `http://localhost:8765` | `./dev.sh` |
+| iPhone / PC, bản release | `https://<domain>/preview/` · `http://127.0.0.1:8700/preview/` | `./preview.sh` (`--watch` để tự build lại) |
+
+Quy trình:
+
+1. Tạo nhánh `feat/...`, sửa code.
+2. PC: `./dev.sh --real`, sửa → `r` (hot reload) / `R` (hot restart).
+3. iPhone: `./preview.sh` (~30–60 s), mở icon **Assistant Preview**. Sửa tiếp → chạy lại,
+   không cần commit. Lần đầu: Safari → `https://<domain>/preview/` → Thêm vào MH chính.
+4. Ổn rồi mới commit, mở PR, **squash merge** → timer deploy lên bản chính.
+
+Ghi chú:
+- Bản build preview nằm ở `~/.local/share/personal-assistant/preview/web` (build với
+  `--base-href /preview/`), góc phải trên có dải **PREVIEW**.
+- Preview dùng chung Hermes và API key với bản chính (cùng origin): chat thử nằm chung
+  lịch sử, nhớ xoá sau khi test hoặc dùng `./dev.sh` (giả lập) khi chỉ sửa UI.
+- Site `:8701` chỉ nghe `127.0.0.1` và bỏ header `Origin` khi proxy `/api`, nên không cần
+  thêm nó vào `API_SERVER_CORS_ORIGINS`.
+- Route `/preview/` và site `:8701` nằm trong `Caddyfile` của thư mục deploy, nên chỉ có hiệu
+  lực sau khi thay đổi Caddyfile được merge vào `main` (autodeploy tự reload `pa-web`).
+- Thay đổi phía agent (Hermes) không có môi trường riêng: preview chỉ tách phần app.
 
 ## 5. Cài PWA trên iPhone
 

@@ -2,9 +2,13 @@
 # Chạy Flutter app trên web và tự mở trình duyệt.
 #
 #   ./dev.sh             chế độ dev: hot reload (r), hot restart (R), thoát (q / Ctrl+C)
+#   ./dev.sh --real      gọi Hermes thật: mở http://127.0.0.1:8701 (Caddy proxy
+#                        dev server + /api), cần ./start.sh đang chạy
 #   ./dev.sh --release   build release rồi serve bản tĩnh (giống production)
-#   PORT=9000 ./dev.sh   đổi cổng (mặc định 8765)
-#   MOCK=false ./dev.sh  gọi Hermes thật (mặc định dùng client giả lập)
+#   PORT=9000 ./dev.sh   đổi cổng (mặc định 8765; --real cần đúng 8765)
+#
+# Mặc định dùng client giả lập (MOCK=true), không cần server.
+# Test trên iPhone: ./preview.sh.
 #
 # Khi thoát (q, Ctrl+C, đóng terminal) mọi tiến trình con bị dọn sạch,
 # cổng được giải phóng.
@@ -16,8 +20,23 @@ APP="$ROOT/app"
 PORT="${PORT:-8765}"
 URL="http://localhost:$PORT"
 MODE="dev"
-DEFINES=(--dart-define="MOCK=${MOCK:-true}")
-[[ "${1:-}" == "--release" ]] && MODE="release"
+MOCK="${MOCK:-true}"
+for arg in "$@"; do
+  case "$arg" in
+    --release) MODE="release" ;;
+    --real)    MOCK=false ;;
+    -h|--help) usage "$0"; exit 0 ;;
+    *)         die "Tham số lạ: $arg (xem ./dev.sh --help)" 2 ;;
+  esac
+done
+DEFINES=(--dart-define="MOCK=$MOCK")
+if [[ "$MOCK" == false ]]; then
+  # App gọi /api cùng origin; chỉ Caddy :8701 có /api bên cạnh dev server.
+  [[ "$PORT" == 8765 ]] || die "--real cần PORT=8765 (Caddy :8701 proxy tới cổng này)"
+  URL="http://127.0.0.1:8701"
+  curl -sf -o /dev/null --max-time 2 "$URL/api/health" \
+    || warn "Chưa gọi được $URL/api/health — chạy ./start.sh trước (hoặc pa-web chưa có site :8701)"
+fi
 
 FLUTTER="$(command -v flutter || echo "$HOME/flutter/bin/flutter")"
 [[ -x "$FLUTTER" ]] || die "Không tìm thấy Flutter (PATH hoặc ~/flutter)"

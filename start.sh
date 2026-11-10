@@ -2,7 +2,8 @@
 # Bật toàn bộ Personal Assistant bằng một lệnh, Ctrl+C là tắt hết.
 #
 #   ./start.sh             LLM + Hermes + PWA (Caddy :8700) + ngrok + auto-deploy
-#   ./start.sh --dev       thêm Flutter dev server :8765 (hot reload r/R, thoát q)
+#   ./start.sh --dev       thêm Flutter dev server gọi Hermes thật, mở :8701
+#                          (hot reload r/R, thoát q) — tương đương ./dev.sh --real
 #   ./start.sh --logs      kèm log của tất cả dịch vụ trên terminal
 #
 # Thứ tự bật:
@@ -95,9 +96,10 @@ fi
 
 echo
 say "iPhone/PWA: ${NGROK_DOMAIN:+https://$NGROK_DOMAIN · }local http://127.0.0.1:8700"
+say "Preview (./preview.sh): ${NGROK_DOMAIN:+https://$NGROK_DOMAIN/preview/ · }local http://127.0.0.1:8700/preview/"
 if (( DEV )); then
   say "Bật Flutter dev server — Ctrl+C để tắt tất cả."
-  "$ROOT/dev.sh"
+  "$ROOT/dev.sh" --real
 else
   say "Đang chạy — Ctrl+C để tắt tất cả."
   # Giữ terminal tới khi có tín hiệu; wait bị ngắt ngay khi Ctrl+C.

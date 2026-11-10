@@ -11,6 +11,10 @@ import 'theme/app_theme.dart';
 /// `--dart-define=MOCK=true` uses the fake client (UI work, no server).
 const _useMock = bool.fromEnvironment('MOCK');
 
+/// `./preview.sh` builds with `ENV=preview`; the corner banner keeps the
+/// test build from being mistaken for the real one.
+const _isPreview = String.fromEnvironment('ENV') == 'preview';
+
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   final local = await LocalStore.open();
@@ -77,8 +81,16 @@ class _AssistantAppState extends State<AssistantApp> with WidgetsBindingObserver
     final store = widget.store;
     return MaterialApp(
       navigatorKey: _nav,
-      title: 'Assistant',
+      title: _isPreview ? 'Assistant Preview' : 'Assistant',
       debugShowCheckedModeBanner: false,
+      builder: _isPreview
+          ? (context, child) => Banner(
+                message: 'PREVIEW',
+                location: BannerLocation.topEnd,
+                color: const Color(0xFFD97706),
+                child: child,
+              )
+          : null,
       theme: AppTheme.light(),
       darkTheme: AppTheme.dark(),
       themeMode: ThemeMode.system,
