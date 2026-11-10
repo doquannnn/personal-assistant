@@ -29,6 +29,11 @@
     /* Match the app canvas so launch doesn't flash white/blue. */
     html, body { margin: 0; height: 100%; background: #FAFAFA; }
     @media (prefers-color-scheme: dark) { html, body { background: #0A0A0A; } }
+    /* Flutter's hidden text input copies the field's font size (12px), and
+       iOS zooms into any focused input under 16px — in a home-screen app
+       that zoom never resets. The input is invisible, so 16px changes nothing
+       on screen; this backs up maximum-scale=1 above. */
+    .flt-text-editing { font-size: 16px !important; }
   </style>
 </head>
 <body>
