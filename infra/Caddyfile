@@ -6,6 +6,10 @@
 #
 # ngrok (pa-tunnel.service) chuyển https://<domain>.ngrok-free.app → 127.0.0.1:8700.
 # Client web gọi API cùng origin qua /api/..., nên không cần CORS.
+#
+#   :8700 /           bản chính (origin/main, do pa-deploy build)
+#   :8700 /preview/   bản thử build từ thư mục đang code (./preview.sh)
+#   :8701             Flutter dev server :8765 + /api thật (./dev.sh --real)
 {
 	# Chỉ nghe HTTP nội bộ; TLS do ngrok lo.
 	auto_https off
@@ -13,33 +17,65 @@
 	admin 127.0.0.1:2700
 }
 
+# /api/v1/chat/completions → http://127.0.0.1:8642/v1/chat/completions
+(hermes_api) {
+	handle_path /api/* {
+		reverse_proxy 127.0.0.1:8642 {
+			# Đẩy từng chunk SSE ngay, không buffer.
+			flush_interval -1
+			{block}
+		}
+	}
+}
+
+# Serve một bản build Flutter web (SPA) từ thư mục {args[0]}.
+(flutter_web) {
+	root * "{args[0]}"
+
+	# Các file quyết định phiên bản app: luôn hỏi lại server
+	# để bản deploy mới tới được iPhone.
+	@nocache path / /index.html /flutter_service_worker.js /flutter_bootstrap.js /manifest.json
+
+	# route giữ đúng thứ tự: rewrite SPA trước, rồi mới gắn header
+	# (để deep link được rewrite về /index.html cũng no-cache).
+	route {
+		try_files {path} /index.html
+		header @nocache Cache-Control "no-cache"
+		encode zstd gzip
+		file_server
+	}
+}
+
 # Không ghi host trong địa chỉ site: Host header đến từ ngrok là
 # <domain>.ngrok-free.app, nên chỉ lọc theo cổng + bind 127.0.0.1.
 http://:8700 {
 	bind 127.0.0.1
 
-	# /api/v1/chat/completions → http://127.0.0.1:8642/v1/chat/completions
-	handle_path /api/* {
-		reverse_proxy 127.0.0.1:8642 {
-			# Đẩy từng chunk SSE ngay, không buffer.
-			flush_interval -1
-		}
+	import hermes_api
+
+	# Bản preview: build bằng --base-href /preview/, prefix bị cắt trước khi
+	# tìm file. Cùng origin với bản chính nên dùng chung API key đã lưu.
+	redir /preview /preview/ 308
+	handle_path /preview/* {
+		import flutter_web "{$HOME}/.local/share/personal-assistant/preview/web"
 	}
 
 	handle {
-		root * "{$PA_REPO}/app/build/web"
+		import flutter_web "{$PA_REPO}/app/build/web"
+	}
+}
 
-		# Các file quyết định phiên bản app: luôn hỏi lại server
-		# để bản deploy mới tới được iPhone.
-		@nocache path / /index.html /flutter_service_worker.js /flutter_bootstrap.js /manifest.json
+# Dev trên PC: hot reload của Flutter dev server + API thật, cùng origin.
+# Chỉ nghe 127.0.0.1 nên bỏ header Origin để Hermes không cần thêm
+# http://127.0.0.1:8701 vào API_SERVER_CORS_ORIGINS (vẫn cần Bearer key).
+http://:8701 {
+	bind 127.0.0.1
 
-		# route giữ đúng thứ tự: rewrite SPA trước, rồi mới gắn header
-		# (để deep link được rewrite về /index.html cũng no-cache).
-		route {
-			try_files {path} /index.html
-			header @nocache Cache-Control "no-cache"
-			encode zstd gzip
-			file_server
-		}
+	import hermes_api {
+		header_up -Origin
+	}
+
+	handle {
+		reverse_proxy 127.0.0.1:8765
 	}
 }
