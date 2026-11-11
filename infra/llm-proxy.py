@@ -32,7 +32,8 @@ request: effort seen, what was applied, time to first byte and total.
 
 Stdlib only. Env: PA_PROXY_PORT (8080), PA_UPSTREAM (127.0.0.1:8090), the budgets
 above, PA_DRY (0 = off), PA_INJECT_TIME (1), PA_PROXY_DUMP (debug: write last
-agent request body here).
+agent request body here), PA_PROXY_TRACE (debug: directory; every agent request body and
+its raw response stream are saved there as <time>_<n>_req.json / _resp.txt).
 """
 import http.client
 import json
@@ -66,6 +67,8 @@ DRY = float(os.environ.get("PA_DRY", "0"))
 LOOP_REPEATS = 8          # identical consecutive chunks before we call it a loop
 LOOP_PERIODS = range(6, 201)  # chunk length in characters
 DUMP = os.environ.get("PA_PROXY_DUMP")
+TRACE = os.environ.get("PA_PROXY_TRACE")
+_trace_n = [0]
 OFF = {"none", "off", "disabled"}
 AUTO = {"minimal", "auto"}
 HOP = {"connection", "keep-alive", "transfer-encoding", "content-length", "host"}
@@ -155,13 +158,24 @@ def apply_effort(body: dict, effort):
     # <|think|> at the very start of the system prompt when thinking is on, so toggling
     # enable_thinking per request would change the prompt prefix and force a full
     # re-prefill (~12s) every time AUTO switched between off and on.
+    #
+    # pa_thinking is read by our copy of the template (infra/chat-templates/gemma-4.jinja):
+    # "off" ends the prompt with an empty, closed thought channel (also after a tool result,
+    # where the stock template opened the channel itself and a budget never applied), so no
+    # budget sampler is needed: its forced close of a 0-token budget sometimes produced a
+    # reply llama.cpp's parser dropped (Hermes: "Empty response", retry after 5-25s).
+    # "budget" leaves the channel for the model to open so thinking_budget_tokens counts.
+    # Other templates ignore the unknown kwarg.
     ctk["enable_thinking"] = True
-    body["chat_template_kwargs"] = ctk
+    ctk.pop("pa_thinking", None)
     if budget == 0:
-        body["thinking_budget_tokens"] = 0
+        ctk["pa_thinking"] = "off"
+        body["chat_template_kwargs"] = ctk
         return label + "off"
+    body["chat_template_kwargs"] = ctk
     if budget is None:
         return label + "on/unlimited"
+    ctk["pa_thinking"] = "budget"
     body["thinking_budget_tokens"] = budget
     if BUDGET_MSG:
         body["reasoning_budget_message"] = BUDGET_MSG
@@ -207,6 +221,14 @@ class StreamWatch:
         self.buf = b""
         self.text = ""
         self.checked = 0
+        self.content = 0      # characters of visible answer
+        self.reasoning = 0    # characters of thinking
+        self.tool_calls = 0
+        self.finish = None
+
+    def summary(self) -> str:
+        return (f"out=content:{self.content} reasoning:{self.reasoning} "
+                f"tools:{self.tool_calls} finish={self.finish}")
 
     def feed(self, chunk: bytes) -> bool:
         """Returns True once the streamed text has become a repetition loop."""
@@ -221,7 +243,12 @@ class StreamWatch:
                 continue
             for ch in d.get("choices") or []:
                 delta = ch.get("delta") or {}
-                self.text += (delta.get("reasoning_content") or "") + (delta.get("content") or "")
+                r, c = delta.get("reasoning_content") or "", delta.get("content") or ""
+                self.text += r + c
+                self.reasoning += len(r)
+                self.content += len(c)
+                self.tool_calls += sum(1 for t in delta.get("tool_calls") or [] if t.get("id"))
+                self.finish = ch.get("finish_reason") or self.finish
         if len(self.text) - self.checked < 16:  # check every ~16 new characters
             return False
         self.checked = len(self.text)
@@ -249,6 +276,7 @@ class Handler(BaseHTTPRequestHandler):
         raw = self.rfile.read(length) if length else None
         note = None
         watch = None
+        trace = None
         if raw and self.command == "POST" and self.path.rstrip("/").endswith("/chat/completions"):
             try:
                 body = json.loads(raw)
@@ -264,6 +292,11 @@ class Handler(BaseHTTPRequestHandler):
                 raw = json.dumps(body).encode()
                 if DUMP and agent_turn:
                     with open(DUMP, "wb") as f:
+                        f.write(raw)
+                if TRACE and agent_turn:
+                    _trace_n[0] += 1
+                    trace = os.path.join(TRACE, time.strftime("%H%M%S_") + f"{_trace_n[0]:04d}")
+                    with open(trace + "_req.json", "wb") as f:
                         f.write(raw)
                 note = (f"{'agent' if agent_turn else 'side '} effort={effort} -> {applied} "
                         f"msgs={len(body.get('messages') or [])} stream={bool(body.get('stream'))}")
@@ -298,6 +331,9 @@ class Handler(BaseHTTPRequestHandler):
                     break
                 if first is None:
                     first = time.time()
+                if trace:
+                    with open(trace + "_resp.txt", "ab") as f:
+                        f.write(chunk)
                 self.wfile.write(b"%x\r\n%s\r\n" % (len(chunk), chunk))
                 self.wfile.flush()
                 if watch and resp.status == 200 and watch.feed(chunk):
@@ -315,7 +351,7 @@ class Handler(BaseHTTPRequestHandler):
         if note:
             ttfb = f"{(first - t0):.2f}s" if first else "-"
             log(f"{note} status={resp.status} ttfb={ttfb} total={time.time() - t0:.2f}s"
-                + (" LOOP-CUT" if looped else ""))
+                + (f" {watch.summary()}" if watch else "") + (" LOOP-CUT" if looped else ""))
 
     do_GET = do_POST = do_PUT = do_DELETE = _proxy
 
