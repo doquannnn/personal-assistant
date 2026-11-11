@@ -1,12 +1,18 @@
 #!/usr/bin/env bash
 # Start llama.cpp (Vulkan, Radeon 780M) as an OpenAI-compatible server for Hermes Agent.
-# Override with env vars: MODEL, CTX, PORT, LLAMA_DIR.
+# Override with env vars: MODEL, CTX, NP, CTXCP, CACHE_RAM, PORT, LLAMA_DIR, EXTRA_ARGS.
+# Host-RAM caches are capped (defaults are 32 SWA checkpoints/slot + up to 8 GiB of prompt
+# cache, which grew llama-server to ~6 GiB RSS and ate the 8 GiB we keep free for work).
 set -euo pipefail
 LLAMA_DIR="${LLAMA_DIR:-$HOME/llm/llama.cpp/llama-b12207}"
 # Default: Gemma 4 26B-A4B (won bench/RESULTS.md). Baseline: $HOME/llm/models/gpt-oss-20b-MXFP4.gguf
 MODEL="${MODEL:-$HOME/llm/models/gemma-4-26B-A4B-it-qat-q4_0.gguf}"
 CTX="${CTX:-65536}"      # Hermes recommends >= 64K context
-PORT="${PORT:-8080}"
+# One slot: the agent prompt stays cached. Hermes' LLM title call is disabled (see
+# agent/hermes-config.example.yaml); with 2 slots it raced chat turns and the next turn
+# could land on the empty slot and re-prefill the whole prompt.
+NP="${NP:-1}"
+PORT="${PORT:-8090}"    # internal; Hermes talks to infra/llm-proxy.py on :8080
 
 exec "$LLAMA_DIR/llama-server" \
   -m "$MODEL" \
@@ -14,8 +20,10 @@ exec "$LLAMA_DIR/llama-server" \
   -c "$CTX" \
   -ngl 99 \
   -fa on \
-  -np 1 \
+  -np "$NP" -kvu \
   -ctk q8_0 -ctv q8_0 \
   --cache-reuse 256 \
+  -ctxcp "${CTXCP:-8}" --cache-ram "${CACHE_RAM:-1024}" \
   --jinja \
-  --alias local-model
+  --alias local-model \
+  ${EXTRA_ARGS:-}

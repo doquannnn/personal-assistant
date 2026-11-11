@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:personal_assistant/data/assistant_client.dart';
 import 'package:personal_assistant/data/conversation_store.dart';
+import 'package:personal_assistant/data/models.dart';
 import 'package:flutter/material.dart';
 import 'package:personal_assistant/features/chat/chat_screen.dart';
 import 'package:personal_assistant/main.dart';
@@ -86,6 +87,48 @@ void main() {
         const Duration(seconds: 30));
     final reply = store.items.firstWhere((c) => c.title == 'Đổi tiền tệ').messages.last;
     expect(reply.responseTime, isNotNull);
+  });
+
+  testWidgets('thinking picker changes the level sent with the next message', (tester) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final client = MockAssistantClient();
+    ThinkingLevel? saved;
+    final store = ConversationStore(client, onThinkingChanged: (l) => saved = l);
+    await tester.pumpWidget(AssistantApp(store: store));
+    await store.load();
+    await tester.pumpAndSettle();
+    await tester.tap(find.bySemanticsLabel('Hội thoại mới'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Suy nghĩ · Tự động'), findsOneWidget); // default
+    await tester.tap(find.bySemanticsLabel('Mức suy nghĩ: Tự động'));
+    await tester.pumpAndSettle();
+    expect(find.text('Mức suy nghĩ'.toUpperCase()), findsOneWidget);
+    await tester.tap(find.text('Tắt'));
+    await tester.pumpAndSettle();
+
+    expect(store.thinking, ThinkingLevel.off);
+    expect(saved, ThinkingLevel.off);
+    expect(find.text('Suy nghĩ · Tắt'), findsOneWidget);
+
+    await tester.enterText(find.byType(TextField), 'chào');
+    await tester.testTextInput.receiveAction(TextInputAction.send);
+    await tester.pumpAndSettle(const Duration(milliseconds: 100), EnginePhase.sendSemanticsUpdate,
+        const Duration(seconds: 30));
+    expect(client.lastThinking, ThinkingLevel.off);
+  });
+
+  test('thinking level wire format', () {
+    expect(ThinkingLevel.off.modelOptions, {
+      'reasoning': {'enabled': false}
+    });
+    expect(ThinkingLevel.auto.modelOptions, {
+      'reasoning': {'enabled': true, 'effort': 'minimal'}
+    });
+    expect(ThinkingLevel.parse('nope'), ThinkingLevel.auto);
+    expect(ThinkingLevel.parse('high'), ThinkingLevel.high);
   });
 
   test('response time format', () {

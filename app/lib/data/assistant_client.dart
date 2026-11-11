@@ -19,7 +19,8 @@ abstract class AssistantClient {
 
   /// Streams the assistant's reply to [text]. The server stores both turns,
   /// so every device sees the same history.
-  Stream<String> send(Conversation conversation, String text);
+  Stream<String> send(Conversation conversation, String text,
+      {ThinkingLevel thinking = ThinkingLevel.fallback});
 
   /// Deletes [conversation] everywhere. No-op for one never sent.
   Future<void> deleteConversation(Conversation conversation) async {}
@@ -27,6 +28,9 @@ abstract class AssistantClient {
 
 class MockAssistantClient extends AssistantClient {
   final _rng = Random(7);
+
+  /// Thinking level of the last [send], for tests.
+  ThinkingLevel? lastThinking;
 
   @override
   Future<List<Conversation>> listConversations() async {
@@ -67,7 +71,9 @@ class MockAssistantClient extends AssistantClient {
   }
 
   @override
-  Stream<String> send(Conversation conversation, String text) async* {
+  Stream<String> send(Conversation conversation, String text,
+      {ThinkingLevel thinking = ThinkingLevel.fallback}) async* {
+    lastThinking = thinking;
     await Future<void>.delayed(const Duration(milliseconds: 900));
     final reply = _replyFor(text);
     for (final word in reply.split(' ')) {

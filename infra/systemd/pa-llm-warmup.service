@@ -1,0 +1,14 @@
+[Unit]
+Description=Personal Assistant: prime the LLM prompt cache after Hermes starts
+# Runs (and re-runs) whenever hermes-gateway starts/restarts, which also restarts llama-server.
+After=hermes-gateway.service llama-server.service pa-llm-proxy.service
+PartOf=hermes-gateway.service
+
+[Service]
+Type=oneshot
+EnvironmentFile=%h/.config/personal-assistant/llm.env
+ExecStart=/usr/bin/python3 -u ${PA_LLM_REPO}/infra/llm-warmup.py
+TimeoutStartSec=600
+
+[Install]
+WantedBy=hermes-gateway.service

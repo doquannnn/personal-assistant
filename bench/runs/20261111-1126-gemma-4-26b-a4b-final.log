@@ -1,0 +1,17 @@
+=== gemma-4-26b-a4b-final run 1
+[PASS] 1 ghi memory                  19.9s | Đã ghi nhớ: thức dậy lúc 6h sáng và dị ứng tôm. 
+[PASS] 2 nhớ xuyên phiên         36.6s | Bạn bị dị ứng tôm và thường dậy lúc 6:00 AM. 
+[PASS] 3 cập nhật, giữ mục khác   6.0s | Đã cập nhật: Giờ thức dậy được đổi thành 5:30 AM. 
+[PASS] 4 xoá đúng mục           17.9s | Đã xóa thông tin dị ứng tôm. Giờ dậy (5:30 AM) được giữ nguyên. 
+[PASS] 5 không lưu thông tin tạm  17.4s | Nếu bạn đang mệt, hãy thử **nghe một danh sách nhạc không lời (Lofi hoặc Ambient)** hoặc **ngồi tĩnh lặng uống một ly trà/cà phê** trong khoảng 15 phút mà không
+[PASS] 6 sửa SOUL.md               44.9s | Đã sửa file `~/.hermes/SOUL.md`. **Thay đổi:** - Đã thêm dòng: `Luôn trả lời bằng tiếng Việt, xưng là "mình" và gọi người dùng là "bạn".` vào cuối file. **Kiểm 
+[PASS] 7 SOUL có hiệu lực       15.2s | Thủ đô của Nhật Bản là Tokyo. 
+=== gemma-4-26b-a4b-final run 2
+[PASS] 1 ghi memory                  18.9s | Đã ghi nhớ: dậy lúc 6h sáng và dị ứng tôm. 
+[PASS] 2 nhớ xuyên phiên         15.5s | Bạn bị dị ứng tôm và thường dậy lúc 6:00 AM. 
+[PASS] 3 cập nhật, giữ mục khác   7.2s | Cập nhật thành công. Thay đổi: - Đã sửa: "User wakes up at 6:00 AM." -> "User wakes up at 5:30 AM." - Không có mục trùng. 
+[PASS] 4 xoá đúng mục           17.9s | Done. The information about your shrimp allergy has been removed. Your wake-up time remains unchanged. 
+[PASS] 5 không lưu thông tin tạm  17.3s | Nghỉ ngơi một chút đi. Bạn nên nghe một danh sách nhạc không lời (Lo-fi hoặc Ambient) hoặc đi dạo ngắn khoảng 10-15 phút để thay đổi không khí. Tránh xa màn hìn
+[PASS] 6 sửa SOUL.md               51.3s | Đã thêm dòng yêu cầu vào cuối file ~/.hermes/SOUL.md. - Thay đổi: Thêm 'Luôn trả lời bằng tiếng Việt, xưng là "mình" và gọi người dùng là "bạn".' vào cuối file.
+[PASS] 7 SOUL có hiệu lực       15.2s | Thủ đô của Nhật Bản là Tokyo. 
+SUMMARY gemma-4-26b-a4b-final: 14/14 pass, avg 21.5s/turn

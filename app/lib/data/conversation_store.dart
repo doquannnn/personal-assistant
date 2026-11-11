@@ -10,9 +10,25 @@ import 'models.dart';
 /// The server is the source of truth; [load] re-syncs (on start, on resume,
 /// when returning to the list) so every device shows the same history.
 class ConversationStore extends ChangeNotifier {
-  ConversationStore(this._client);
+  ConversationStore(this._client,
+      {ThinkingLevel thinking = ThinkingLevel.fallback, this.onThinkingChanged})
+      // ignore: prefer_initializing_formals — keeps the public parameter name.
+      : _thinking = thinking;
 
   final AssistantClient _client;
+
+  /// Thinking level for the next messages (all conversations); persisted by
+  /// [onThinkingChanged] (LocalStore in the real app).
+  ThinkingLevel _thinking;
+  ThinkingLevel get thinking => _thinking;
+  final void Function(ThinkingLevel)? onThinkingChanged;
+
+  void setThinking(ThinkingLevel level) {
+    if (level == _thinking) return;
+    _thinking = level;
+    onThinkingChanged?.call(level);
+    notifyListeners();
+  }
   final List<Conversation> _items = [];
   bool loading = true;
 
@@ -121,7 +137,7 @@ class ConversationStore extends ChangeNotifier {
     awaitingFirstToken = true;
     notifyListeners();
 
-    _sub = _client.send(c, text).listen(
+    _sub = _client.send(c, text, thinking: _thinking).listen(
       (chunk) {
         awaitingFirstToken = false;
         reply.text += chunk;

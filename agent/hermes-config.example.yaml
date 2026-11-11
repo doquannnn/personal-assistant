@@ -1,5 +1,6 @@
 # Merge into ~/.hermes/config.yaml after installing Hermes Agent.
-# llama-server is started by infra/llama-server.sh on 127.0.0.1:8080 (alias "local-model").
+# Hermes talks to 127.0.0.1:8080 = infra/llm-proxy.py (thinking levels), which forwards to
+# llama-server on 127.0.0.1:8090 (infra/llama-server.sh, alias "local-model").
 # To switch model for benchmarking: restart llama-server with MODEL=...; this file stays the same.
 model:
   provider: llamacpp
@@ -12,3 +13,20 @@ providers:
 
 local_runtime:
   enabled: false   # we run our own llama-server (Vulkan build), not Hermes' managed one
+
+agent:
+  # minimal = "Tự động" in infra/llm-proxy.py: simple messages get no thinking, harder ones
+  # get a token budget. The app overrides it per message (thinking level button).
+  reasoning_effort: "minimal"
+
+auxiliary:
+  title_generation:
+    # Keep the instant title, no extra LLM call: on one local GPU it raced the next chat
+    # turn and evicted the agent prompt from llama-server's cache.
+    model_upgrade_enabled: false
+
+platform_toolsets:
+  # The app goes through Hermes' API server. Its default toolset (hermes-api-server) adds
+  # terminal/file/code/browser tools: ~9.3K prompt tokens, ~20s of prefill on a cold cache.
+  # Assistant tools only: ~3K tokens. session_search/todo/cronjob load via tool_search.
+  api_server: [memory, web, skills, session_search, todo, cronjob]

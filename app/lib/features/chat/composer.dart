@@ -1,10 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../data/models.dart';
 import '../../theme/tokens.dart';
 import '../../theme/typography.dart';
 import '../../widgets/primitives.dart';
+import 'thinking_picker.dart';
 
+///       (Suy nghĩ · Tự động ▾)
 /// [+]  ( Hỏi bất cứ điều gì )  [mic | send | stop]
 class Composer extends StatelessWidget {
   const Composer({
@@ -16,6 +19,8 @@ class Composer extends StatelessWidget {
     required this.onStop,
     required this.onAttach,
     required this.onVoice,
+    required this.thinking,
+    required this.onThinking,
   });
 
   final TextEditingController controller;
@@ -25,11 +30,27 @@ class Composer extends StatelessWidget {
   final VoidCallback onStop;
   final VoidCallback onAttach;
   final VoidCallback onVoice;
+  final ThinkingLevel thinking;
+  final ValueChanged<ThinkingLevel> onThinking;
 
   static const _h = 52.0;
 
   @override
   Widget build(BuildContext context) {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: const EdgeInsets.only(left: _h + 10, bottom: 8),
+          child: ThinkingButton(level: thinking, onChanged: onThinking),
+        ),
+        _row(context),
+      ],
+    );
+  }
+
+  Widget _row(BuildContext context) {
     final p = context.palette;
     return Row(
       crossAxisAlignment: CrossAxisAlignment.end,

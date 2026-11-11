@@ -7,7 +7,7 @@
 #   ./start.sh --logs      kèm log của tất cả dịch vụ trên terminal
 #
 # Thứ tự bật:
-#   1. hermes-gateway -> kéo theo llama-server (WantedBy/PartOf)
+#   1. hermes-gateway -> kéo theo llama-server, pa-llm-proxy, pa-llm-warmup (WantedBy/PartOf)
 #   2. pa-web (Caddy: app/build/web + /api -> Hermes), pa-tunnel (ngrok, nếu đã
 #      cấu hình), pa-deploy.timer (tự build khi origin/main có commit mới)
 #   3. đợi các cổng sẵn sàng, in URL, rồi giữ terminal (hoặc chạy ./dev.sh với --dev)
@@ -23,13 +23,14 @@ source "$ROOT/infra/lib.sh"
 CONF_DIR="$HOME/.config/personal-assistant"
 GATEWAY=hermes-gateway.service
 LLM=llama-server.service
+LLM_PROXY=pa-llm-proxy.service
 WEB=pa-web.service
 TUNNEL=pa-tunnel.service
 DEPLOY_TIMER=pa-deploy.timer
 # Unit tự chạy lúc boot nếu enable (llama-server chỉ đi theo gateway nên không cần).
 BOOT_UNITS=("$GATEWAY" "$WEB" "$TUNNEL" "$DEPLOY_TIMER")
 # Thứ tự stop: lối vào trước, model sau cùng. pa-deploy.service có thể đang build.
-STOP_UNITS=("$TUNNEL" "$DEPLOY_TIMER" pa-deploy.service "$WEB" "$GATEWAY" "$LLM")
+STOP_UNITS=("$TUNNEL" "$DEPLOY_TIMER" pa-deploy.service "$WEB" "$GATEWAY" "$LLM_PROXY" "$LLM")
 
 DEV=0
 SHOW_LOGS=0
@@ -68,7 +69,7 @@ for unit in "${BOOT_UNITS[@]}"; do
   fi
 done
 
-START_UNITS=("$GATEWAY" "$LLM" "$WEB" "$DEPLOY_TIMER")
+START_UNITS=("$GATEWAY" "$LLM" "$LLM_PROXY" "$WEB" "$DEPLOY_TIMER")
 (( TUNNEL_READY )) && START_UNITS+=("$TUNNEL") \
   || warn "ngrok chưa cấu hình (authtoken/NGROK_DOMAIN) — bỏ qua $TUNNEL, xem infra/README.md mục 2."
 
@@ -81,7 +82,7 @@ if (( SHOW_LOGS )); then
 fi
 
 # Model ~15GB nạp vào VRAM có thể mất cả phút ở lần chạy đầu.
-wait_http "llama-server (:8080)" http://127.0.0.1:8080/health 180 \
+wait_http "llama-server qua proxy (:8080)" http://127.0.0.1:8080/health 180 \
   || warn "Xem log: journalctl --user -u $LLM -e"
 wait_http "Hermes API (:8642)" http://127.0.0.1:8642/health 60 \
   || warn "Xem log: journalctl --user -u $GATEWAY -e"

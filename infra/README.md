@@ -17,7 +17,7 @@ ngrok cloud ──tunnel──► pa-tunnel.service (ngrok agent)
 ```
 
 App web và API **cùng origin** (`/api/...`), nhưng trình duyệt vẫn gửi header `Origin`, nên domain ngrok phải nằm trong `API_SERVER_CORS_ORIGINS` của Hermes (xem bước 1).
-Cổng 8080 đã bị llama-server dùng, nên Caddy dùng **8700**.
+Cổng 8080 đã bị LLM proxy dùng (llama-server ở 8090), nên Caddy dùng **8700**.
 
 | File | Vai trò |
 |---|---|
@@ -155,12 +155,42 @@ Ghi chú:
 Trang cảnh báo của ngrok có thể xuất hiện lại sau một thời gian (cookie hết hạn);
 chỉ cần bấm **Visit Site**.
 
+## LLM cục bộ: tốc độ phản hồi và mức suy nghĩ
+
+```
+Hermes ──► 127.0.0.1:8080  pa-llm-proxy  (infra/llm-proxy.py)
+                 │  effort → thinking bật/tắt + thinking_budget_tokens, gắn giờ hiện tại
+                 ▼
+           127.0.0.1:8090  llama-server  (infra/llama-server.sh, 2 slot chung 1 KV cache)
+```
+
+Ba unit đi theo `hermes-gateway` (start/stop/restart cùng nó), cài bằng `./infra/install-llm.sh`:
+
+| Unit | Việc |
+|---|---|
+| `llama-server.service` | Model, cổng nội bộ 8090 |
+| `pa-llm-proxy.service` | Đổi mức suy nghĩ của app thành thứ model hiểu; log mỗi request (`journalctl --user -u pa-llm-proxy -f`) |
+| `pa-llm-warmup.service` | Sau khi Hermes khởi động, gửi một lượt chat giả để nạp sẵn system prompt + tool vào cache. Không có bước này, tin nhắn đầu tiên tốn 13–25s chỉ để đọc prompt |
+
+Mức suy nghĩ (nút trong app → `model_options.reasoning` → proxy):
+
+| App | effort | Proxy |
+|---|---|---|
+| Tắt | `none` | không suy nghĩ |
+| Tự động (mặc định) | `minimal` | câu đơn giản: không suy nghĩ; câu vừa: ≤128 token; câu khó: ≤1024 token |
+| Thấp / Vừa | `low` / `medium` | ≤48 / ≤512 token suy nghĩ |
+| Cao | `high` | không giới hạn |
+
+Ngân sách chỉnh qua biến môi trường của `pa-llm-proxy` (`PA_THINK_LOW`, `PA_THINK_MEDIUM`,
+`PA_THINK_AUTO_MODERATE`, `PA_THINK_AUTO_COMPLEX`). Bộ phân loại "câu khó" là heuristic
+trong `classify()` (từ khoá, phép tính, độ dài). Đo lại: `bench/latency.py`.
+
 ## Vận hành
 
 Các dịch vụ **không tự chạy lúc boot**; bật/tắt cả cụm bằng script ở gốc repo:
 
 ```bash
-./start.sh          # hermes-gateway + llama-server + pa-web + pa-tunnel + pa-deploy.timer
+./start.sh          # hermes-gateway + llama-server + pa-llm-proxy + pa-web + pa-tunnel + pa-deploy.timer
                     # Ctrl+C -> stop tất cả
 ```
 
