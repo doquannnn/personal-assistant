@@ -40,7 +40,9 @@
 2. **Agent — Hermes Agent (Python)**
    - API server: FastAPI + uvicorn, cổng `8642`; endpoint chat trả SSE.
    - Gateway: auth (Bearer `API_SERVER_KEY`), điều phối request → vòng lặp agent (LLM ↔ tool).
-   - `SOUL.md`: tính cách / system prompt.
+   - `SOUL.md`: tính cách / system prompt. Bản gốc ở `agent/SOUL.md` (chép vào `~/.hermes/SOUL.md`
+     và `~/.hermes/profiles/dev/SOUL.md`); có danh sách công cụ đang có / chưa kết nối để agent trả lời
+     "chưa được kết nối" / "chưa có công cụ" ngay thay vì đi tìm.
    - `memories/`: bộ nhớ dài hạn của người dùng.
    - `skills/`: kỹ năng/quy trình agent dùng lại.
    - `cron/`: tác vụ định kỳ (nhắc việc, tóm tắt ngày…).

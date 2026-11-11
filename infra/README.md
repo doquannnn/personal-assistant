@@ -211,6 +211,21 @@ Mức suy nghĩ (nút trong app → `model_options.reasoning` → proxy):
 | Thấp / Vừa | `low` / `medium` | ≤48 / ≤512 token suy nghĩ |
 | Cao | `high` | không giới hạn |
 
+Gemma 4 chạy với bản template riêng `infra/chat-templates/gemma-4.jinja` (`llama-server.sh` tự nạp,
+`CHAT_TEMPLATE=none` để dùng template gốc). Proxy gửi kèm `chat_template_kwargs.pa_thinking`:
+
+- `off`: prompt kết thúc bằng kênh suy nghĩ rỗng đã đóng, kể cả sau kết quả tool. Template gốc tự
+  mở kênh suy nghĩ sau tool nên budget 0 không có tác dụng (đo được 900–2.400 ký tự suy nghĩ,
+  10–40s mỗi vòng tool); còn ép đóng budget 0 thì thỉnh thoảng llama.cpp nuốt mất câu trả lời
+  (Hermes báo "Empty response" rồi thử lại sau 5–25s). Đo lại 2026-11-11: 0/12 lượt rỗng,
+  0 ký tự suy nghĩ sau tool.
+- `budget`: sau tool để model tự mở kênh, nhờ đó `thinking_budget_tokens` mới đếm được.
+
+Mỗi dòng log của proxy có thêm `out=content:N reasoning:N tools:N finish=…`. Gỡ lỗi sâu hơn:
+chạy thêm một proxy với `PA_PROXY_PORT=8089 PA_PROXY_TRACE=<thư mục>` (lưu nguyên request +
+stream) rồi trỏ profile dev vào đó (`hermes -p dev config set model.provider custom`,
+`model.base_url http://127.0.0.1:8089/v1`; nhớ trả lại sau).
+
 Ngân sách chỉnh qua biến môi trường của `pa-llm-proxy` (`PA_THINK_LOW`, `PA_THINK_MEDIUM`,
 `PA_THINK_AUTO_MODERATE`, `PA_THINK_AUTO_COMPLEX`). Bộ phân loại "câu khó" là heuristic
 trong `classify()` (từ khoá, phép tính, độ dài). Đo lại: `bench/latency.py`.

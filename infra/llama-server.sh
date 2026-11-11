@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Start llama.cpp (Vulkan, Radeon 780M) as an OpenAI-compatible server for Hermes Agent.
-# Override with env vars: MODEL, CTX, NP, CTXCP, CACHE_RAM, PORT, LLAMA_DIR, EXTRA_ARGS.
+# Override with env vars: MODEL, CTX, NP, CTXCP, CACHE_RAM, PORT, LLAMA_DIR, EXTRA_ARGS,
+# CHAT_TEMPLATE (jinja file; "none" = the model's own template).
 # Host-RAM caches are capped (defaults are 32 SWA checkpoints/slot + up to 8 GiB of prompt
 # cache, which grew llama-server to ~6 GiB RSS and ate the 8 GiB we keep free for work).
 set -euo pipefail
@@ -14,6 +15,16 @@ CTX="${CTX:-65536}"      # Hermes recommends >= 64K context
 NP="${NP:-1}"
 PORT="${PORT:-8090}"    # internal; Hermes talks to infra/llm-proxy.py on :8080
 
+# Gemma 4: our copy of the template understands pa_thinking from infra/llm-proxy.py
+# (thinking really off after tool results, no dropped replies); see the file's comment.
+HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+if [[ -z "${CHAT_TEMPLATE:-}" && "$(basename "$MODEL")" == gemma-4-* \
+      && -f "$HERE/chat-templates/gemma-4.jinja" ]]; then
+  CHAT_TEMPLATE="$HERE/chat-templates/gemma-4.jinja"
+fi
+TEMPLATE_ARGS=()
+[[ -n "${CHAT_TEMPLATE:-}" && "$CHAT_TEMPLATE" != none ]] && TEMPLATE_ARGS=(--chat-template-file "$CHAT_TEMPLATE")
+
 exec "$LLAMA_DIR/llama-server" \
   -m "$MODEL" \
   --host 127.0.0.1 --port "$PORT" \
@@ -24,6 +35,6 @@ exec "$LLAMA_DIR/llama-server" \
   -ctk q8_0 -ctv q8_0 \
   --cache-reuse 256 \
   -ctxcp "${CTXCP:-8}" --cache-ram "${CACHE_RAM:-1024}" \
-  --jinja \
+  --jinja "${TEMPLATE_ARGS[@]}" \
   --alias local-model \
   ${EXTRA_ARGS:-}
