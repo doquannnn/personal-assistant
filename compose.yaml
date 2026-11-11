@@ -1,27 +1,164 @@
-# Personal Assistant — Docker Compose. Luôn chạy qua ./dc (nạp versions.env + uid của bạn):
-#   ./dc build flutter python
-#   ./dc run --rm flutter flutter pub get --enforce-lockfile
-#   ./dc run --rm flutter flutter pub add <gói>
-#   ./dc run --rm python uv add <gói>
-#   ./dc run --rm python python docs-index/build.py
-# Hiện mới có hai container công cụ (profile "tools"); các service chạy thường trực
-# (llm, llm-proxy, agent, web, tunnel) thêm ở bước D của docs/ke-hoach-dong-goi-docker-va-chi-muc-docs.md.
+# Personal Assistant — Docker Compose. Luôn chạy qua ./dc (nạp versions.env, uid/gid, đường dẫn):
+#   ./dc build                 build mọi image          ./dc up -d      bật 4 service + warmup
+#   ./dc --profile tunnel up   thêm ngrok               ./dc logs -f web
+#   ./dc run --rm flutter flutter pub add <gói>         ./dc run --rm python uv add <gói>
+#
+#   llm (:8090) ← llm-proxy (:8080) ← agent (:8642) ← web (:8700/:8701) ← tunnel (ngrok)
+#
+# Mọi cổng chỉ publish ra 127.0.0.1 của máy; cửa duy nhất ra Internet là tunnel → web.
+# Dữ liệu và secrets nằm ngoài image: ~/.hermes, ~/.config/personal-assistant, ~/.config/ngrok.
 name: personal-assistant
 
 x-user-args: &user-args
-  PA_UID: ${PA_UID:-1000}
-  PA_GID: ${PA_GID:-1000}
+  PA_UID: ${PA_UID:?chạy qua ./dc}
+  PA_GID: ${PA_GID}
+
+x-python-build: &python-build
+  context: .
+  dockerfile: infra/docker/python.Dockerfile
+  args:
+    <<: *user-args
+    PYTHON_VERSION: ${PYTHON_VERSION}
+    UV_VERSION: ${UV_VERSION}
+
+x-flutter-build: &flutter-build
+  context: .
+  dockerfile: infra/docker/flutter.Dockerfile
+  args:
+    <<: *user-args
+    FLUTTER_VERSION: ${FLUTTER_VERSION}
+    CADDY_VERSION: ${CADDY_VERSION}
 
 services:
+  # --- Model: llama.cpp Vulkan trên iGPU. Khởi động lại mất prompt cache, nên tách riêng. ---
+  llm:
+    image: pa-llm:${LLAMA_CPP_VERSION:?chạy qua ./dc để nạp versions.env}
+    build:
+      context: .
+      dockerfile: infra/docker/llm.Dockerfile
+      args:
+        LLAMA_CPP_VERSION: ${LLAMA_CPP_VERSION}
+    user: "${PA_UID}:${PA_GID}"
+    # GPU: node DRM của máy + gid thật của nhóm render/video (tên nhóm trong container khác gid).
+    devices:
+      - /dev/dri:/dev/dri
+    group_add:
+      - "${PA_RENDER_GID}"
+      - "${PA_VIDEO_GID}"
+    environment:
+      MODEL: /models/${PA_MODEL}
+      CTX: ${CTX:-65536}
+      NP: ${NP:-1}
+      CTXCP: ${CTXCP:-8}
+      CACHE_RAM: ${CACHE_RAM:-2048}
+      EXTRA_ARGS: ${EXTRA_ARGS:-}
+    volumes:
+      - ${PA_MODELS_DIR}:/models:ro
+    ports:
+      - 127.0.0.1:${PA_LLM_PORT:-8090}:8090
+    stop_grace_period: 15s
+    restart: unless-stopped
+
+  # --- Hermes Agent: gateway + API server, phục vụ cả profile default và dev (/p/dev). ---
+  agent:
+    image: nousresearch/hermes-agent:${HERMES_VERSION}
+    command: ["gateway", "run"]
+    environment:
+      HERMES_UID: ${PA_UID}
+      HERMES_GID: ${PA_GID}
+      # Trong ~/.hermes/.env là 127.0.0.1 (cho bản chạy trên máy); trong container phải nghe mọi
+      # địa chỉ để web gọi được. Ra ngoài máy vẫn chỉ qua 127.0.0.1 (ports bên dưới).
+      API_SERVER_HOST: 0.0.0.0
+    volumes:
+      - ${PA_HERMES_HOME}:/opt/data
+      - /etc/localtime:/etc/localtime:ro
+    ports:
+      - 127.0.0.1:${PA_AGENT_PORT:-8642}:8642
+      # Cổng của llm-proxy: nó dùng chung network namespace với agent (xem dưới).
+      - 127.0.0.1:${PA_PROXY_PORT:-8080}:8080
+    depends_on:
+      llm:
+        condition: service_started
+    healthcheck:
+      test: ["CMD", "/opt/hermes/.venv/bin/python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8642/health', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      start_period: 60s
+      retries: 3
+    stop_grace_period: 70s
+    restart: unless-stopped
+
+  # --- Proxy mức suy nghĩ. Chung network namespace với agent: Hermes vẫn gọi 127.0.0.1:8080
+  #     như khi chạy trên máy, nên ~/.hermes/config.yaml dùng chung được cho cả hai kiểu chạy. ---
+  llm-proxy:
+    image: pa-python:py${PYTHON_VERSION}-uv${UV_VERSION}
+    build:
+      <<: *python-build
+      target: runtime
+    network_mode: service:agent
+    environment:
+      PA_PROXY_HOST: 0.0.0.0
+      PA_UPSTREAM: llm:8090
+    volumes:
+      # Proxy chèn giờ địa phương vào tin nhắn: phải cùng múi giờ với máy.
+      - /etc/localtime:/etc/localtime:ro
+    restart: unless-stopped
+
+  # --- Chạy một lần sau khi agent sẵn sàng: làm nóng prompt cache rồi thoát. ---
+  llm-warmup:
+    image: pa-python:py${PYTHON_VERSION}-uv${UV_VERSION}
+    build:
+      <<: *python-build
+      target: runtime
+    command: ["python", "-u", "/app/infra/llm-warmup.py"]
+    network_mode: service:agent
+    volumes:
+      - ${PA_CONF_DIR}/api_key:/home/dev/.config/personal-assistant/api_key:ro
+    depends_on:
+      agent:
+        condition: service_healthy
+      llm-proxy:
+        condition: service_started
+    restart: "no"
+
+  # --- Caddy + bản web release nằm sẵn trong image. /preview/ đọc từ thư mục trên máy. ---
+  web:
+    image: pa-web:${PA_WEB_TAG:-latest}
+    build:
+      <<: *flutter-build
+      target: web
+    environment:
+      HERMES_UPSTREAM: agent:8642
+      FLUTTER_DEV_UPSTREAM: flutter-dev:8765
+    volumes:
+      - ${PA_PREVIEW_DIR}:/srv/.local/share/personal-assistant/preview:ro
+    ports:
+      - 127.0.0.1:${PA_WEB_PORT:-8700}:8700
+      - 127.0.0.1:${PA_WEB_DEV_PORT:-8701}:8701
+    depends_on:
+      - agent
+    restart: unless-stopped
+
+  # --- ngrok: chỉ bật khi đã cấu hình (./dc --profile tunnel up). ---
+  tunnel:
+    profiles: [tunnel]
+    image: ngrok/ngrok:${NGROK_VERSION}-alpine
+    user: "${PA_UID}:${PA_GID}"
+    command: ["http", "--config", "/etc/ngrok.yml", "--url=${NGROK_DOMAIN:-}", "--log=stdout", "--log-format=logfmt", "web:8700"]
+    volumes:
+      - ${HOME}/.config/ngrok/ngrok.yml:/etc/ngrok.yml:ro
+    depends_on:
+      web:
+        condition: service_healthy
+    restart: unless-stopped
+
+  # --- Container công cụ (profile tools): package manager chạy trong container. ---
   flutter:
     profiles: [tools]
-    image: pa-flutter:${FLUTTER_VERSION:?chạy qua ./dc để nạp versions.env}
+    image: pa-flutter:${FLUTTER_VERSION}
     build:
-      context: infra/docker
-      dockerfile: flutter.Dockerfile
-      args:
-        <<: *user-args
-        FLUTTER_VERSION: ${FLUTTER_VERSION}
+      <<: *flutter-build
+      target: sdk
     working_dir: /work/app
     volumes:
       - ./app:/work/app
@@ -29,15 +166,10 @@ services:
 
   python:
     profiles: [tools]
-    image: pa-python-tools:py${PYTHON_VERSION:?chạy qua ./dc để nạp versions.env}-uv${UV_VERSION}
+    image: pa-python-tools:py${PYTHON_VERSION}-uv${UV_VERSION}
     build:
-      context: .
-      dockerfile: infra/docker/python.Dockerfile
+      <<: *python-build
       target: tools
-      args:
-        <<: *user-args
-        PYTHON_VERSION: ${PYTHON_VERSION}
-        UV_VERSION: ${UV_VERSION}
     working_dir: /work
     volumes:
       - .:/work
