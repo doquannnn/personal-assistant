@@ -158,10 +158,7 @@ class _TopBar extends StatelessWidget {
                 textAlign: TextAlign.center,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: AppType.small.copyWith(
-                  color: p.textPrimary,
-                  fontWeight: FontWeight.w500,
-                ),
+                style: AppType.rowTitle.copyWith(color: p.textPrimary, fontSize: 18),
               ),
             ),
           ),
@@ -234,7 +231,7 @@ class _SuggestionChip extends StatelessWidget {
           borderRadius: BorderRadius.circular(AppRadius.pill),
           boxShadow: p.ring,
         ),
-        child: Text(label, style: AppType.small.copyWith(color: p.textBody)),
+        child: Text(label, style: AppType.label.copyWith(color: p.textBody)),
       ),
     );
   }
@@ -295,14 +292,14 @@ class _UserMessage extends StatelessWidget {
       child: ConstrainedBox(
         constraints: BoxConstraints(maxWidth: MediaQuery.sizeOf(context).width * 0.78),
         child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
           decoration: BoxDecoration(
             color: p.inverted,
-            borderRadius: BorderRadius.circular(AppRadius.md),
+            borderRadius: BorderRadius.circular(20),
           ),
           child: SelectableText(
             m.text,
-            style: AppType.body.copyWith(color: p.onInverted),
+            style: AppType.message.copyWith(color: p.onInverted),
           ),
         ),
       ),
@@ -333,7 +330,10 @@ class _AssistantMessage extends StatelessWidget {
           children: [
             BoltMark(size: 18, style: BoltStyle.ring, thinking: live, color: p.textPrimary),
             const SizedBox(width: 8),
-            Eyebrow(thinking ? 'Đang suy nghĩ…' : 'Trợ lý · $time'),
+            Text(
+              thinking ? 'Đang suy nghĩ…' : 'Trợ lý · $time',
+              style: AppType.label.copyWith(color: p.textFaint),
+            ),
           ],
         ),
         if (live && startedAt != null || m.responseTime != null) ...[
@@ -347,7 +347,7 @@ class _AssistantMessage extends StatelessWidget {
           const SizedBox(height: 8),
           SelectableText(
             m.text.trimRight(),
-            style: AppType.bodyLg.copyWith(color: p.textPrimary),
+            style: AppType.message.copyWith(color: p.textPrimary),
           ),
         ],
       ],
@@ -444,7 +444,8 @@ class _ResponseTimeBarState extends State<ResponseTimeBar>
             const SizedBox(width: 10),
             Text(
               label,
-              style: AppType.eyebrow.copyWith(
+              style: AppType.label.copyWith(
+                fontSize: 13,
                 color: _live ? p.accent : p.textMuted,
                 fontFeatures: const [FontFeature.tabularFigures()],
               ),
