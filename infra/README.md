@@ -146,8 +146,10 @@ Ghi chú:
   (`~/.hermes/profiles/dev/`) để thử cấu hình agent; ổn rồi mới chép sang `~/.hermes/`.
   Profile được tạo bằng `hermes profile create dev --clone` (chép config, SOUL, skills;
   không chép lịch sử, bộ nhớ, Telegram).
-- Model LLM dùng chung một GPU: tin nhắn đầu tiên sau khi đổi qua lại giữa dev và bản chính
-  có thể mất ~11s để đọc lại prompt (đo được 2026-11-11), các tin sau ~1–2s.
+- Model LLM dùng chung một GPU (1 slot). Prompt của dev và bản chính khác nhau ngay đầu, nên
+  `--cache-ram 2048` (infra/llama-server.sh) giữ trong RAM bản đệm của cả hai: đổi qua lại ~1s
+  thay vì ~12s đọc lại ~5.800 token (đo 2026-11-11; với 1024 MiB chỉ vừa một bản). Chỉ tin
+  đầu tiên của mỗi profile sau khi khởi động lại llama-server mới mất ~12s.
 - `/preview/api` gọi từ `http://127.0.0.1:8700` trên PC bị Hermes trả 403 khi POST (Origin
   không nằm trong `API_SERVER_CORS_ORIGINS`) — giống bản chính. Trên PC dùng `:8701` hoặc
   domain ngrok.
