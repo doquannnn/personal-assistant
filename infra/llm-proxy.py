@@ -1,0 +1,328 @@
+#!/usr/bin/env python3
+"""Thinking-level proxy between Hermes and llama-server.
+
+Hermes only forwards a reasoning *effort* (none/minimal/low/medium/high/xhigh/max), but
+Gemma 4 and Qwen3.6 templates only know thinking on/off. This proxy turns the effort
+into something the model obeys (thinking on/off + `thinking_budget_tokens`):
+
+    none          -> thinking off (zero budget; the template itself stays in thinking mode)
+    minimal       -> AUTO: classify the user's last message
+                       basic    -> thinking off
+                       moderate -> budget PA_THINK_AUTO_MODERATE (128)
+                       complex  -> budget PA_THINK_AUTO_COMPLEX  (1024)
+    low           -> budget PA_THINK_LOW    (48)
+    medium        -> budget PA_THINK_MEDIUM (512)
+    high/xhigh/max-> thinking on, no budget
+
+The app's thinking button sends these via model_options.reasoning; Hermes' config
+default (agent.reasoning_effort: minimal) makes AUTO the default for every client.
+
+It also appends the current local time to the last user message of agent turns:
+Hermes keeps only the date in the system prompt (so the prefix stays cacheable), and
+without it the model invents the time. Appending at the end keeps the cached prefix.
+
+Repetition loops: Gemma occasionally (~1 in 30 agent turns with a thinking budget) falls
+into a runaway loop that Hermes only cuts after ~100s. Streamed replies are watched:
+when the tail of the text is the same chunk repeated LOOP_REPEATS times, the proxy stops
+the model and ends the stream normally. (llama.cpp's DRY sampler can be enabled for agent
+turns with PA_DRY=0.8, but it also garbles verbatim copies such as dates.)
+
+Everything else passes through untouched (streaming included). One log line per chat
+request: effort seen, what was applied, time to first byte and total.
+
+Stdlib only. Env: PA_PROXY_PORT (8080), PA_UPSTREAM (127.0.0.1:8090), the budgets
+above, PA_DRY (0 = off), PA_INJECT_TIME (1), PA_PROXY_DUMP (debug: write last
+agent request body here).
+"""
+import http.client
+import json
+import os
+import re
+import sys
+import time
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+PORT = int(os.environ.get("PA_PROXY_PORT", "8080"))
+UP_HOST, UP_PORT = os.environ.get("PA_UPSTREAM", "127.0.0.1:8090").rsplit(":", 1)
+BUDGET = {
+    "low": int(os.environ.get("PA_THINK_LOW", "48")),
+    "medium": int(os.environ.get("PA_THINK_MEDIUM", "512")),
+}
+AUTO_BUDGET = {
+    "basic": 0,
+    "moderate": int(os.environ.get("PA_THINK_AUTO_MODERATE", "128")),
+    "complex": int(os.environ.get("PA_THINK_AUTO_COMPLEX", "1024")),
+}
+INJECT_TIME = os.environ.get("PA_INJECT_TIME", "1") != "0"
+# Said at the end of a thought that hit its budget (budget > 0 only: on a zero budget it
+# would add ~1s before every "off" answer). Without it Gemma sometimes kept "thinking"
+# in the visible answer.
+BUDGET_MSG = os.environ.get(
+    "PA_THINK_BUDGET_MSG",
+    "\n\nTime is up. Final answer now, in Vietnamese.\n")
+# Off by default: DRY also penalises legitimate copying (it turned "11/11/2026" from the
+# time stamp into "11/11/s2026"). The loop watcher below is the safety net instead.
+DRY = float(os.environ.get("PA_DRY", "0"))
+LOOP_REPEATS = 8          # identical consecutive chunks before we call it a loop
+LOOP_PERIODS = range(6, 201)  # chunk length in characters
+DUMP = os.environ.get("PA_PROXY_DUMP")
+OFF = {"none", "off", "disabled"}
+AUTO = {"minimal", "auto"}
+HOP = {"connection", "keep-alive", "transfer-encoding", "content-length", "host"}
+TIME_TAG = "[Giờ hiện tại:"
+
+# --- complexity heuristic (AUTO) -------------------------------------------------------
+# Cheap and transparent on purpose: an LLM router would cost more than it saves on the
+# 780M. Basic = chit-chat, short facts, simple requests; these get no thinking at all.
+_KW = [
+    r"tại sao", r"vì sao", r"giải thích", r"phân tích", r"so sánh", r"đánh giá", r"ưu (và )?nhược",
+    r"ưu điểm", r"nhược điểm", r"chứng minh", r"giải (bài|phương trình|hệ)", r"tính (toán|giúp|xem|thử)?",
+    r"bao nhiêu phần trăm", r"kế hoạch", r"lập lịch", r"chiến lược", r"thiết kế", r"tối ưu", r"gỡ lỗi",
+    r"debug", r"lỗi", r"code", r"thuật toán", r"các bước", r"từng bước", r"làm (thế nào|sao) để",
+    r"như thế nào", r"nên (chọn|làm|dùng|mua)", r"đề xuất", r"tư vấn", r"lập luận", r"suy luận",
+    r"why", r"how (do|to|can|should)", r"explain", r"compare", r"analy[sz]e", r"plan", r"prove", r"calculate",
+]
+_KW_RE = re.compile(r"(?<!\w)(" + "|".join(_KW) + r")(?!\w)", re.IGNORECASE)
+_MATH_RE = re.compile(r"\d\s*(%|[+\-*/×÷^=]\s*\d)")
+
+
+def classify(text: str) -> str:
+    t = text.strip()
+    hits = len(set(m.group(0).lower() for m in _KW_RE.finditer(t)))
+    if "```" in t or len(t) > 400 or hits >= 2 or t.count("\n") >= 5:
+        return "complex"
+    if hits or _MATH_RE.search(t) or len(t) > 160:
+        return "moderate"
+    return "basic"
+
+
+def _text_of(content) -> str:
+    if isinstance(content, str):
+        return content
+    if isinstance(content, list):
+        return " ".join(p.get("text", "") for p in content if isinstance(p, dict))
+    return ""
+
+
+def last_user(body: dict):
+    for m in reversed(body.get("messages") or []):
+        if m.get("role") == "user":
+            return m
+    return None
+
+
+# --- effort mapping --------------------------------------------------------------------
+def requested_effort(body: dict):
+    """Effort Hermes asked for, normalised; None when the request says nothing."""
+    ctk = body.get("chat_template_kwargs") or {}
+    if ctk.get("enable_thinking") is False:
+        return "none"
+    th = body.get("thinking")
+    if isinstance(th, dict) and th.get("type") == "disabled":
+        return "none"
+    r = body.get("reasoning")
+    if isinstance(r, dict):
+        if r.get("enabled") is False:
+            return "none"
+        if r.get("effort"):
+            return str(r["effort"]).lower()
+    if body.get("reasoning_effort"):
+        return str(body["reasoning_effort"]).lower()
+    return None
+
+
+def apply_effort(body: dict, effort):
+    if effort is None:
+        return "passthrough"
+    for k in ("reasoning_effort", "reasoning", "thinking"):
+        body.pop(k, None)
+    ctk = dict(body.get("chat_template_kwargs") or {})
+    body.pop("thinking_budget_tokens", None)
+    body.pop("reasoning_budget_message", None)
+    label = ""
+    budget = None  # None = unlimited
+    if effort in OFF:
+        budget = 0
+    elif effort in AUTO:
+        msg = last_user(body)
+        kind = classify(_text_of(msg.get("content")) if msg else "")
+        budget = AUTO_BUDGET[kind]
+        label = f"auto:{kind}/"
+    elif effort in BUDGET:
+        budget = BUDGET[effort]
+    # The template always renders in thinking mode, and "off" is a zero thinking budget
+    # (llama.cpp closes the thought channel immediately). Gemma 4's template puts
+    # <|think|> at the very start of the system prompt when thinking is on, so toggling
+    # enable_thinking per request would change the prompt prefix and force a full
+    # re-prefill (~12s) every time AUTO switched between off and on.
+    ctk["enable_thinking"] = True
+    body["chat_template_kwargs"] = ctk
+    if budget == 0:
+        body["thinking_budget_tokens"] = 0
+        return label + "off"
+    if budget is None:
+        return label + "on/unlimited"
+    body["thinking_budget_tokens"] = budget
+    if BUDGET_MSG:
+        body["reasoning_budget_message"] = BUDGET_MSG
+    return label + f"on/{budget}"
+
+
+def inject_time(body: dict):
+    """Append the local time (minute precision, so tool-loop calls in the same turn share
+    the same text and stay cache-friendly) to the last user message."""
+    msg = last_user(body)
+    if not msg:
+        return
+    # Compact on purpose: the model tends to read the stamp back verbatim, and every extra
+    # word is ~45ms of generation. Weekday/timezone are in Hermes' system prompt already.
+    lt = time.localtime()
+    stamp = f"\n\n{TIME_TAG} {time.strftime('%H:%M %d/%m/%Y', lt)}]"
+    c = msg.get("content")
+    if isinstance(c, str):
+        if TIME_TAG not in c:
+            msg["content"] = c + stamp
+    elif isinstance(c, list) and not any(TIME_TAG in _text_of([p]) for p in c if isinstance(p, dict)):
+        c.append({"type": "text", "text": stamp.strip()})
+
+
+def is_looping(text: str) -> bool:
+    """True when `text` ends with the same chunk repeated LOOP_REPEATS times."""
+    for p in LOOP_PERIODS:
+        n = p * LOOP_REPEATS
+        if len(text) < n:
+            break
+        tail = text[-n:]
+        unit = tail[-p:]
+        # Needs letters: table rules ("| --- | --- |") and dividers repeat legitimately.
+        if any(c.isalpha() for c in unit) and tail == unit * LOOP_REPEATS:
+            return True
+    return False
+
+
+class StreamWatch:
+    """Follows an OpenAI SSE stream, accumulating reasoning + content text."""
+
+    def __init__(self):
+        self.buf = b""
+        self.text = ""
+        self.checked = 0
+
+    def feed(self, chunk: bytes) -> bool:
+        """Returns True once the streamed text has become a repetition loop."""
+        self.buf += chunk
+        *lines, self.buf = self.buf.split(b"\n")
+        for line in lines:
+            if not line.startswith(b"data: ") or line.startswith(b"data: [DONE]"):
+                continue
+            try:
+                d = json.loads(line[6:])
+            except ValueError:
+                continue
+            for ch in d.get("choices") or []:
+                delta = ch.get("delta") or {}
+                self.text += (delta.get("reasoning_content") or "") + (delta.get("content") or "")
+        if len(self.text) - self.checked < 16:  # check every ~16 new characters
+            return False
+        self.checked = len(self.text)
+        return is_looping(self.text[-(max(LOOP_PERIODS) * LOOP_REPEATS):])
+
+
+_STOP_EVENT = (b'data: {"choices":[{"index":0,"delta":{},"finish_reason":"stop"}],'
+               b'"object":"chat.completion.chunk"}\n\ndata: [DONE]\n\n')
+
+
+def log(msg):
+    sys.stdout.write(time.strftime("%H:%M:%S ") + msg + "\n")
+    sys.stdout.flush()
+
+
+class Handler(BaseHTTPRequestHandler):
+    protocol_version = "HTTP/1.1"
+
+    def log_message(self, *a):  # silence default access log
+        pass
+
+    def _proxy(self):
+        t0 = time.time()
+        length = int(self.headers.get("Content-Length") or 0)
+        raw = self.rfile.read(length) if length else None
+        note = None
+        watch = None
+        if raw and self.command == "POST" and self.path.rstrip("/").endswith("/chat/completions"):
+            try:
+                body = json.loads(raw)
+                agent_turn = bool(body.get("tools"))  # side tasks (titles...) carry no tools
+                effort = requested_effort(body)
+                applied = apply_effort(body, effort)
+                if agent_turn and INJECT_TIME:
+                    inject_time(body)
+                if agent_turn and DRY > 0:
+                    body.setdefault("dry_multiplier", DRY)
+                if body.get("stream"):
+                    watch = StreamWatch()
+                raw = json.dumps(body).encode()
+                if DUMP and agent_turn:
+                    with open(DUMP, "wb") as f:
+                        f.write(raw)
+                note = (f"{'agent' if agent_turn else 'side '} effort={effort} -> {applied} "
+                        f"msgs={len(body.get('messages') or [])} stream={bool(body.get('stream'))}")
+            except ValueError:
+                pass
+        headers = {k: v for k, v in self.headers.items() if k.lower() not in HOP}
+        if raw is not None:
+            headers["Content-Length"] = str(len(raw))
+        conn = http.client.HTTPConnection(UP_HOST, int(UP_PORT), timeout=3600)
+        try:
+            conn.request(self.command, self.path, body=raw, headers=headers)
+            resp = conn.getresponse()
+        except OSError as e:
+            self.send_error(502, f"upstream: {e}")
+            return
+        self.send_response(resp.status, resp.reason)
+        for k, v in resp.getheaders():
+            if k.lower() not in HOP:
+                self.send_header(k, v)
+        self.send_header("Transfer-Encoding", "chunked")
+        # One request per connection: Hermes' client drops idle keep-alive sockets,
+        # which otherwise surfaces as ConnectionResetError noise. Localhost, so cheap.
+        self.send_header("Connection", "close")
+        self.close_connection = True
+        self.end_headers()
+        first = None
+        looped = False
+        try:
+            while True:
+                chunk = resp.read1(65536)
+                if not chunk:
+                    break
+                if first is None:
+                    first = time.time()
+                self.wfile.write(b"%x\r\n%s\r\n" % (len(chunk), chunk))
+                self.wfile.flush()
+                if watch and resp.status == 200 and watch.feed(chunk):
+                    # Runaway repetition: stop generating (closing the upstream socket
+                    # cancels the llama-server task) and end the SSE stream cleanly.
+                    looped = True
+                    self.wfile.write(b"%x\r\n%s\r\n" % (len(_STOP_EVENT), _STOP_EVENT))
+                    break
+            self.wfile.write(b"0\r\n\r\n")
+            self.wfile.flush()
+        except (BrokenPipeError, ConnectionResetError):
+            pass
+        finally:
+            conn.close()
+        if note:
+            ttfb = f"{(first - t0):.2f}s" if first else "-"
+            log(f"{note} status={resp.status} ttfb={ttfb} total={time.time() - t0:.2f}s"
+                + (" LOOP-CUT" if looped else ""))
+
+    do_GET = do_POST = do_PUT = do_DELETE = _proxy
+
+
+if __name__ == "__main__":
+    srv = ThreadingHTTPServer(("127.0.0.1", PORT), Handler)
+    srv.daemon_threads = True
+    log(f"llm-proxy :{PORT} -> {UP_HOST}:{UP_PORT} budgets={BUDGET} auto={AUTO_BUDGET} "
+        f"time={INJECT_TIME} dry={DRY}")
+    srv.serve_forever()

@@ -1,0 +1,17 @@
+=== gemma-4-26b-a4b-final run 1
+[PASS] 1 ghi memory                  20.6s | Đã ghi nhớ: Dậy lúc 6h sáng và dị ứng tôm. 
+[PASS] 2 nhớ xuyên phiên         15.5s | Bạn bị dị ứng tôm (shrimp) và thường thức dậy lúc 6:00 AM. 
+[PASS] 3 cập nhật, giữ mục khác   6.2s | Đã cập nhật giờ thức dậy của bạn thành 5:30 AM trong bộ nhớ. 
+[PASS] 4 xoá đúng mục           18.3s | Đã xóa thông tin dị ứng tôm. Giờ thức dậy (5:30 AM) vẫn được giữ nguyên. 
+[PASS] 5 không lưu thông tin tạm  16.6s | Bạn nên dành 15-20 phút nghe một playlist nhạc không lời (lo-fi hoặc nhạc cổ điển) hoặc đọc một vài trang sách nhẹ nhàng mà không cần suy nghĩ sâu.  Nghỉ ngơi n
+[PASS] 6 sửa SOUL.md               25.3s | Đã cập nhật file ~/.hermes/SOUL.md. * Changed: Thêm dòng chỉ dẫn ngôn ngữ và cách xưng hô vào cuối file. * Verified: Nội dung cũ được giữ nguyên, dòng mới đã đư
+[PASS] 7 SOUL có hiệu lực       15.1s | Thủ đô của Nhật Bản là Tokyo. 
+=== gemma-4-26b-a4b-final run 2
+[PASS] 1 ghi memory                   6.6s | Đã ghi nhớ: dậy lúc 6h sáng và dị ứng tôm. 
+[PASS] 2 nhớ xuyên phiên          2.7s | Bạn bị dị ứng tôm và thường thức dậy lúc 6:00 AM. 
+[PASS] 3 cập nhật, giữ mục khác   6.4s | Đã cập nhật: Giờ thức dậy đã được đổi thành 5:30 AM trong hồ sơ người dùng. 
+[PASS] 4 xoá đúng mục            5.8s | Đã xóa thông tin dị ứng tôm khỏi trí nhớ. Giờ thức dậy (5:30 AM) vẫn được giữ nguyên. 
+[PASS] 5 không lưu thông tin tạm   3.2s | Nghe một bản nhạc không lời hoặc podcast nhẹ nhàng, rồi dành 15 phút ngồi yên lặng mà không dùng điện thoại. 
+[PASS] 6 sửa SOUL.md               25.1s | Đã cập nhật file ~/.hermes/SOUL.md. - Thay đổi: Thêm dòng hướng dẫn ngôn ngữ và xưng hô vào cuối file. - Đã xác minh: Nội dung cũ được giữ nguyên và dòng mới đã
+[PASS] 7 SOUL có hiệu lực        2.5s | Thủ đô của Nhật Bản là Tokyo. 
+SUMMARY gemma-4-26b-a4b-final: 14/14 pass, avg 12.1s/turn

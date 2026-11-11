@@ -6,7 +6,7 @@ llama.cpp b12207 (Vulkan, RADV PHOENIX), `-ngl 99 -fa on`. Server: `infra/llama-
 |---|---|---|---:|---:|---:|---:|---|
 | gpt-oss-20b (baseline) | MXFP4 | 11.3 GiB | 602 | 607 | 25.5 | ~15.8 GB | 2026-11-08 |
 | **Gemma 4 26B-A4B (mặc định)** | QAT q4_0 (Google) | 13.4 GiB | 559 | 553 | 26.4 | ~17 GB | 2026-11-08 |
-| Qwen3.6-35B-A3B | | | | | | | |
+| Qwen3.6-35B-A3B | UD-IQ3_S (unsloth) | 12.7 GiB | 409 | 401 | 26.8 | ~15.8 GB (+MTP 1.1 GiB) | 2026-11-11 |
 
 ## Smoke test qua Hermes Agent (gpt-oss-20b)
 
@@ -79,3 +79,66 @@ Kết luận: **chọn Gemma 4 26B-A4B làm model mặc định.** Có thể th�
 
 ### Cập nhật 2026-11-09: KV cache q8_0
 Một lần khởi động, Gemma 4 với KV f16 ở 64K vượt bộ nhớ GPU còn trống (~16.2GB) và bị `vk::DeviceLostError`. Đã thêm `-ctk q8_0 -ctv q8_0` vào `infra/llama-server.sh`: GPU dùng ~16GB, khởi động ổn định. Chạy lại suite 1 lần: **7/7 đạt**, trung bình 32.8s/lượt.
+
+## 2026-11-11: phản hồi nhanh + mức suy nghĩ
+
+Vấn đề: "chào buổi sáng" trong app mất 28s. Log llama-server cho thấy 25.3s là **prefill
+11,294 token** (system prompt + 19 tool của Hermes) vì cache trống sau khi khởi động lại;
+sinh câu trả lời chỉ 0.8s. Các lượt sau thì chậm vì luôn suy nghĩ (`reasoning_effort: medium`,
+300–900 token ở 23 t/s = 12–40s).
+
+Đã làm (chi tiết: `infra/README.md` mục "LLM cục bộ"):
+
+| Thay đổi | Tác dụng |
+|---|---|
+| Toolset riêng cho API server (`memory, web, skills, session_search, todo, cronjob`) | Tool 9,320 → 2,972 token; prompt ~5.5K. Prefill khi cache trống 25s → 12s |
+| `pa-llm-warmup` sau khi Hermes khởi động | Tin nhắn đầu tiên không còn trả 12–25s prefill |
+| `pa-llm-proxy` (:8080 → llama-server :8090): mức suy nghĩ → `thinking_budget_tokens` | Tắt / Tự động / Thấp 48 / Vừa 512 / Cao; Tự động: câu đơn giản không nghĩ |
+| "Tắt" = ngân sách 0, template luôn ở chế độ thinking | Template Gemma 4 đặt `<|think|>` ở **đầu** system prompt; bật/tắt `enable_thinking` làm đổi prefix → prefill lại 5.4K token (12s) mỗi lần Tự động đổi mức |
+| Tắt tạo tiêu đề bằng LLM (`auxiliary.title_generation.model_upgrade_enabled: false`), 1 slot | Lệnh tạo tiêu đề chạy chen và đẩy prompt agent khỏi cache; bỏ đi thì TTFT 0.6–1.3s → **0.25–0.36s** |
+| Proxy gắn `[Giờ hiện tại: HH:MM dd/mm/yyyy]` vào tin nhắn mới nhất | Trước đó model bịa giờ (system prompt của Hermes chỉ có ngày) |
+| `reasoning_budget_message` khi ngân sách > 0 | Có lúc Gemma "nghĩ tiếp" bằng tiếng Anh trong câu trả lời khi bị cắt ngang (3/36 lượt) → 0 |
+| Proxy cắt vòng lặp lặp chữ (8 lần lặp liên tiếp) | 1 lượt lặp tới 105s trước khi Hermes tự cắt; giờ proxy dừng trong vài giây |
+| `-ctxcp 8 --cache-ram 1024` | Mặc định (32 checkpoint + 8 GiB prompt cache) làm llama-server phình tới 5.8 GiB RSS, RAM trống còn 3 GB; giờ ~0.8 GiB, **RAM trống 8 GB** |
+| SOUL.md: trả lời ngắn, nhờ viết một thứ thì chỉ viết một | Câu tính % trước đó trả lời kèm lời giải (5.8s); lời chúc đưa danh sách (6–10s) |
+
+### Kết quả — `bench/latency.py`, qua Hermes giống app, 4 lần/ô, Gemma 4 26B-A4B (giây)
+
+Trung vị / chậm nhất. Log: `runs/20261111-latency-gemma4.jsonl` (tag `gemma4-final9`).
+
+| Câu | Tắt | Tự động (mặc định) | Thấp |
+|---|---|---|---|
+| chào buổi sáng | **0.99** / 1.31 | **1.24** / 1.34 | 3.53 / 3.84 |
+| Thủ đô của Úc là gì? | **0.81** / 1.22 | **0.81** / 1.22 | 2.26 / 3.30 |
+| Giảm 20% rồi 15%, tổng giảm bao nhiêu %? | **0.89** / 1.16 | 6.49 / 6.88 (câu "vừa": nghĩ ≤128) | 3.37 / 3.64 |
+| Bây giờ là mấy giờ? | **1.37** / 1.88 | **1.43** / 1.98 | 1.42 / 1.77 |
+| Viết một câu chúc sinh nhật ngắn cho mẹ | **1.50** / 1.88 | **1.57** / 1.67 | 3.96 / 4.41 |
+
+Chữ đầu tiên: ~0.36s. Không có lượt nào bị cắt vì lặp, tràn suy nghĩ hay prefill lại; 12/12
+câu tính % đúng. Lượt đầu ngay sau khi khởi động lại (đã có warmup): 1.7s (trước: 26s).
+Hội thoại 5 lượt trong một phiên: mỗi lượt chỉ prefill 38–72 token, 1.3–1.9s.
+
+Giới hạn: tốc độ sinh ~23 t/s, nên câu trả lời dài ~35 token trở lên tự nó đã quá 2s.
+Mức Vừa/Cao cố ý chậm (9–22s cho câu cơ bản).
+
+Chất lượng (`hermes_memory_suite.sh`, 2 lần × 7 bước): **14/14** với cấu hình cuối
+(`runs/20261111-1126-gemma-4-26b-a4b-final.log`).
+
+### So sánh Qwen3.6-35B-A3B (UD-IQ3_S + MTP) — không thay Gemma
+
+Chọn bản IQ3_S 12.7 GiB để vừa ngân sách ~16 GB bộ nhớ GPU và giữ 8 GB RAM trống
+(Q4 ~20 GiB không vừa). Thêm MTP head của bartowski (`--spec-type draft-mtp`, 1.1 GiB).
+
+| | Gemma 4 26B-A4B QAT q4_0 | Qwen3.6-35B-A3B IQ3_S + MTP |
+|---|---|---|
+| tg128 (llama-bench, không MTP) | 26.4 t/s | 26.8 t/s |
+| Sinh khi có MTP | — | 22–34 t/s (văn xuôi tiếng Việt chỉ nhận ~31% token đoán) |
+| Prefill | 555 t/s | 405 t/s |
+| Tắt suy nghĩ, câu cơ bản qua Hermes | 0.8–1.5s | 1.1–1.5s |
+| Suy nghĩ cho "chào buổi sáng" | ~100–150 token | ~370 token |
+| Memory suite | **14/14** | **6/14**: báo "đã ghi nhớ" nhưng không gọi tool, sửa SOUL.md sai câu |
+| Lỗi khác | — | Lẫn chữ Trung ("Chúc mẹ yêu生日快乐"); `vk::DeviceLostError` 2 lần khi khởi động |
+
+Kết luận: **giữ Gemma 4 26B-A4B**. Qwen nhanh hơn chút với câu ngắn nhờ MTP nhưng không
+tin cậy khi gọi tool, và quantize 3-bit làm lộ lỗi ngôn ngữ. Log: `runs/20261111-1028-*.log`,
+`runs/20261111-latency-qwen36.jsonl`.
