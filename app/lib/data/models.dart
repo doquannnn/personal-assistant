@@ -1,5 +1,33 @@
 enum Role { user, assistant }
 
+/// How much the model may "think" before answering. Sent to Hermes as
+/// `model_options.reasoning`; infra/llm-proxy.py turns the effort into a
+/// thinking on/off switch plus a token budget for the local model.
+enum ThinkingLevel {
+  off('none', 'Tắt', 'Trả lời ngay, nhanh nhất'),
+  auto('minimal', 'Tự động', 'Câu đơn giản trả lời ngay, câu khó thì nghĩ thêm'),
+  low('low', 'Thấp', 'Nghĩ ngắn trước khi trả lời'),
+  medium('medium', 'Vừa', 'Nghĩ kỹ hơn, chậm hơn'),
+  high('high', 'Cao', 'Nghĩ không giới hạn, chậm nhất');
+
+  const ThinkingLevel(this.effort, this.label, this.hint);
+
+  /// Hermes reasoning effort for this level (see llm-proxy.py for the mapping).
+  final String effort;
+  final String label;
+  final String hint;
+
+  static const fallback = ThinkingLevel.auto;
+
+  static ThinkingLevel parse(String? name) =>
+      values.where((l) => l.name == name).firstOrNull ?? fallback;
+
+  /// Request body fragment for Hermes' API server.
+  Map<String, Object> get modelOptions => {
+        'reasoning': this == off ? {'enabled': false} : {'enabled': true, 'effort': effort},
+      };
+}
+
 class Message {
   Message({required this.role, required this.text, DateTime? at, this.responseTime})
       : at = at ?? DateTime.now();

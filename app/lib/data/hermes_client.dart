@@ -132,13 +132,14 @@ class HermesAssistantClient extends AssistantClient {
   }
 
   @override
-  Stream<String> send(Conversation conversation, String text) async* {
+  Stream<String> send(Conversation conversation, String text,
+      {ThinkingLevel thinking = ThinkingLevel.fallback}) async* {
     if (!conversation.remote) await _create(conversation);
 
     final url = _sessions('/${Uri.encodeComponent(conversation.id)}/chat/stream');
     final req = http.Request('POST', url)
       ..headers.addAll(_headers(json: true, sse: true))
-      ..body = jsonEncode({'message': text});
+      ..body = jsonEncode({'message': text, 'model_options': thinking.modelOptions});
 
     final res = await _http.send(req);
     if (res.statusCode != 200) {

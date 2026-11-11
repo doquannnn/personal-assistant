@@ -1,8 +1,10 @@
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// Device-local persistence (localStorage on web): just the API key.
-/// Conversations live on the server (see HermesAssistantClient).
+import 'models.dart';
+
+/// Device-local persistence (localStorage on web): the API key and the
+/// thinking level. Conversations live on the server (see HermesAssistantClient).
 class LocalStore extends ChangeNotifier {
   LocalStore._(this._prefs);
 
@@ -27,6 +29,12 @@ class LocalStore extends ChangeNotifier {
     }
     notifyListeners();
   }
+
+  static const _kThinking = 'thinking_level';
+
+  ThinkingLevel get thinking => ThinkingLevel.parse(_prefs.getString(_kThinking));
+
+  Future<void> setThinking(ThinkingLevel level) => _prefs.setString(_kThinking, level.name);
 
   /// Drops the old per-device conversation copy; history now comes from
   /// the server (which already holds those chats).

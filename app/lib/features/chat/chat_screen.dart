@@ -120,6 +120,8 @@ class _ChatScreenState extends State<ChatScreen> {
                 onStop: widget.store.stop,
                 onAttach: () {},
                 onVoice: () {},
+                thinking: widget.store.thinking,
+                onThinking: widget.store.setThinking,
               ),
             ),
           ],

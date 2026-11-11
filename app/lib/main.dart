@@ -20,7 +20,8 @@ Future<void> main() async {
   final local = await LocalStore.open();
   final AssistantClient client =
       _useMock ? MockAssistantClient() : HermesAssistantClient(local);
-  final store = ConversationStore(client);
+  final store = ConversationStore(client,
+      thinking: local.thinking, onThinkingChanged: local.setThinking);
   if (_useMock) {
     store.load();
   } else {
