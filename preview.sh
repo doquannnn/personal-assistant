@@ -81,6 +81,19 @@ for path in sys.argv[2:]:
 PY
 }
 
+# main.dart.js có URL cố định; pa-web chạy Caddyfile cũ không gắn no-cache cho nó, nên
+# Safari trên iPhone giữ code cũ dù index.html đã mới. Gắn ?v=<hash nội dung> vào
+# đường dẫn trong flutter_bootstrap.js (file này luôn no-cache) để mỗi bản build là
+# một URL mới.
+bust_cache() {
+  local web="$1" v
+  v="$(md5sum "$web/main.dart.js" | cut -c1-12)"
+  sed -i "s|\"mainJsPath\":\"main.dart.js\"|\"mainJsPath\":\"main.dart.js?v=$v\"|" \
+    "$web/flutter_bootstrap.js"
+  grep -q "main.dart.js?v=$v" "$web/flutter_bootstrap.js" \
+    || warn "Không gắn được ?v= vào main.dart.js — iPhone có thể còn giữ bản cũ"
+}
+
 build() {
   local rev; rev="$(git -C "$ROOT" describe --always --dirty)"
   say "Build preview $rev ($(git -C "$ROOT" branch --show-current || echo detached))…"
@@ -91,6 +104,7 @@ build() {
        --output "$OUT/web.next" >/dev/null) \
     || { warn "Build lỗi — bản preview cũ vẫn giữ nguyên"; return 1; }
   rename_app "$OUT/web.next"
+  bust_cache "$OUT/web.next"
   # Đổi bản phục vụ bằng hai lần rename (gần như không downtime).
   rm -rf "$OUT/web.prev"
   [[ -d "$OUT/web" ]] && mv "$OUT/web" "$OUT/web.prev"

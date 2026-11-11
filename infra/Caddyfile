@@ -54,7 +54,9 @@
 
 	# Các file quyết định phiên bản app: luôn hỏi lại server
 	# để bản deploy mới tới được iPhone.
-	@nocache path / /index.html /flutter_service_worker.js /flutter_bootstrap.js /manifest.json
+	# main.dart.js có tên cố định qua các bản build: thiếu no-cache thì Safari tự giữ
+	# bản cũ theo Last-Modified. Hỏi lại rẻ (ETag → 304 khi không đổi).
+	@nocache path / /index.html /flutter_service_worker.js /flutter_bootstrap.js /manifest.json /main.dart.js
 
 	# route giữ đúng thứ tự: rewrite SPA trước, rồi mới gắn header
 	# (để deep link được rewrite về /index.html cũng no-cache).
