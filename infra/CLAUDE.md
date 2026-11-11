@@ -37,5 +37,9 @@ Profile `dev` của Hermes phục vụ ở `/p/dev/...` trên cùng gateway (mul
 
 ## Docker Compose
 
-- Chưa cài. Tham chiếu cú pháp: `docker-compose@*/content/reference/compose-file/services.md`
+- Compose 2.40.3, luôn gọi qua `../dc` (thêm `--env-file versions.env`, `PA_UID/PA_GID`).
+- `compose.yaml` hiện có 2 container công cụ (profile `tools`): `flutter`, `python`. Dockerfile ở
+  `docker/`; cả hai chạy bằng uid của người dùng để file ghi ra bind mount không thành của root.
+- `COPY --from=<image>:${ARG}` không nội suy được: khai `FROM ...:${ARG} AS tên` rồi `COPY --from=tên`.
+- Tham chiếu cú pháp: `docker-compose@*/content/reference/compose-file/services.md`
   (`devices`, `group_add`, `profiles`, `depends_on.condition`).

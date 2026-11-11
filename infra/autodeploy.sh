@@ -46,7 +46,7 @@ main() {
   git checkout --quiet --detach "$rev"
 
   local app="$deploy_dir/app"
-  (cd "$app" && flutter pub get >/dev/null && \
+  (cd "$app" && flutter pub get --enforce-lockfile >/dev/null && \
      rm -rf build/web.next && \
      flutter build web --release --output "$app/build/web.next")
   # Đổi bản phục vụ bằng hai lần rename.

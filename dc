@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+# docker compose cho project này: nạp phiên bản công cụ từ versions.env và uid/gid của bạn.
+#   ./dc build flutter python        ./dc run --rm flutter flutter analyze
+set -euo pipefail
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+export PA_UID="${PA_UID:-$(id -u)}" PA_GID="${PA_GID:-$(id -g)}"
+exec docker compose --project-directory "$ROOT" -f "$ROOT/compose.yaml" \
+  --env-file "$ROOT/versions.env" "$@"

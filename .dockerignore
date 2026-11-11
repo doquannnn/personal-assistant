@@ -1,0 +1,12 @@
+.git
+.claude
+.env
+**/.dart_tool
+**/build
+**/.venv
+**/__pycache__
+docs-index/raw
+bench/runs
+app/ios
+app/android
+app/linux

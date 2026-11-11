@@ -1,0 +1,34 @@
+# syntax=docker/dockerfile:1
+# Python + uv cho code của repo. Build context = gốc repo. Phiên bản lấy từ versions.env (qua ./dc).
+#   target base   chỉ có dependency đã khoá (uv.lock) — nền cho llm-proxy / llm-warmup
+#   target tools  thêm git; repo được bind mount vào /work — chạy uv add, docs-index/build.py, bench
+ARG PYTHON_VERSION
+ARG UV_VERSION
+FROM ghcr.io/astral-sh/uv:${UV_VERSION} AS uv
+
+FROM python:${PYTHON_VERSION}-slim AS base
+# Chạy bằng uid của người dùng trên máy: file ghi ra bind mount (uv.lock…) không thành của root.
+ARG PA_UID=1000
+ARG PA_GID=1000
+COPY --from=uv /uv /uvx /bin/
+ENV UV_PROJECT_ENVIRONMENT=/opt/venv \
+    UV_CACHE_DIR=/tmp/uv-cache \
+    UV_LINK_MODE=copy \
+    UV_COMPILE_BYTECODE=1 \
+    UV_PYTHON_DOWNLOADS=never \
+    PYTHONUNBUFFERED=1 \
+    PATH=/opt/venv/bin:$PATH
+RUN groupadd -o -g "$PA_GID" dev && useradd -o -m -u "$PA_UID" -g "$PA_GID" dev \
+    && mkdir -p /opt/venv /app /work && chown dev:dev /opt/venv /app /work
+USER dev
+WORKDIR /app
+COPY --chown=dev:dev pyproject.toml uv.lock .python-version ./
+RUN --mount=type=cache,target=/tmp/uv-cache,uid=${PA_UID},gid=${PA_GID} \
+    uv sync --locked --no-dev
+
+FROM base AS tools
+USER root
+RUN apt-get update && apt-get install -y --no-install-recommends git ca-certificates \
+    && rm -rf /var/lib/apt/lists/*
+USER dev
+WORKDIR /work

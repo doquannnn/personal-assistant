@@ -1,6 +1,6 @@
 # Kế hoạch: đóng gói Docker, package manager, chỉ mục documentation
 
-Ngày lập: 2026-11-11. Trạng thái: **đã duyệt; bước A xong, đang chờ cài Docker (bước C)**.
+Ngày lập: 2026-11-11. Trạng thái: **đã duyệt; A, B, C xong (B chưa chạy thử trong container); tiếp theo là D**.
 
 ## 0. Hiện trạng (đã kiểm tra trên máy)
 
@@ -10,7 +10,7 @@ Ngày lập: 2026-11-11. Trạng thái: **đã duyệt; bước A xong, đang ch
 | Việc chạy một lần / định kỳ | `pa-llm-warmup` (oneshot), `pa-deploy.timer` (2 phút), `pa-backup.timer` (hằng ngày) |
 | Phiên bản | Flutter 3.47.9 / Dart 3.13.7 (`~/flutter`), Python 3.14.4, uv 0.12.17, Hermes v0.23.0 (commit `2bd378ed`), llama.cpp `b12207` (Vulkan), Caddy 2.11.9, ngrok 3.39.13 |
 | Phần cứng | Ryzen 7 8845HS, iGPU Radeon 780M (Vulkan), 28 GB RAM (còn trống ~8 GB) |
-| Docker | **Chưa cài** (không có `docker`, `podman`; user không thuộc nhóm `docker`) |
+| Docker | Engine 29.1.3 + Compose 2.40.3 (cài 2026-11-11, gói Ubuntu) |
 | Python của repo | 3 file, chỉ dùng stdlib, chưa có `pyproject.toml` |
 | Flutter của repo | `pubspec.yaml` + `pubspec.lock` đã commit; 3 dependency (`http`, `shared_preferences`, `cupertino_icons`) |
 | MCP server tự viết | Chưa có cái nào |
@@ -29,7 +29,7 @@ Ngày lập: 2026-11-11. Trạng thái: **đã duyệt; bước A xong, đang ch
 | 5 | `tunnel` | `ngrok/ngrok:3.39.13` | Cửa duy nhất ra Internet | Tách secret ngrok khỏi mọi thứ khác |
 | job | `llm-warmup` | cùng image với `llm-proxy` | Làm nóng cache hai profile rồi thoát | `restart: "no"`, `depends_on: agent (healthy)` |
 | job | `backup` | `alpine` + zip | Zip volume dữ liệu Hermes | Chạy theo lịch, không thường trực |
-| dev | `flutter` | `ghcr.io/cirruslabs/flutter:<bản ghim>` | `pub get`, `analyze`, `test`, dev server :8765, build preview | Chỉ bật với `--profile dev` |
+| dev | `flutter` | tự build: `debian:trixie-slim` + Flutter clone đúng tag (`infra/docker/flutter.Dockerfile`) | `pub get`, `analyze`, `test`, dev server :8765, build preview | Chỉ bật với `--profile dev` |
 | dev | `docs-index` | `python:3.14-slim` + uv + git | Build chỉ mục docs (mục 3) | Chỉ chạy khi nâng phiên bản |
 
 Không tách thêm:
@@ -72,16 +72,16 @@ Nguyên tắc: **một file `versions.env` ghim mọi phiên bản công cụ**,
 
 | Ngôn ngữ / thứ | Quản lý bằng | Ghim ở đâu | Trong Docker |
 |---|---|---|---|
-| Python (code của mình) | **uv workspace**: `pyproject.toml` gốc + member `infra/llm`, `bench`, sau này `mcp_servers/*` | `uv.lock`, `.python-version` (3.14) | `COPY --from=ghcr.io/astral-sh/uv:0.12.17 /uv /bin/` rồi `uv sync --locked --no-dev`, cache mount `/root/.cache/uv` |
+| Python (code của mình) | **uv**: một `pyproject.toml` gốc (hiện không có dependency); thành workspace khi có `mcp_servers/*` | `uv.lock`, `.python-version` (3.14) | `COPY --from=ghcr.io/astral-sh/uv:0.12.17 /uv /bin/` rồi `uv sync --locked --no-dev`, cache mount `/root/.cache/uv` |
 | Python (Hermes) | uv, `uv.lock` của chính Hermes | tag Hermes trong `versions.env` | Dockerfile chính chủ lo; không trộn với workspace của mình |
 | Dart/Flutter: thư viện | **pub** (`flutter pub`) | `pubspec.lock` (đã có) | `flutter pub get --enforce-lockfile`, pub cache là cache mount / named volume |
-| Dart/Flutter: SDK | tag image Flutter | `FLUTTER_VERSION` trong `versions.env`, thêm `flutter: ">=3.44.0"` vào `environment` của `pubspec.yaml` | `FROM ghcr.io/cirruslabs/flutter:${FLUTTER_VERSION}` |
+| Dart/Flutter: SDK | tag git của Flutter | `FLUTTER_VERSION` trong `versions.env`, `flutter: ">=3.47.0"` trong `environment` của `pubspec.yaml` | `git clone --branch ${FLUTTER_VERSION}` trong Dockerfile, cài dưới user thường (image cirruslabs chạy root nên file ghi ra `app/` sẽ thành của root) |
 | Binary (llama.cpp, Caddy, ngrok) | tag image | `versions.env` | `image: ...:${LLAMA_TAG}` |
 | Bash, Jinja, YAML | không có package | — | — |
 
 Lưu ý:
 - Không cần FVM: trong Docker, tag image đã làm đúng việc của FVM. Nếu vẫn muốn chạy Flutter ngoài container (build iOS trên máy Mac) thì mới thêm `.fvmrc` đọc cùng số phiên bản.
-- Lệnh hằng ngày đổi thành `docker compose run --rm flutter flutter pub add <gói>` và `docker compose run --rm tools uv add <gói>`; lockfile ghi ngược ra repo qua bind mount.
+- Lệnh hằng ngày đổi thành `./dc run --rm flutter flutter pub add <gói>` và `./dc run --rm python uv add <gói>` (`./dc` = `docker compose --env-file versions.env`); lockfile ghi ngược ra repo qua bind mount.
 
 ## 3. Chỉ mục documentation cho Claude
 
@@ -159,4 +159,6 @@ docs-index/
 ## 6. Tiến độ
 
 - **Bước A — xong (2026-11-11).** `versions.env`, `docs-index/` (8 lib, 33 MB, `--check` sạch), `CLAUDE.md` gốc + `app/CLAUDE.md` + `infra/CLAUDE.md`, `.mcp.json` cho `dart mcp-server`. Chưa làm: hook SessionStart gọi `build.py --check` (file `.claude/settings.json` Claude không được ghi; thêm tay nếu muốn).
-- Bước B–E: chưa làm. Bước C (cài Docker, cần sudo) là việc của bạn.
+- **Bước B — xong phần viết (2026-11-11).** `pyproject.toml` + `uv.lock` + `.python-version`; `compose.yaml` + `./dc` + `infra/docker/{python,flutter}.Dockerfile`; `--enforce-lockfile` trong `infra/autodeploy.sh`, `preview.sh`. Đã kiểm trên máy: `./dc config`, `uv lock`, `flutter pub get --enforce-lockfile`, `analyze`, `test`. **Chưa build/chạy image nào**: phiên làm việc lúc đó chưa có quyền nhóm `docker` (cần đăng nhập lại). Việc còn lại: `./dc build flutter python` rồi chạy `pub get`, `analyze`, `test`, `uv sync --locked` trong container.
+- **Bước C — xong**: Docker Engine 29.1.3, Compose 2.40.3.
+- Bước D–E: chưa làm.

@@ -1,7 +1,8 @@
 # app/ — Flutter 3.47.9, Dart 3.13.7
 
 Dependency: `http` 1.6.0, `shared_preferences` 2.5.6, `cupertino_icons` 1.0.9, lint `flutter_lints` 6.
-Thêm gói: `flutter pub add <gói>` (ghi `pubspec.lock`); không sửa tay `pubspec.lock`.
+Thêm gói: `./dc run --rm flutter flutter pub add <gói>` (ghi `pubspec.lock`); không sửa tay
+`pubspec.lock`. Script build dùng `flutter pub get --enforce-lockfile`.
 
 Tra cứu: hướng dẫn và breaking changes ở
 `../docs-index/raw/flutter@3.47.9/sites/docs/src/content/` (mục lục theo bản:

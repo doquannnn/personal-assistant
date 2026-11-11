@@ -20,6 +20,8 @@ version: 1.0.0+1
 
 environment:
   sdk: ^3.13.7
+  # Khớp FLUTTER_VERSION trong versions.env (bản dùng để build).
+  flutter: ">=3.47.0"
 
 # Dependencies specify other packages that your package needs in order to work.
 # To automatically upgrade your package dependencies to the latest versions

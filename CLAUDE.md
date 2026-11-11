@@ -19,9 +19,9 @@ chạy `python3 docs-index/build.py`).
 | llama.cpp | b12207 | `docs-index/raw/llama-cpp@*/tools/server/README.md` |
 | Caddy | 2.11.9 | `docs-index/raw/caddy@*/` |
 | uv | 0.12.17 | `docs-index/raw/uv@*/docs/` |
-| Docker Compose | chưa cài | `docs-index/raw/docker-compose@*/` |
+| Docker Engine / Compose | 29.1.3 / 2.40.3 | `docs-index/raw/docker-compose@*/` |
 | ngrok | 3.39.13 | `docs-index/raw/ngrok@*/` |
-| Python | 3.14 | code của repo chỉ dùng stdlib |
+| Python | 3.14 | code của repo chỉ dùng stdlib; `pyproject.toml` + `uv.lock` |
 
 ## Luật
 
@@ -29,6 +29,9 @@ chạy `python3 docs-index/build.py`).
   trước khi viết, đừng viết theo trí nhớ.
 - Sửa Dart xong: chạy `flutter analyze` và `flutter test` trong `app/` (Flutter ở `~/flutter/bin`
   nếu không có trong PATH).
+- Docker Compose luôn gọi qua `./dc` (nạp `versions.env`); `docker compose` trần sẽ báo thiếu biến.
+- Thêm gói: `./dc run --rm flutter flutter pub add <gói>` (Dart), `./dc run --rm python uv add <gói>`
+  (Python). Không sửa tay `pubspec.lock` / `uv.lock`; build dùng `--enforce-lockfile` / `--locked`.
 - Nâng phiên bản một công cụ: sửa `versions.env` → `python3 docs-index/build.py` → đọc breaking
   changes giữa hai bản → cập nhật cheatsheet (`app/CLAUDE.md`, `infra/CLAUDE.md`) và bảng trên.
 - `python3 docs-index/build.py --check` thoát mã 1 nếu chỉ mục lệch `versions.env`.

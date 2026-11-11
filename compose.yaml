@@ -1,0 +1,46 @@
+# Personal Assistant — Docker Compose. Luôn chạy qua ./dc (nạp versions.env + uid của bạn):
+#   ./dc build flutter python
+#   ./dc run --rm flutter flutter pub get --enforce-lockfile
+#   ./dc run --rm flutter flutter pub add <gói>
+#   ./dc run --rm python uv add <gói>
+#   ./dc run --rm python python docs-index/build.py
+# Hiện mới có hai container công cụ (profile "tools"); các service chạy thường trực
+# (llm, llm-proxy, agent, web, tunnel) thêm ở bước D của docs/ke-hoach-dong-goi-docker-va-chi-muc-docs.md.
+name: personal-assistant
+
+x-user-args: &user-args
+  PA_UID: ${PA_UID:-1000}
+  PA_GID: ${PA_GID:-1000}
+
+services:
+  flutter:
+    profiles: [tools]
+    image: pa-flutter:${FLUTTER_VERSION:?chạy qua ./dc để nạp versions.env}
+    build:
+      context: infra/docker
+      dockerfile: flutter.Dockerfile
+      args:
+        <<: *user-args
+        FLUTTER_VERSION: ${FLUTTER_VERSION}
+    working_dir: /work/app
+    volumes:
+      - ./app:/work/app
+      - pub-cache:/home/dev/.pub-cache
+
+  python:
+    profiles: [tools]
+    image: pa-python-tools:py${PYTHON_VERSION:?chạy qua ./dc để nạp versions.env}-uv${UV_VERSION}
+    build:
+      context: .
+      dockerfile: infra/docker/python.Dockerfile
+      target: tools
+      args:
+        <<: *user-args
+        PYTHON_VERSION: ${PYTHON_VERSION}
+        UV_VERSION: ${UV_VERSION}
+    working_dir: /work
+    volumes:
+      - .:/work
+
+volumes:
+  pub-cache:
