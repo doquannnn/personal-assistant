@@ -1,6 +1,6 @@
 # Kế hoạch: đóng gói Docker, package manager, chỉ mục documentation
 
-Ngày lập: 2026-11-11. Trạng thái: **A–E đã viết xong; còn lại: bạn chạy `./start.sh` lần đầu để xác nhận bản container chạy thật**.
+Ngày lập: 2026-11-11. Trạng thái: **hoàn tất (2026-11-11): bản thật chạy bằng container qua `./start.sh`**.
 
 ## 0. Hiện trạng (đã kiểm tra trên máy)
 
@@ -175,3 +175,5 @@ docs-index/
   - Đã thử (project `pa-test`): `flutter-dev` biên dịch và phục vụ qua Caddy. Sửa một lỗi tìm ra khi thử: phải `pub get` trước `flutter run`, nếu không `.dart_tool` trỏ sai pub cache làm hỏng biên dịch.
   - **Chưa chạy được**: `./start.sh` trọn vẹn (nó dừng bản thật — Claude không được phép), nên chưa xác nhận: toàn chuỗi với dữ liệu thật, `llm-warmup` và `tunnel` trong container, Ctrl+C dọn sạch, auto-deploy mới.
   - Việc của bạn trước lần chạy đầu: xoá dòng `API_SERVER_HOST` trong `~/.hermes/.env` (script sẽ dừng và in lệnh).
+- **Chạy thật lần đầu (2026-11-11 17:02, `./start.sh --dev`)**: 5 container lên và healthy (`llm`, `agent`, `llm-proxy`, `web`, `tunnel`), `flutter-dev` phục vụ ở :8701, `llm-warmup` thoát mã 0 ("prompt cache primed in 15.1s"), các unit systemd cũ đã dừng. Kiểm tra: `:8080/health`, `:8642/health`, `:8700/api/health`, `:8700/preview/api/health` (profile dev), URL ngrok công khai đều 200; chat thật qua `bench/latency.py` trả lời đúng, llama-server sinh 24,4 token/giây.
+- Chưa kiểm: Ctrl+C dọn sạch container trên stack thật, và auto-deploy mới (chạy lần đầu sau khi nhánh này vào `main`).
