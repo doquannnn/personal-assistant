@@ -11,7 +11,8 @@
 # "Assistant Preview" riêng, không đụng tới app chính. Cần pa-web đang chạy
 # (./start.sh) với Caddyfile có route /preview/.
 #
-# Bản preview gọi cùng Hermes thật: chat thử nằm chung lịch sử với chat thật.
+# Bản preview gọi Hermes profile "dev" (~/.hermes/profiles/dev): lịch sử, bộ nhớ,
+# SOUL riêng, không đụng dữ liệu thật. Key: cat ~/.config/personal-assistant/api_key.dev
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -86,7 +87,7 @@ build() {
   local start=$SECONDS
   (cd "$APP" && "$FLUTTER" pub get >/dev/null && rm -rf "$OUT/web.next" && \
      "$FLUTTER" build web --release --base-href /preview/ --no-wasm-dry-run \
-       --dart-define=ENV=preview \
+       --dart-define=ENV=preview --dart-define=API_BASE=/preview/api/ \
        --output "$OUT/web.next" >/dev/null) \
     || { warn "Build lỗi — bản preview cũ vẫn giữ nguyên"; return 1; }
   rename_app "$OUT/web.next"

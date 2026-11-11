@@ -113,11 +113,18 @@ trả về với `Cache-Control: no-cache` nên không bị cache bản cũ.
 ## 4b. Test trước khi merge (preview)
 
 Không cần commit/push để thử trên PC và iPhone. Bản preview build thẳng từ thư mục
-đang code (kể cả thay đổi chưa commit) và chạy song song với bản chính:
+đang code (kể cả thay đổi chưa commit) và chạy song song với bản chính.
+
+**Dữ liệu tách riêng:** preview và `./dev.sh --real` nói chuyện với Hermes **profile `dev`**
+(`~/.hermes/profiles/dev`: `state.db`, `memories/`, `SOUL.md`, `config.yaml`, cron riêng), không
+đụng lịch sử hay bộ nhớ của bản chính. Gateway Hermes chạy dạng multiplex: vẫn một tiến trình
+`:8642`, profile dev nằm ở `/p/dev/...` và chỉ nhận key riêng
+(`cat ~/.config/personal-assistant/api_key.dev`, nằm trong `API_SERVER_KEY` của
+`~/.hermes/profiles/dev/.env`). Key bản chính bị từ chối ở dev và ngược lại.
 
 | Ở đâu | URL | Lệnh |
 |---|---|---|
-| PC, hot reload + Hermes thật | `http://127.0.0.1:8701` | `./dev.sh --real` (hoặc `./start.sh --dev`) |
+| PC, hot reload + Hermes dev | `http://127.0.0.1:8701` | `./dev.sh --real` (hoặc `./start.sh --dev`) |
 | PC, chỉ UI (client giả lập) | `http://localhost:8765` | `./dev.sh` |
 | iPhone / PC, bản release | `https://<domain>/preview/` · `http://127.0.0.1:8700/preview/` | `./preview.sh` (`--watch` để tự build lại) |
 
@@ -132,15 +139,37 @@ Quy trình:
 Ghi chú:
 - Bản build preview nằm ở `~/.local/share/personal-assistant/preview/web` (build với
   `--base-href /preview/`), góc phải trên có dải **PREVIEW**.
-- Trên iPhone, mỗi icon ở màn hình chính có bộ nhớ riêng: lần đầu mở **Assistant Preview**
-  phải nhập lại API key (trên PC cùng origin nên dùng chung key).
-- Preview dùng chung Hermes với bản chính: chat thử nằm chung
-  lịch sử, nhớ xoá sau khi test hoặc dùng `./dev.sh` (giả lập) khi chỉ sửa UI.
+- Preview và dev nhập **key dev**. App lưu nó dưới tên riêng (`dev.api_key`), nên trên PC
+  bản chính và `/preview/` dù cùng origin vẫn giữ hai key khác nhau.
+- Dev bắt đầu trống (không có lịch sử, bộ nhớ). Sửa `SOUL.md` / `config.yaml` của dev
+  (`~/.hermes/profiles/dev/`) để thử cấu hình agent; ổn rồi mới chép sang `~/.hermes/`.
+  Profile được tạo bằng `hermes profile create dev --clone` (chép config, SOUL, skills;
+  không chép lịch sử, bộ nhớ, Telegram).
+- Model LLM dùng chung một GPU: tin nhắn đầu tiên sau khi đổi qua lại giữa dev và bản chính
+  có thể mất ~11s để đọc lại prompt (đo được 2026-11-11), các tin sau ~1–2s.
+- `/preview/api` gọi từ `http://127.0.0.1:8700` trên PC bị Hermes trả 403 khi POST (Origin
+  không nằm trong `API_SERVER_CORS_ORIGINS`) — giống bản chính. Trên PC dùng `:8701` hoặc
+  domain ngrok.
 - Site `:8701` chỉ nghe `127.0.0.1` và bỏ header `Origin` khi proxy `/api`, nên không cần
   thêm nó vào `API_SERVER_CORS_ORIGINS`.
 - Route `/preview/` và site `:8701` nằm trong `Caddyfile` của thư mục deploy, nên chỉ có hiệu
   lực sau khi thay đổi Caddyfile được merge vào `main` (autodeploy tự reload `pa-web`).
-- Thay đổi phía agent (Hermes) không có môi trường riêng: preview chỉ tách phần app.
+- Route `/preview/api` và `:8701` → profile dev cũng nằm trong `Caddyfile`: trước khi merge,
+  preview cũ vẫn gọi bản chính.
+- Nâng cấp Hermes (`hermes update`) vẫn ảnh hưởng cả hai profile vì dùng chung một bản cài:
+  chạy `./infra/backup.sh` trước.
+
+## 4c. Backup dữ liệu
+
+`infra/backup.sh` gọi `hermes backup` (chụp `*.db` bằng `sqlite3.backup()`, chạy được khi
+gateway đang chạy), rồi mở thử zip và `state.db` để chắc backup dùng được. Kết quả ở
+`~/.local/share/personal-assistant/backups/` (quyền 700, vì zip chứa `.env`), giữ 14 bản.
+
+- Tự động: `pa-backup.timer` lúc 03:30 mỗi ngày (máy tắt thì chạy bù khi bật lại), được
+  `./infra/install.sh` cài và bật. Chạy cả khi assistant đang tắt.
+- Chạy tay: `./infra/backup.sh` (`KEEP=30` để giữ nhiều hơn).
+- Khôi phục: `hermes import <file.zip>`. Thử trước vào thư mục tạm, không đụng `~/.hermes`:
+  `HERMES_HOME=$(mktemp -d) hermes import <file.zip> --force`.
 
 ## 5. Cài PWA trên iPhone
 

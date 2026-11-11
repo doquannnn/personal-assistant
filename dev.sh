@@ -2,8 +2,10 @@
 # Chạy Flutter app trên web và tự mở trình duyệt.
 #
 #   ./dev.sh             chế độ dev: hot reload (r), hot restart (R), thoát (q / Ctrl+C)
-#   ./dev.sh --real      gọi Hermes thật: mở http://127.0.0.1:8701 (Caddy proxy
-#                        dev server + /api), cần ./start.sh đang chạy
+#   ./dev.sh --real      gọi Hermes thật (profile dev, dữ liệu riêng): mở
+#                        http://127.0.0.1:8701 (Caddy proxy dev server + /api),
+#                        cần ./start.sh đang chạy.
+#                        Key: cat ~/.config/personal-assistant/api_key.dev
 #   ./dev.sh --release   build release rồi serve bản tĩnh (giống production)
 #   PORT=9000 ./dev.sh   đổi cổng (mặc định 8765; --real cần đúng 8765)
 #
@@ -31,6 +33,7 @@ for arg in "$@"; do
 done
 DEFINES=(--dart-define="MOCK=$MOCK")
 if [[ "$MOCK" == false ]]; then
+  DEFINES+=(--dart-define=ENV=dev)
   # App gọi /api cùng origin; chỉ Caddy :8701 có /api bên cạnh dev server.
   [[ "$PORT" == 8765 ]] || die "--real cần PORT=8765 (Caddy :8701 proxy tới cổng này)"
   URL="http://127.0.0.1:8701"

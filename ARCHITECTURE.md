@@ -61,7 +61,13 @@
    - Chi tiết cài đặt: [`infra/README.md`](infra/README.md).
    - Docker: đóng gói agent, MCP servers, model.
    - systemd (user units `pa-web`, `pa-tunnel` + linger): chạy nền, tự khởi động lại.
-   - Backup: định kỳ `memories/`, `SOUL.md`, `skills/`, cấu hình.
+   - Backup: `pa-backup.timer` mỗi ngày zip toàn bộ `~/.hermes` (`infra/backup.sh`).
+
+6. **Dữ liệu: bản chính và bản dev tách riêng**
+   - Mọi dữ liệu nằm ở Hermes (SQLite `state.db` + file), app chỉ lưu API key.
+   - Bản chính: profile `default` (`~/.hermes`). Preview + dev: profile `dev`
+     (`~/.hermes/profiles/dev`), cùng gateway `:8642` ở `/p/dev/`, key riêng.
+   - Chi tiết: `infra/README.md` mục 4b, 4c.
 
 ## Gợi ý cấu trúc repo
 

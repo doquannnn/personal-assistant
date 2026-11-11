@@ -104,7 +104,8 @@ fi
 # ── 5. systemd user units ───────────────────────────────────────────────
 mkdir -p "$UNIT_DIR"
 changed=0
-for unit in pa-web.service pa-tunnel.service pa-deploy.service pa-deploy.timer; do
+for unit in pa-web.service pa-tunnel.service pa-deploy.service pa-deploy.timer \
+            pa-backup.service pa-backup.timer; do
   src="$ROOT/infra/systemd/$unit"
   dst="$UNIT_DIR/$unit"
   if ! cmp -s "$src" "$dst" 2>/dev/null; then
@@ -137,6 +138,10 @@ if [[ ! -d "$DEPLOY_DIR/app/build/web" ]]; then
   systemctl --user start pa-deploy.service || warn "Build lỗi — xem: journalctl --user -u pa-deploy"
 fi
 say "pa-deploy.timer: $(systemctl --user is-active pa-deploy.timer) (tự deploy khi origin/main có commit mới)"
+
+# Backup chạy cả khi assistant đang tắt (start.sh không đụng tới timer này).
+systemctl --user enable --now pa-backup.timer >/dev/null 2>&1
+say "pa-backup.timer: $(systemctl --user is-active pa-backup.timer) (backup ~/.hermes mỗi ngày, xem infra/backup.sh)"
 
 # shellcheck disable=SC1090
 NGROK_DOMAIN="$(. "$TUNNEL_ENV"; echo "${NGROK_DOMAIN:-}")"

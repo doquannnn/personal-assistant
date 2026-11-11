@@ -1,0 +1,10 @@
+[Unit]
+Description=Personal Assistant: backup dữ liệu Hermes (~/.hermes) ra zip
+
+[Service]
+Type=oneshot
+EnvironmentFile=%h/.config/personal-assistant/web.env
+ExecStart=/usr/bin/env bash "${PA_REPO}/infra/backup.sh"
+Nice=10
+IOSchedulingClass=idle
+TimeoutStartSec=10min
