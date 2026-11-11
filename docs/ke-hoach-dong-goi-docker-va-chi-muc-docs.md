@@ -1,6 +1,6 @@
 # Kế hoạch: đóng gói Docker, package manager, chỉ mục documentation
 
-Ngày lập: 2026-11-11. Trạng thái: **đã duyệt; A, B, C xong và đã chạy thử trong container; tiếp theo là D**.
+Ngày lập: 2026-11-11. Trạng thái: **đã duyệt; A, B, C xong; D xong trừ phép đo GPU (bạn tự chạy `infra/docker-llm-trial.sh`); tiếp theo là E**.
 
 ## 0. Hiện trạng (đã kiểm tra trên máy)
 
@@ -22,7 +22,7 @@ Ngày lập: 2026-11-11. Trạng thái: **đã duyệt; A, B, C xong và đã ch
 
 | # | Container | Image | Vai trò | Vì sao tách riêng |
 |---|---|---|---|---|
-| 1 | `llm` | `ghcr.io/ggml-org/llama.cpp:server-vulkan-b12207` | llama-server, cần `/dev/dri` | Nặng nhất, khởi động lại mất ~20 s và mất prompt cache; không được restart theo thứ khác |
+| 1 | `llm` | tự build `pa-llm` (`infra/docker/llm.Dockerfile`): Ubuntu 26.04 + file nhị phân phát hành `b12207` (image chính chủ không có tag cho bản này) | llama-server, cần `/dev/dri` | Nặng nhất, khởi động lại mất ~20 s và mất prompt cache; không được restart theo thứ khác |
 | 2 | `llm-proxy` | `python:3.14-slim` + uv | `infra/llm-proxy.py` (thinking level, chèn giờ, cắt vòng lặp) | Code của mình, sửa thường xuyên; restart 1 s mà không đụng `llm` |
 | 3 | `agent` | image chính chủ `nousresearch/hermes-agent` ghim đúng bản v0.23.0 (hoặc build từ `Dockerfile` của Hermes) | Hermes gateway + API, cả hai profile `default` và `dev` | Một tiến trình đã multiplex hai profile, không cần 2 container |
 | 4 | `web` | multi-stage: `flutter build web` → `caddy:2.11-alpine` | Caddy + bản web đã build nằm sẵn trong image | Bản chính = một image bất biến, rollback = đổi tag |
@@ -161,4 +161,10 @@ docs-index/
 - **Bước A — xong (2026-11-11).** `versions.env`, `docs-index/` (8 lib, 33 MB, `--check` sạch), `CLAUDE.md` gốc + `app/CLAUDE.md` + `infra/CLAUDE.md`, `.mcp.json` cho `dart mcp-server`. Chưa làm: hook SessionStart gọi `build.py --check` (file `.claude/settings.json` Claude không được ghi; thêm tay nếu muốn).
 - **Bước B — xong (2026-11-11).** `pyproject.toml` + `uv.lock` + `.python-version`; `compose.yaml` + `./dc` + `infra/docker/{python,flutter}.Dockerfile`; `--enforce-lockfile` trong `infra/autodeploy.sh`, `preview.sh`. Đã chạy trong container (uid 1000, file ghi ra repo không thành của root): `pa-python-tools` 398 MB — `uv sync --locked`, `docs-index/build.py --check`; `pa-flutter:3.47.9` 2,07 GB — `flutter pub get --enforce-lockfile`, `analyze` (sạch), `test` (9/9), `build web --release` (20 s). Lưu ý: `app/.dart_tool` ghi đường dẫn pub cache của nơi chạy `pub get` gần nhất, nên đổi qua lại giữa Flutter trên máy và trong container thì mỗi bên tự `pub get` lại (vài giây, vô hại). Build image lần đầu chậm chủ yếu do tải từ `deb.debian.org`.
 - **Bước C — xong**: Docker Engine 29.1.3, Compose 2.40.3.
-- Bước D–E: chưa làm.
+- **Bước D — xong phần container, còn phép đo GPU (2026-11-11).** `compose.yaml` có `llm`, `llm-proxy`, `agent`, `web`, `tunnel` + job `llm-warmup`. Image: `pa-llm:b12207` 653 MB, `pa-python` 257 MB, `pa-web` 148 MB, `nousresearch/hermes-agent:v0.23.0` 4,56 GB.
+  - Đã thử trong project riêng `pa-test` (cổng 18xxx, thư mục Hermes tạm, không đụng bản thật): web phục vụ PWA + deep link + `no-cache`; `/api/*` qua Caddy tới `agent` (200, thiếu key 401); tạo session và stream SSE qua Caddy; `agent` gọi được `llm-proxy` ở `127.0.0.1:8080` (chung network namespace); giờ trong container khớp giờ máy; file Hermes ghi ra thuộc uid 1000.
+  - **`.env` của Hermes thắng biến môi trường container**: `API_SERVER_HOST=127.0.0.1` trong `~/.hermes/.env` làm API chỉ nghe loopback của container, `web` nhận 502. Khi chuyển hẳn sang container phải **xoá dòng `API_SERVER_HOST` khỏi `~/.hermes/.env`** (mặc định vẫn là `127.0.0.1` nên bản chạy trên máy không đổi; compose đặt `0.0.0.0`).
+  - `llm-proxy` dùng chung network namespace với `agent`: `~/.hermes/config.yaml` không phải sửa; đổi lại, tạo lại container `agent` thì `llm-proxy` khởi động lại theo.
+  - GPU: `llama-server --list-devices` trong container thấy đúng `Vulkan0: AMD Radeon 780M Graphics (RADV PHOENIX)` như trên máy. **Chưa đo tốc độ suy luận trong container** (phải tạm dừng llama-server đang chạy; Claude không được phép làm). Số nền trên máy: `bench/runs/20261111-docker-baseline-host.jsonl` (mức off: TTFT 0,25 s, tổng 0,74–1,31 s). Chạy `./infra/docker-llm-trial.sh` để đo; script tự trả lại bản trên máy khi xong.
+  - Chưa thử: `tunnel` (domain ngrok đang do bản chính giữ), `llm-warmup` trong container (cần `llm`).
+- Bước E: chưa làm (`start.sh --dev` dựng container và Ctrl+C tắt hết, autodeploy, backup, README).
