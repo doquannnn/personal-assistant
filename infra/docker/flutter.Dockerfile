@@ -31,6 +31,13 @@ COPY --chown=dev:dev app/pubspec.yaml app/pubspec.lock ./
 RUN flutter pub get --enforce-lockfile
 COPY --chown=dev:dev app/ ./
 RUN flutter build web --release
+# main.dart.js giữ nguyên URL qua các bản build; Safari đã giữ bản cũ (trước khi Caddy
+# gửi no-cache cho nó) sẽ không hỏi lại server. Gắn ?v=<hash nội dung> trong
+# flutter_bootstrap.js (luôn no-cache) để mỗi bản build là một URL mới. Giống preview.sh.
+RUN v="$(md5sum build/web/main.dart.js | cut -c1-12)" \
+    && sed -i "s|\"mainJsPath\":\"main.dart.js\"|\"mainJsPath\":\"main.dart.js?v=$v\"|" \
+         build/web/flutter_bootstrap.js \
+    && grep -q "main.dart.js?v=$v" build/web/flutter_bootstrap.js
 
 FROM caddy:${CADDY_VERSION}-alpine AS web
 COPY --from=web-build /work/app/build/web /srv/app/build/web
