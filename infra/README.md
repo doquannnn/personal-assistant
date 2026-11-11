@@ -118,9 +118,11 @@ Không cần commit/push để thử trên PC và iPhone. Bản preview build th
 **Dữ liệu tách riêng:** preview và `./dev.sh --real` nói chuyện với Hermes **profile `dev`**
 (`~/.hermes/profiles/dev`: `state.db`, `memories/`, `SOUL.md`, `config.yaml`, cron riêng), không
 đụng lịch sử hay bộ nhớ của bản chính. Gateway Hermes chạy dạng multiplex: vẫn một tiến trình
-`:8642`, profile dev nằm ở `/p/dev/...` và chỉ nhận key riêng
-(`cat ~/.config/personal-assistant/api_key.dev`, nằm trong `API_SERVER_KEY` của
-`~/.hermes/profiles/dev/.env`). Key bản chính bị từ chối ở dev và ngược lại.
+`:8642`, profile dev nằm ở `/p/dev/...`, xác thực bằng `API_SERVER_KEY` trong
+`~/.hermes/profiles/dev/.env`. Key này đang **đặt trùng** key bản chính cho tiện nhập trên iPhone
+(`~/.config/personal-assistant/api_key.dev` cũng là giá trị đó); dữ liệu vẫn tách vì chính
+đường dẫn (`/preview/api`, `:8701`) quyết định profile. Muốn tách key thì đổi giá trị trong
+`.env` của dev và file `api_key.dev`.
 
 | Ở đâu | URL | Lệnh |
 |---|---|---|
@@ -139,8 +141,7 @@ Quy trình:
 Ghi chú:
 - Bản build preview nằm ở `~/.local/share/personal-assistant/preview/web` (build với
   `--base-href /preview/`), góc phải trên có dải **PREVIEW**.
-- Preview và dev nhập **key dev**. App lưu nó dưới tên riêng (`dev.api_key`), nên trên PC
-  bản chính và `/preview/` dù cùng origin vẫn giữ hai key khác nhau.
+- Preview và dev hỏi key một lần riêng (app lưu dưới tên `dev.api_key`); nhập cùng key với bản chính.
 - Dev bắt đầu trống (không có lịch sử, bộ nhớ). Sửa `SOUL.md` / `config.yaml` của dev
   (`~/.hermes/profiles/dev/`) để thử cấu hình agent; ổn rồi mới chép sang `~/.hermes/`.
   Profile được tạo bằng `hermes profile create dev --clone` (chép config, SOUL, skills;
