@@ -1,0 +1,38 @@
+# Personal Assistant
+
+App chat Flutter (client mỏng) → Caddy → Hermes Agent → llama.cpp chạy local. Kiến trúc:
+[ARCHITECTURE.md](ARCHITECTURE.md). Vận hành: [infra/README.md](infra/README.md).
+Kế hoạch đang làm (đóng gói Docker): [docs/ke-hoach-dong-goi-docker-va-chi-muc-docs.md](docs/ke-hoach-dong-goi-docker-va-chi-muc-docs.md).
+
+## Phiên bản và nơi tra tài liệu
+
+Phiên bản công cụ ghim ở [versions.env](versions.env); thư viện ghim bằng lockfile.
+Docs đúng phiên bản nằm local trong `docs-index/raw/<lib>@<version>/` (gitignore; thiếu thì
+chạy `python3 docs-index/build.py`).
+
+| Công nghệ | Bản | Tra ở đâu |
+|---|---|---|
+| Flutter | 3.47.9 | `docs-index/raw/flutter@*/`; API: `~/flutter/packages/flutter/lib/src/` hoặc MCP `dart` |
+| Dart | 3.13.7 | `docs-index/raw/dart@*/` |
+| Gói pub | `app/pubspec.lock` | `~/.pub-cache/hosted/pub.dev/<gói>-<bản>/` (README, CHANGELOG, `lib/`) |
+| Hermes Agent | v0.23.0 | `docs-index/raw/hermes@*/website/docs/` |
+| llama.cpp | b12207 | `docs-index/raw/llama-cpp@*/tools/server/README.md` |
+| Caddy | 2.11.9 | `docs-index/raw/caddy@*/` |
+| uv | 0.12.17 | `docs-index/raw/uv@*/docs/` |
+| Docker Engine / Compose | 29.1.3 / 2.40.3 | `docs-index/raw/docker-compose@*/` |
+| ngrok | 3.39.13 | `docs-index/raw/ngrok@*/` |
+| Python | 3.14 | code của repo chỉ dùng stdlib; `pyproject.toml` + `uv.lock` |
+
+## Luật
+
+- Không chắc một API, tham số, khoá cấu hình có tồn tại ở bản đang ghim: grep `docs-index/raw/`
+  trước khi viết, đừng viết theo trí nhớ.
+- Sửa Dart xong: chạy `flutter analyze` và `flutter test` trong `app/` (Flutter ở `~/flutter/bin`
+  nếu không có trong PATH).
+- Docker Compose luôn gọi qua `./dc` (nạp `versions.env`); `docker compose` trần sẽ báo thiếu biến.
+- Thêm gói: `./dc run --rm flutter flutter pub add <gói>` (Dart), `./dc run --rm python uv add <gói>`
+  (Python). Không sửa tay `pubspec.lock` / `uv.lock`; build dùng `--enforce-lockfile` / `--locked`.
+- Nâng phiên bản một công cụ: sửa `versions.env` → `python3 docs-index/build.py` → đọc breaking
+  changes giữa hai bản → cập nhật cheatsheet (`app/CLAUDE.md`, `infra/CLAUDE.md`) và bảng trên.
+- `python3 docs-index/build.py --check` thoát mã 1 nếu chỉ mục lệch `versions.env`.
+- Chỉ một cửa ra Internet (ngrok → Caddy); service khác chỉ nghe nội bộ. Secrets không commit.

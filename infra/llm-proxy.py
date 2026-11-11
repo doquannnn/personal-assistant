@@ -30,7 +30,7 @@ turns with PA_DRY=0.8, but it also garbles verbatim copies such as dates.)
 Everything else passes through untouched (streaming included). One log line per chat
 request: effort seen, what was applied, time to first byte and total.
 
-Stdlib only. Env: PA_PROXY_PORT (8080), PA_UPSTREAM (127.0.0.1:8090), the budgets
+Stdlib only. Env: PA_PROXY_HOST (127.0.0.1), PA_PROXY_PORT (8080), PA_UPSTREAM (127.0.0.1:8090), the budgets
 above, PA_DRY (0 = off), PA_INJECT_TIME (1), PA_PROXY_DUMP (debug: write last
 agent request body here), PA_PROXY_TRACE (debug: directory; every agent request body and
 its raw response stream are saved there as <time>_<n>_req.json / _resp.txt).
@@ -43,6 +43,8 @@ import sys
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
+# 127.0.0.1 on the host; 0.0.0.0 in the container (compose publishes it on host loopback only).
+HOST = os.environ.get("PA_PROXY_HOST", "127.0.0.1")
 PORT = int(os.environ.get("PA_PROXY_PORT", "8080"))
 UP_HOST, UP_PORT = os.environ.get("PA_UPSTREAM", "127.0.0.1:8090").rsplit(":", 1)
 BUDGET = {
@@ -357,7 +359,7 @@ class Handler(BaseHTTPRequestHandler):
 
 
 if __name__ == "__main__":
-    srv = ThreadingHTTPServer(("127.0.0.1", PORT), Handler)
+    srv = ThreadingHTTPServer((HOST, PORT), Handler)
     srv.daemon_threads = True
     log(f"llm-proxy :{PORT} -> {UP_HOST}:{UP_PORT} budgets={BUDGET} auto={AUTO_BUDGET} "
         f"time={INJECT_TIME} dry={DRY}")

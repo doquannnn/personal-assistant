@@ -1,0 +1,58 @@
+{
+  "caddy": {
+    "commit": "c33ee8b02a245045bc18c406a1aa0e06cd1fb772",
+    "commit_date": "2026-11-09",
+    "files": 83,
+    "manifest": "4ac7e9e7939e",
+    "version": "2.11.9"
+  },
+  "dart": {
+    "commit": "dec1434117376454cf0dcd3843ceaf9d45851566",
+    "commit_date": "2026-11-10",
+    "files": 130,
+    "manifest": "ed3e3475d11c",
+    "version": "3.13.7"
+  },
+  "docker-compose": {
+    "commit": "f1bd7eb5075b257d41208cfcc29c672a21110008",
+    "commit_date": "2026-11-11",
+    "files": 87,
+    "manifest": "087b922133dd",
+    "version": "2.40.3"
+  },
+  "flutter": {
+    "commit": "35ed8c8d5caf1ff8b63a80bfe0f5b1b85e6e8e68",
+    "commit_date": "2026-11-10",
+    "files": 717,
+    "manifest": "98be7a40d757",
+    "version": "3.47.9"
+  },
+  "hermes": {
+    "commit": "2bd378ed1b8d6bf2192cb26e0a55ff3091e6bd19",
+    "commit_date": "2026-11-05",
+    "files": 435,
+    "manifest": "31f288c104b6",
+    "version": "v0.23.0"
+  },
+  "llama-cpp": {
+    "commit": "998200491327347eed85f007e4de7a1a7c871453",
+    "commit_date": "2026-11-08",
+    "files": 63,
+    "manifest": "91871915d3ad",
+    "version": "b12207"
+  },
+  "ngrok": {
+    "commit": "57524948b3cf0cc0f84a3de71f52095d12bacd81",
+    "commit_date": "2026-11-10",
+    "files": 23,
+    "manifest": "57d359080331",
+    "version": "3.39.13"
+  },
+  "uv": {
+    "commit": "635500036e1705961315e86447f0fab0a8ddb309",
+    "commit_date": "2026-09-18",
+    "files": 81,
+    "manifest": "60d123a78c5a",
+    "version": "0.12.17"
+  }
+}

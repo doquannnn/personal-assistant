@@ -1,0 +1,30 @@
+{"tag": "host-llama", "level": "off", "prompt": "chào buổi sáng", "ttft": 0.915, "total": 1.557, "answer": "Chào buổi sáng bạn! Chúc bạn một ngày mới tốt lành."}
+{"tag": "host-llama", "level": "off", "prompt": "chào buổi sáng", "ttft": 0.245, "total": 0.746, "answer": "Chào bạn, chúc bạn một ngày tốt lành!"}
+{"tag": "host-llama", "level": "off", "prompt": "chào buổi sáng", "ttft": 0.25, "total": 1.248, "answer": "Chào buổi sáng! Chúc bạn một ngày mới tốt lành. Mình có thể giúp gì cho bạn không?"}
+{"tag": "host-llama", "level": "off", "prompt": "Thủ đô của Úc là gì?", "ttft": 0.634, "total": 1.093, "answer": "Thủ đô của Úc là Canberra."}
+{"tag": "host-llama", "level": "off", "prompt": "Thủ đô của Úc là gì?", "ttft": 0.242, "total": 0.686, "answer": "Thủ đô của Úc là Canberra."}
+{"tag": "host-llama", "level": "off", "prompt": "Thủ đô của Úc là gì?", "ttft": 0.247, "total": 0.744, "answer": "Thủ đô của Úc là Canberra."}
+{"tag": "host-llama", "level": "off", "prompt": "Giảm giá 20% rồi giảm tiếp 15% thì tổng cộng giảm bao nhiêu phần trăm?", "ttft": 0.692, "total": 1.194, "answer": "Tổng cộng giảm 32% bạn nhé."}
+{"tag": "host-llama", "level": "off", "prompt": "Giảm giá 20% rồi giảm tiếp 15% thì tổng cộng giảm bao nhiêu phần trăm?", "ttft": 0.253, "total": 0.69, "answer": "Giảm tổng cộng 32%."}
+{"tag": "host-llama", "level": "off", "prompt": "Giảm giá 20% rồi giảm tiếp 15% thì tổng cộng giảm bao nhiêu phần trăm?", "ttft": 0.253, "total": 0.951, "answer": "Giảm tổng cộng 32% so với giá ban đầu."}
+{"tag": "host-llama", "level": "off", "prompt": "Bây giờ là mấy giờ?", "ttft": 0.645, "total": 1.661, "answer": "Bây giờ là 16:33 ngày 11/11/2026."}
+{"tag": "host-llama", "level": "off", "prompt": "Bây giờ là mấy giờ?", "ttft": 0.245, "total": 1.249, "answer": "Bây giờ là 16:33 ngày 11/11/2026."}
+{"tag": "host-llama", "level": "off", "prompt": "Bây giờ là mấy giờ?", "ttft": 0.263, "total": 1.308, "answer": "Bây giờ là 16:33 ngày 11/11/2026."}
+{"tag": "host-llama", "level": "off", "prompt": "Viết giúp mình một câu chúc sinh nhật ngắn cho mẹ.", "ttft": 0.653, "total": 1.407, "answer": "Chúc mẹ sinh nhật vui vẻ, luôn bình an và hạnh phúc bên con!"}
+{"tag": "host-llama", "level": "off", "prompt": "Viết giúp mình một câu chúc sinh nhật ngắn cho mẹ.", "ttft": 0.248, "total": 1.098, "answer": "Chúc mẹ sinh nhật vui vẻ, luôn mạnh khỏe và bình an bên tụi con nhé!"}
+{"tag": "host-llama", "level": "off", "prompt": "Viết giúp mình một câu chúc sinh nhật ngắn cho mẹ.", "ttft": 0.242, "total": 1.269, "answer": "Chúc mừng sinh nhật mẹ, cảm ơn mẹ vì đã luôn là điểm tựa bình yên nhất của con!"}
+{"tag": "host-llama", "level": "low", "prompt": "chào buổi sáng", "ttft": 3.151, "total": 4.995, "answer": "Chào bạn, chúc bạn một ngày tốt lành! Mặc dù theo giờ hệ thống thì hiện tại đã là buổi chiều, nhưng mình vẫn luôn sẵn sàng hỗ trợ bạn. Bạn cần mình giúp gì không?"}
+{"tag": "host-llama", "level": "low", "prompt": "chào buổi sáng", "ttft": 2.832, "total": 4.298, "answer": "Chào bạn, chúc bạn một ngày tốt lành! Dù hiện tại đã là chiều, mình vẫn rất sẵn lòng hỗ trợ bạn. Bạn cần mình giúp gì không?"}
+{"tag": "host-llama", "level": "low", "prompt": "chào buổi sáng", "ttft": 2.844, "total": 4.143, "answer": "Chào bạn, chúc bạn một ngày tốt lành! (Mặc dù hiện tại là buổi chiều, nhưng mình vẫn chúc bạn một ngày vui vẻ!)"}
+{"tag": "host-llama", "level": "low", "prompt": "Thủ đô của Úc là gì?", "ttft": 0.841, "total": 1.306, "answer": "Thủ đô của Úc là Canberra."}
+{"tag": "host-llama", "level": "low", "prompt": "Thủ đô của Úc là gì?", "ttft": 0.422, "total": 0.896, "answer": "Thủ đô của Úc là Canberra."}
+{"tag": "host-llama", "level": "low", "prompt": "Thủ đô của Úc là gì?", "ttft": 0.441, "total": 0.9, "answer": "Thủ đô của Úc là Canberra."}
+{"tag": "host-llama", "level": "low", "prompt": "Giảm giá 20% rồi giảm tiếp 15% thì tổng cộng giảm bao nhiêu phần trăm?", "ttft": 3.27, "total": 3.635, "answer": "Tổng cộng là 32%."}
+{"tag": "host-llama", "level": "low", "prompt": "Giảm giá 20% rồi giảm tiếp 15% thì tổng cộng giảm bao nhiêu phần trăm?", "ttft": 2.851, "total": 3.237, "answer": "Tổng cộng giảm 32%."}
+{"tag": "host-llama", "level": "low", "prompt": "Giảm giá 20% rồi giảm tiếp 15% thì tổng cộng giảm bao nhiêu phần trăm?", "ttft": 2.838, "total": 3.277, "answer": "Tổng cộng giảm 32%."}
+{"tag": "host-llama", "level": "low", "prompt": "Bây giờ là mấy giờ?", "ttft": 3.203, "total": 4.279, "answer": "Bây giờ là 16:33 ngày 11 tháng 11 năm 2026."}
+{"tag": "host-llama", "level": "low", "prompt": "Bây giờ là mấy giờ?", "ttft": 0.418, "total": 1.454, "answer": "Bây giờ là 16:33 ngày 11/11/2026."}
+{"tag": "host-llama", "level": "low", "prompt": "Bây giờ là mấy giờ?", "ttft": 3.116, "total": 4.375, "answer": "Bây giờ là 16:34, thứ Tư, ngày 11 tháng 11 năm 2026."}
+{"tag": "host-llama", "level": "low", "prompt": "Viết giúp mình một câu chúc sinh nhật ngắn cho mẹ.", "ttft": 3.228, "total": 4.35, "answer": "Chúc mừng sinh nhật mẹ, chúc mẹ luôn bình an, mạnh khỏe và luôn nở nụ cười hạnh phúc bên con."}
+{"tag": "host-llama", "level": "low", "prompt": "Viết giúp mình một câu chúc sinh nhật ngắn cho mẹ.", "ttft": 2.828, "total": 4.032, "answer": "Chúc mừng sinh nhật mẹ yêu, chúc mẹ luôn bình an, mạnh khỏe và mãi là điểm tựa ấm áp nhất của đời con!"}
+{"tag": "host-llama", "level": "low", "prompt": "Viết giúp mình một câu chúc sinh nhật ngắn cho mẹ.", "ttft": 2.864, "total": 4.088, "answer": "Chúc mừng sinh nhật mẹ, chúc mẹ luôn bình an, mạnh khỏe và mãi là điểm tựa ấm áp nhất của cả nhà mình!"}

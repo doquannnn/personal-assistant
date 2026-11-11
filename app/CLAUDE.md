@@ -1,0 +1,37 @@
+# app/ — Flutter 3.47.9, Dart 3.13.7
+
+Dependency: `http` 1.6.0, `shared_preferences` 2.5.6, `cupertino_icons` 1.0.9, lint `flutter_lints` 6.
+Thêm gói: `./dc run --rm flutter flutter pub add <gói>` (ghi `pubspec.lock`); không sửa tay
+`pubspec.lock`. Script build dùng `flutter pub get --enforce-lockfile`.
+
+Tra cứu: hướng dẫn và breaking changes ở
+`../docs-index/raw/flutter@3.47.9/sites/docs/src/content/` (mục lục theo bản:
+`release/breaking-changes/index.md`). Chữ ký hàm: MCP `dart` hoặc đọc
+`~/flutter/packages/flutter/lib/src/`.
+
+## Điều cần nhớ ở bản này (đã đối chiếu docs)
+
+- **Màu**: dùng `Color.withValues(alpha: ...)` (code đang dùng), không dùng `withOpacity`.
+- **Font biến thiên (Geist)**: từ 3.41, `fontWeight` tự đặt trục `wght`; không cần
+  `FontVariation('wght', ...)` kèm theo nữa. `theme/` còn 2 chỗ đặt `fontVariations` thủ công,
+  giữ đồng bộ với `fontWeight` nếu sửa. `FontWeight` nhận số nguyên bất kỳ 1–1000.
+- **`describeEnum` đã bị xoá** (3.47): dùng `enumValue.name`.
+- **`IconData` là `final`** (3.44): không kế thừa/implement.
+- **`cacheExtent` / `cacheExtentStyle` deprecated** (3.44), `onReorder` deprecated (3.44):
+  đọc `scroll-cache-extent.md`, `deprecate-onreorder-callback.md` trước khi dùng.
+- **SnackBar có action không tự đóng** (3.38).
+- **`ListView.separated`**: `findChildIndexCallback` → `findItemIndexCallback` (3.41).
+- **`$FLUTTER_ROOT/version` không còn** (3.35): đọc `bin/cache/flutter.version.json`.
+
+## Sắp tới: Flutter 3.50
+
+`package:flutter/material.dart` và `cupertino.dart` bị deprecated chính thức ở 3.50, thay bằng
+gói `material_ui` / `cupertino_ui` trên pub.dev (bản 1.0 có từ 3.47, giống hệt code trong SDK).
+Hiện 10 file import `package:flutter/material.dart`. Chưa cần đổi; khi nâng lên 3.50 đọc
+`release/breaking-changes/material-ui-and-cupertino-ui.md` rồi chuyển một lượt.
+
+## Build
+
+- Web release: `flutter build web --release` (preview thêm `--base-href /preview/`).
+- Chỉ web, `analyze`, `test` là chạy được trên máy Linux này; iOS cần macOS.
+- `analysis_options.yaml` loại trừ `build/`, `android/`, `ios/`, `web/`, `linux/`.

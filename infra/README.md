@@ -237,22 +237,43 @@ trong `classify()` (từ khoá, phép tính, độ dài). Đo lại: `bench/late
 Các dịch vụ **không tự chạy lúc boot**; bật/tắt cả cụm bằng script ở gốc repo:
 
 ```bash
-./start.sh          # hermes-gateway + llama-server + pa-llm-proxy + pa-web + pa-tunnel + pa-deploy.timer
-                    # Ctrl+C -> stop tất cả
+./start.sh          # container: llm + agent + llm-proxy + web (+ tunnel) và pa-deploy.timer
+                    # Ctrl+C -> docker compose down tất cả
+./start.sh --dev    # thêm Flutter dev server trong container, http://127.0.0.1:8701
+./start.sh --build  # build lại image trước khi bật
 ```
 
-`start.sh` tự `disable` các unit trên mỗi lần chạy, nên dù `install.sh` có enable lại
-thì từ lần chạy `start.sh` kế tiếp chúng cũng không tự lên lúc boot nữa.
+Từ 2026-11 mọi dịch vụ chạy trong Docker (`compose.yaml`, gọi qua `./dc` để nạp `versions.env`).
+Cần Docker Engine + Compose và user thuộc nhóm `docker`. Dữ liệu vẫn ở `~/.hermes`, secrets ở
+`~/.config/personal-assistant` và `~/.config/ngrok`; image không chứa gì trong số đó.
+
+| Container | Image | Cổng (chỉ `127.0.0.1`) |
+|---|---|---|
+| `llm` | `pa-llm` (llama.cpp Vulkan, GPU qua `/dev/dri`) | 8090 |
+| `agent` | `nousresearch/hermes-agent` | 8642 |
+| `llm-proxy` | `pa-python` (chung network namespace với `agent`) | 8080 |
+| `web` | `pa-web` (Caddy + bản web release) | 8700, 8701 |
+| `tunnel` | `ngrok/ngrok` | — |
+
+- **Một lần khi chuyển sang container**: xoá dòng `API_SERVER_HOST` trong `~/.hermes/.env`
+  (`start.sh` sẽ nhắc). Hermes ưu tiên `.env` hơn biến môi trường của container, nên để
+  `127.0.0.1` ở đó thì `web` không gọi được `agent`.
+- Auto-deploy (mục 4) giờ build image `pa-web` từ `origin/main` rồi thay container `web`.
+- Quay về bản systemd cũ: `infra/start-systemd.sh` (không chạy cùng lúc với `./start.sh`). Lưu ý
+  bản cũ phục vụ `app/build/web` trong thư mục deploy, thứ mà auto-deploy mới không còn build.
+- Mục 3, 4 bên trên mô tả cài đặt theo systemd; các unit `pa-web`, `pa-tunnel`, `llama-server`,
+  `pa-llm-proxy`, `pa-llm-warmup` chỉ còn dùng cho bản cũ. `pa-deploy.timer`, `pa-backup.timer` vẫn dùng.
 
 ```bash
-systemctl --user status pa-web pa-tunnel pa-deploy.timer
-journalctl --user -u pa-web -u pa-tunnel -f
-systemctl --user restart pa-tunnel
+./dc ps                      # trạng thái
+./dc logs -f web agent       # log
+./dc restart llm-proxy       # khởi động lại một service
+./infra/docker-llm-trial.sh  # (bản systemd) đo llama-server trong container so với trên máy
 ```
 
 - Kiểm tra local: `curl -I http://127.0.0.1:8700/` và `curl http://127.0.0.1:8700/api/health`.
 - Client web gửi kèm header `ngrok-skip-browser-warning: 1` cho mọi request API, để fetch/SSE
   không bao giờ nhận nhầm trang cảnh báo HTML của ngrok.
 - URL công khai/tunnel đang chạy: <https://dashboard.ngrok.com/endpoints>.
-- Gỡ: `systemctl --user disable --now pa-web pa-tunnel`, xoá hai file trong `~/.config/systemd/user/`
+- Gỡ bản systemd cũ: `systemctl --user disable --now pa-web pa-tunnel`, xoá hai file trong `~/.config/systemd/user/`
   và `~/.local/bin/{caddy,ngrok}`.

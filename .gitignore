@@ -2,3 +2,6 @@
 .claude/
 **/.dart_tool/
 **/build/
+
+# Chỉ mục docs: build lại được bằng docs-index/build.py
+docs-index/raw/

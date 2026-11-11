@@ -1,0 +1,69 @@
+# Chỉ mục documentation: lấy markdown từ repo nguồn của trang docs, không crawl HTML.
+#
+#   version_var  biến trong versions.env; đổi giá trị -> lib này bị coi là cũ và build lại
+#   ref          "{version}" = checkout đúng tag đó (docs khớp tuyệt đối với bản đang dùng)
+#                "HEAD"      = repo docs không gắn tag: lấy nhánh mặc định lúc build,
+#                              commit SHA được ghi vào BUILT.lock
+#   paths        thư mục trong repo cần lấy (chỉ giữ .md/.mdx/.txt)
+#
+# Kết quả: docs-index/raw/<lib>@<version>/...  (gitignore, build lại được từ BUILT.lock)
+#
+# Không nằm ở đây vì đã có sẵn trên đĩa, đúng phiên bản, không cần build:
+#   - API Flutter/Dart : <flutter>/packages/flutter/lib (dartdoc trong mã nguồn) + MCP `dart`
+#   - Gói pub          : ~/.pub-cache/hosted/pub.dev/<gói>-<bản trong app/pubspec.lock>/
+
+[libs.flutter]
+repo = "https://github.com/flutter/website"
+version_var = "FLUTTER_VERSION"
+ref = "HEAD"
+paths = ["sites/docs/src/content"]
+note = "Hướng dẫn + release/breaking-changes theo từng bản"
+
+[libs.dart]
+repo = "https://github.com/dart-lang/site-www"
+version_var = "DART_VERSION"
+ref = "HEAD"
+paths = ["src/content/language", "src/content/libraries", "src/content/tools", "src/content/null-safety", "src/content/effective-dart"]
+note = "Ngôn ngữ Dart, thư viện lõi, công cụ (pub, analyze, mcp-server)"
+
+[libs.hermes]
+repo = "https://github.com/NousResearch/hermes-agent"
+version_var = "HERMES_VERSION"
+ref = "{version}"
+paths = ["website/docs"]
+note = "Hermes Agent: config, API server, profile, MCP, Docker"
+
+[libs.llama-cpp]
+repo = "https://github.com/ggml-org/llama.cpp"
+version_var = "LLAMA_CPP_VERSION"
+ref = "{version}"
+paths = ["docs", "tools/server"]
+note = "llama-server: tham số dòng lệnh, API, Docker, chat template"
+
+[libs.caddy]
+repo = "https://github.com/caddyserver/website"
+version_var = "CADDY_VERSION"
+ref = "HEAD"
+paths = ["src/docs/markdown"]
+note = "Caddyfile, reverse_proxy, file_server"
+
+[libs.uv]
+repo = "https://github.com/astral-sh/uv"
+version_var = "UV_VERSION"
+ref = "{version}"
+paths = ["docs"]
+note = "uv: workspace, lockfile, dùng trong Docker"
+
+[libs.docker-compose]
+repo = "https://github.com/docker/docs"
+version_var = "DOCKER_COMPOSE_VERSION"
+ref = "HEAD"
+paths = ["content/reference/compose-file", "content/manuals/compose", "content/includes/compose"]
+note = "Compose file reference, profiles, GPU/devices"
+
+[libs.ngrok]
+repo = "https://github.com/ngrok/ngrok-docs"
+version_var = "NGROK_VERSION"
+ref = "HEAD"
+paths = ["gateway/agent"]
+note = "ngrok agent CLI + file cấu hình"

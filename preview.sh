@@ -85,7 +85,7 @@ build() {
   local rev; rev="$(git -C "$ROOT" describe --always --dirty)"
   say "Build preview $rev ($(git -C "$ROOT" branch --show-current || echo detached))…"
   local start=$SECONDS
-  (cd "$APP" && "$FLUTTER" pub get >/dev/null && rm -rf "$OUT/web.next" && \
+  (cd "$APP" && "$FLUTTER" pub get --enforce-lockfile >/dev/null && rm -rf "$OUT/web.next" && \
      "$FLUTTER" build web --release --base-href /preview/ --no-wasm-dry-run \
        --dart-define=ENV=preview --dart-define=API_BASE=/preview/api/ \
        --output "$OUT/web.next" >/dev/null) \

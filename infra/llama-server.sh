@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Start llama.cpp (Vulkan, Radeon 780M) as an OpenAI-compatible server for Hermes Agent.
-# Override with env vars: MODEL, CTX, NP, CTXCP, CACHE_RAM, PORT, LLAMA_DIR, EXTRA_ARGS,
+# Override with env vars: MODEL, CTX, NP, CTXCP, CACHE_RAM, HOST, PORT, LLAMA_DIR, EXTRA_ARGS,
 # CHAT_TEMPLATE (jinja file; "none" = the model's own template).
 # Host-RAM caches are capped (defaults are 32 SWA checkpoints/slot + up to 8 GiB of prompt
 # cache, which grew llama-server to ~6 GiB RSS and ate the 8 GiB we keep free for work).
@@ -30,7 +30,7 @@ TEMPLATE_ARGS=()
 
 exec "$LLAMA_DIR/llama-server" \
   -m "$MODEL" \
-  --host 127.0.0.1 --port "$PORT" \
+  --host "${HOST:-127.0.0.1}" --port "$PORT" \
   -c "$CTX" \
   -ngl 99 \
   -fa on \

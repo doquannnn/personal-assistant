@@ -1,0 +1,12 @@
+{
+  "mcpServers": {
+    "dart": {
+      "type": "stdio",
+      "command": "sh",
+      "args": [
+        "-c",
+        "exec \"$(command -v dart || echo \"$HOME/flutter/bin/dart\")\" mcp-server"
+      ]
+    }
+  }
+}

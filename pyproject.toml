@@ -1,0 +1,13 @@
+# Python của repo (infra/*.py, bench/*.py, docs-index/build.py) — quản lý bằng uv.
+# Hiện chỉ dùng stdlib nên dependencies rỗng; thêm gói: `./dc run --rm python uv add <gói>`
+# (ghi pyproject.toml + uv.lock). Hermes có uv.lock riêng trong image của nó, không nằm ở đây.
+# Khi có mcp_servers/<tên>/pyproject.toml: thêm [tool.uv.workspace] members = ["mcp_servers/*"].
+[project]
+name = "personal-assistant"
+version = "0.0.0"
+description = "Personal Assistant: script hạ tầng, benchmark, chỉ mục docs"
+requires-python = ">=3.14"
+dependencies = []
+
+[tool.uv]
+package = false
