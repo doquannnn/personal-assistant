@@ -1,6 +1,6 @@
 # Kế hoạch: đóng gói Docker, package manager, chỉ mục documentation
 
-Ngày lập: 2026-11-11. Trạng thái: **đã duyệt; A, B, C xong (B chưa chạy thử trong container); tiếp theo là D**.
+Ngày lập: 2026-11-11. Trạng thái: **đã duyệt; A, B, C xong và đã chạy thử trong container; tiếp theo là D**.
 
 ## 0. Hiện trạng (đã kiểm tra trên máy)
 
@@ -159,6 +159,6 @@ docs-index/
 ## 6. Tiến độ
 
 - **Bước A — xong (2026-11-11).** `versions.env`, `docs-index/` (8 lib, 33 MB, `--check` sạch), `CLAUDE.md` gốc + `app/CLAUDE.md` + `infra/CLAUDE.md`, `.mcp.json` cho `dart mcp-server`. Chưa làm: hook SessionStart gọi `build.py --check` (file `.claude/settings.json` Claude không được ghi; thêm tay nếu muốn).
-- **Bước B — xong phần viết (2026-11-11).** `pyproject.toml` + `uv.lock` + `.python-version`; `compose.yaml` + `./dc` + `infra/docker/{python,flutter}.Dockerfile`; `--enforce-lockfile` trong `infra/autodeploy.sh`, `preview.sh`. Đã kiểm trên máy: `./dc config`, `uv lock`, `flutter pub get --enforce-lockfile`, `analyze`, `test`. **Chưa build/chạy image nào**: phiên làm việc lúc đó chưa có quyền nhóm `docker` (cần đăng nhập lại). Việc còn lại: `./dc build flutter python` rồi chạy `pub get`, `analyze`, `test`, `uv sync --locked` trong container.
+- **Bước B — xong (2026-11-11).** `pyproject.toml` + `uv.lock` + `.python-version`; `compose.yaml` + `./dc` + `infra/docker/{python,flutter}.Dockerfile`; `--enforce-lockfile` trong `infra/autodeploy.sh`, `preview.sh`. Đã chạy trong container (uid 1000, file ghi ra repo không thành của root): `pa-python-tools` 398 MB — `uv sync --locked`, `docs-index/build.py --check`; `pa-flutter:3.47.9` 2,07 GB — `flutter pub get --enforce-lockfile`, `analyze` (sạch), `test` (9/9), `build web --release` (20 s). Lưu ý: `app/.dart_tool` ghi đường dẫn pub cache của nơi chạy `pub get` gần nhất, nên đổi qua lại giữa Flutter trên máy và trong container thì mỗi bên tự `pub get` lại (vài giây, vô hại). Build image lần đầu chậm chủ yếu do tải từ `deb.debian.org`.
 - **Bước C — xong**: Docker Engine 29.1.3, Compose 2.40.3.
 - Bước D–E: chưa làm.
