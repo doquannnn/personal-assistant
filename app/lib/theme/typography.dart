@@ -39,6 +39,22 @@ abstract final class AppType {
   /// 30 / 1.1 / -0.05em
   static final heading = _sans(30, 450, height: 1.1, tracking: -1.5);
 
+  // — Siri-style list: heavy large title, bold grey section headers, bold row
+  //   titles over a 2-line medium preview. Tracking is near-neutral (not the
+  //   tight -0.06em of the display styles) so the heavy weights stay legible.
+
+  /// Large screen title ("Hội thoại"): 42 / 1.1 / black.
+  static final largeTitle = _sans(42, 900, height: 1.1, tracking: -1.2);
+
+  /// Section header ("Hôm nay", "Tháng 10"): 23 / extra-bold, coloured faint by caller.
+  static final sectionHeader = _sans(23, 800, height: 1.25, tracking: -0.4);
+
+  /// Row title in a list: 20 / extra-bold.
+  static final rowTitle = _sans(20, 800, height: 1.3, tracking: -0.35);
+
+  /// Row preview under [rowTitle]: 18 / medium, coloured muted by caller.
+  static final rowPreview = _sans(18, 500, height: 1.35, tracking: -0.15);
+
   static final bodyLg = _sans(17, 400, height: 1.5);
   static final body = _sans(16, 400, height: 1.5);
   static final bodyStrong = _sans(16, 500, height: 1.4, tracking: -0.2);

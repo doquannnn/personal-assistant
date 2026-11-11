@@ -100,14 +100,17 @@ class _ConversationsScreenState extends State<ConversationsScreen> {
                     for (final g in groups) ...[
                       SliverToBoxAdapter(
                         child: Padding(
-                          padding: const EdgeInsets.fromLTRB(24, 28, 24, 4),
-                          child: Eyebrow(g.label),
+                          padding: const EdgeInsets.fromLTRB(20, 28, 20, 2),
+                          child: Text(
+                            g.label,
+                            style: AppType.sectionHeader.copyWith(color: p.textFaint),
+                          ),
                         ),
                       ),
                       SliverList.separated(
                         itemCount: g.items.length,
                         separatorBuilder: (_, _) => const Padding(
-                          padding: EdgeInsets.symmetric(horizontal: 24),
+                          padding: EdgeInsets.symmetric(horizontal: 20),
                           child: Hairline(),
                         ),
                         itemBuilder: (_, i) => SwipeToDelete(
@@ -382,7 +385,7 @@ class _Header extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = context.palette;
     return Padding(
-      padding: const EdgeInsets.fromLTRB(24, 8, 20, 0),
+      padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -399,8 +402,8 @@ class _Header extends StatelessWidget {
               ),
             ],
           ),
-          const SizedBox(height: 24),
-          Text('Hội thoại', style: AppType.title.copyWith(color: p.textPrimary)),
+          const SizedBox(height: 28),
+          Text('Hội thoại', style: AppType.largeTitle.copyWith(color: p.textPrimary)),
         ],
       ),
     );
@@ -418,7 +421,7 @@ class _ConversationTile extends StatelessWidget {
     return Pressable(
       onTap: onTap,
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
+        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
         child: Row(
           children: [
             Expanded(
@@ -429,14 +432,14 @@ class _ConversationTile extends StatelessWidget {
                     conversation.title,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: AppType.bodyStrong.copyWith(color: p.textPrimary),
+                    style: AppType.rowTitle.copyWith(color: p.textPrimary),
                   ),
                   const SizedBox(height: 4),
                   Text(
                     conversation.preview,
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
-                    style: AppType.small.copyWith(color: p.textMuted),
+                    style: AppType.rowPreview.copyWith(color: p.textMuted),
                   ),
                 ],
               ),
@@ -458,11 +461,11 @@ class _Thumb extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = context.palette;
     return Container(
-      width: 56,
-      height: 56,
+      width: 64,
+      height: 64,
       decoration: BoxDecoration(
         color: p.surface,
-        borderRadius: BorderRadius.circular(AppRadius.md),
+        borderRadius: BorderRadius.circular(14),
         boxShadow: p.ring,
       ),
       alignment: Alignment.center,
