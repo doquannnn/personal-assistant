@@ -1,0 +1,11 @@
+[Unit]
+Description=Backup dữ liệu Hermes mỗi ngày
+
+[Timer]
+OnCalendar=*-*-* 03:30
+# Máy tắt lúc 03:30 thì chạy bù ngay khi bật lại.
+Persistent=true
+RandomizedDelaySec=10min
+
+[Install]
+WantedBy=timers.target

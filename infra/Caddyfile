@@ -7,9 +7,13 @@
 # ngrok (pa-tunnel.service) chuyển https://<domain>.ngrok-free.app → 127.0.0.1:8700.
 # Client web gọi API cùng origin qua /api/..., nên không cần CORS.
 #
-#   :8700 /           bản chính (origin/main, do pa-deploy build)
-#   :8700 /preview/   bản thử build từ thư mục đang code (./preview.sh)
-#   :8701             Flutter dev server :8765 + /api thật (./dev.sh --real)
+#   :8700 /           bản chính (origin/main, do pa-deploy build)  → Hermes profile default
+#   :8700 /preview/   bản thử build từ thư mục đang code (./preview.sh) → Hermes profile dev
+#   :8701             Flutter dev server :8765 (./dev.sh --real)        → Hermes profile dev
+#
+# Profile dev (~/.hermes/profiles/dev) có state.db, memories, SOUL, cron riêng. Gateway
+# Hermes chạy dạng multiplex: một tiến trình :8642 phục vụ nó ở /p/dev/..., xác thực bằng
+# API_SERVER_KEY trong .env của dev (key của bản chính bị từ chối ở đó và ngược lại).
 {
 	# Chỉ nghe HTTP nội bộ; TLS do ngrok lo.
 	auto_https off
@@ -22,6 +26,17 @@
 	handle_path /api/* {
 		reverse_proxy 127.0.0.1:8642 {
 			# Đẩy từng chunk SSE ngay, không buffer.
+			flush_interval -1
+			{block}
+		}
+	}
+}
+
+# {args[0]}/api/sessions → http://127.0.0.1:8642/p/dev/api/sessions (profile dev)
+(hermes_dev_api) {
+	handle_path {args[0]}/* {
+		rewrite * /p/dev{uri}
+		reverse_proxy 127.0.0.1:8642 {
 			flush_interval -1
 			{block}
 		}
@@ -53,9 +68,11 @@ http://:8700 {
 
 	import hermes_api
 
-	# Bản preview: build bằng --base-href /preview/, prefix bị cắt trước khi
-	# tìm file. Cùng origin với bản chính nên dùng chung API key đã lưu.
+	# Bản preview: build bằng --base-href /preview/ và API_BASE=/preview/api/,
+	# prefix bị cắt trước khi tìm file. API đi vào profile dev, không đụng dữ
+	# liệu thật. Cùng origin với bản chính nhưng app lưu key dưới tên riêng.
 	redir /preview /preview/ 308
+	import hermes_dev_api /preview/api
 	handle_path /preview/* {
 		import flutter_web "{$HOME}/.local/share/personal-assistant/preview/web"
 	}
@@ -65,13 +82,13 @@ http://:8700 {
 	}
 }
 
-# Dev trên PC: hot reload của Flutter dev server + API thật, cùng origin.
-# Chỉ nghe 127.0.0.1 nên bỏ header Origin để Hermes không cần thêm
-# http://127.0.0.1:8701 vào API_SERVER_CORS_ORIGINS (vẫn cần Bearer key).
+# Dev trên PC: hot reload của Flutter dev server + Hermes thật (profile dev),
+# cùng origin. Chỉ nghe 127.0.0.1 nên bỏ header Origin để Hermes không cần
+# thêm http://127.0.0.1:8701 vào API_SERVER_CORS_ORIGINS (vẫn cần Bearer key).
 http://:8701 {
 	bind 127.0.0.1
 
-	import hermes_api {
+	import hermes_dev_api /api {
 		header_up -Origin
 	}
 

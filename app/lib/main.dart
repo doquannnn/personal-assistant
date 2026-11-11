@@ -11,15 +11,27 @@ import 'theme/app_theme.dart';
 /// `--dart-define=MOCK=true` uses the fake client (UI work, no server).
 const _useMock = bool.fromEnvironment('MOCK');
 
-/// `./preview.sh` builds with `ENV=preview`; the corner banner keeps the
-/// test build from being mistaken for the real one.
-const _isPreview = String.fromEnvironment('ENV') == 'preview';
+/// Which build this is: unset = the real app, `preview` (./preview.sh) or
+/// `dev` (./dev.sh --real). The corner banner keeps a test build from being
+/// mistaken for the real one.
+const _env = String.fromEnvironment('ENV');
+const _isPreview = _env == 'preview';
+
+/// Test builds talk to the Hermes "dev" profile (own history and memories,
+/// see infra/Caddyfile), so they keep their API key apart from the real
+/// app's: on a PC `/` and `/preview/` share one origin and one localStorage.
+const _devData = _env == 'preview' || _env == 'dev';
+
+/// Where the Hermes API is mounted. Preview: `/preview/api/` (Caddy sends it
+/// to the dev profile); everything else `/api/` (on :8701 that is dev too).
+const _apiBase = String.fromEnvironment('API_BASE', defaultValue: '/api/');
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  final local = await LocalStore.open();
-  final AssistantClient client =
-      _useMock ? MockAssistantClient() : HermesAssistantClient(local);
+  final local = await LocalStore.open(namespace: _devData ? 'dev.' : '');
+  final AssistantClient client = _useMock
+      ? MockAssistantClient()
+      : HermesAssistantClient(local, base: Uri.base.resolve(_apiBase));
   final store = ConversationStore(client,
       thinking: local.thinking, onThinkingChanged: local.setThinking);
   if (_useMock) {
@@ -84,9 +96,9 @@ class _AssistantAppState extends State<AssistantApp> with WidgetsBindingObserver
       navigatorKey: _nav,
       title: _isPreview ? 'Assistant Preview' : 'Assistant',
       debugShowCheckedModeBanner: false,
-      builder: _isPreview
+      builder: _devData
           ? (context, child) => Banner(
-                message: 'PREVIEW',
+                message: _isPreview ? 'PREVIEW' : 'DEV',
                 location: BannerLocation.topEnd,
                 color: const Color(0xFFD97706),
                 child: child,
