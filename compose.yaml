@@ -164,6 +164,31 @@ services:
       - ./app:/work/app
       - pub-cache:/home/dev/.pub-cache
 
+  # --- Flutter dev server (hot reload) cho ./start.sh --dev: Caddy :8701 proxy tới đây, API đi
+  #     vào profile dev của Hermes. Chạy bằng `./dc run --rm --use-aliases flutter-dev` để có
+  #     bàn phím (r/R/q) và để web tìm thấy tên flutter-dev. ---
+  flutter-dev:
+    profiles: [dev]
+    image: pa-flutter:${FLUTTER_VERSION}
+    build:
+      <<: *flutter-build
+      target: sdk
+    # pub get trước: .dart_tool do Flutter trên máy (hoặc volume pub-cache khác) ghi sẽ trỏ sai chỗ,
+    # và `flutter run` không tự phát hiện — biên dịch hỏng với lỗi kiểu "'Matrix4' isn't a type".
+    command:
+      - sh
+      - -c
+      - >-
+        flutter pub get --enforce-lockfile &&
+        exec flutter run -d web-server --web-hostname 0.0.0.0 --web-port 8765
+        --dart-define=MOCK=false --dart-define=ENV=dev
+    working_dir: /work/app
+    stdin_open: true
+    tty: true
+    volumes:
+      - ./app:/work/app
+      - pub-cache:/home/dev/.pub-cache
+
   python:
     profiles: [tools]
     image: pa-python-tools:py${PYTHON_VERSION}-uv${UV_VERSION}

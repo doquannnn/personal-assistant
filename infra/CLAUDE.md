@@ -40,8 +40,9 @@ Profile `dev` của Hermes phục vụ ở `/p/dev/...` trên cùng gateway (mul
 - Compose 2.40.3, luôn gọi qua `../dc` (thêm `--env-file versions.env`, `PA_UID/PA_GID`).
 - `compose.yaml`: `llm`, `agent`, `llm-proxy` (chung network namespace với `agent`), `llm-warmup`,
   `web`, `tunnel` (profile `tunnel`), công cụ `flutter` / `python` (profile `tools`). Dockerfile ở `docker/`.
-- Bản thật vẫn chạy bằng systemd (`start.sh`) tới khi xong bước E; thử container bằng project khác
-  (`./dc -p pa-test ...` + cổng `PA_*_PORT` khác) để không tranh cổng.
+- `../start.sh` chạy bản container (Ctrl+C = `down`); bản systemd cũ là `start-systemd.sh`. Thử thay đổi
+  bằng project khác (`./dc -p pa-test ...` + cổng `PA_*_PORT` khác) để không tranh cổng với bản thật.
+- `flutter-dev` phải `pub get` trước `flutter run`: `.dart_tool` trỏ pub cache của nơi chạy lần cuối.
 - Hermes: giá trị trong `.env` của nó thắng biến môi trường container (đã đo với `API_SERVER_HOST`).
 - `COPY --from=<image>:${ARG}` không nội suy được: khai `FROM ...:${ARG} AS tên` rồi `COPY --from=tên`.
 - Tham chiếu cú pháp: `docker-compose@*/content/reference/compose-file/services.md`

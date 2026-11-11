@@ -61,8 +61,9 @@
    - Caddy (`127.0.0.1:8700`): serve Flutter web + reverse proxy `/api/*` → Hermes `:8642`
      (`flush_interval -1` để SSE không bị buffer).
    - Chi tiết cài đặt: [`infra/README.md`](infra/README.md).
-   - Docker: đóng gói agent, MCP servers, model.
-   - systemd (user units `pa-web`, `pa-tunnel` + linger): chạy nền, tự khởi động lại.
+   - Docker Compose (`compose.yaml`, gọi qua `./dc`): mỗi dịch vụ một container — `llm`, `llm-proxy`,
+     `agent`, `web`, `tunnel`; `./start.sh` bật, Ctrl+C tắt hết. Phiên bản ghim ở `versions.env`.
+   - systemd chỉ còn giữ lịch: `pa-deploy.timer` (build image web khi `main` đổi), `pa-backup.timer`.
    - Backup: `pa-backup.timer` mỗi ngày zip toàn bộ `~/.hermes` (`infra/backup.sh`).
 
 6. **Dữ liệu: bản chính và bản dev tách riêng**
@@ -77,7 +78,8 @@
 app/          # Flutter client
 agent/        # Hermes Agent (Python): api/, core/, providers/, SOUL.md, memories/, skills/, cron/
 mcp_servers/  # calendar/, notes/, smarthome/ …
-infra/        # Caddyfile, systemd units, install/deploy, (sau này) backup
+infra/        # Caddyfile, docker/ (Dockerfile), systemd units, install/deploy, backup
+docs-index/   # chỉ mục documentation đúng phiên bản cho Claude (raw/ không commit)
 ```
 
 ## Nguyên tắc

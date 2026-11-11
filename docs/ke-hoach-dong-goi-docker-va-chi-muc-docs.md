@@ -1,6 +1,6 @@
 # Kế hoạch: đóng gói Docker, package manager, chỉ mục documentation
 
-Ngày lập: 2026-11-11. Trạng thái: **đã duyệt; A, B, C xong; D xong trừ phép đo GPU (bạn tự chạy `infra/docker-llm-trial.sh`); tiếp theo là E**.
+Ngày lập: 2026-11-11. Trạng thái: **A–E đã viết xong; còn lại: bạn chạy `./start.sh` lần đầu để xác nhận bản container chạy thật**.
 
 ## 0. Hiện trạng (đã kiểm tra trên máy)
 
@@ -167,4 +167,11 @@ docs-index/
   - `llm-proxy` dùng chung network namespace với `agent`: `~/.hermes/config.yaml` không phải sửa; đổi lại, tạo lại container `agent` thì `llm-proxy` khởi động lại theo.
   - GPU: `llama-server --list-devices` trong container thấy đúng `Vulkan0: AMD Radeon 780M Graphics (RADV PHOENIX)` như trên máy. **Chưa đo tốc độ suy luận trong container** (phải tạm dừng llama-server đang chạy; Claude không được phép làm). Số nền trên máy: `bench/runs/20261111-docker-baseline-host.jsonl` (mức off: TTFT 0,25 s, tổng 0,74–1,31 s). Chạy `./infra/docker-llm-trial.sh` để đo; script tự trả lại bản trên máy khi xong.
   - Chưa thử: `tunnel` (domain ngrok đang do bản chính giữ), `llm-warmup` trong container (cần `llm`).
-- Bước E: chưa làm (`start.sh --dev` dựng container và Ctrl+C tắt hết, autodeploy, backup, README).
+- **Phép đo GPU (bạn chạy `infra/docker-llm-trial.sh`, 2026-11-11 16:47)**: container dùng được GPU, không thấy chênh lệch đo được. Trung vị thời gian tới token đầu: 0,26 s so với 0,25 s (tắt suy nghĩ), 2,87 s so với 2,84 s (mức thấp). Tốc độ sinh (ký tự/giây sau token đầu): −7 % ở mức tắt, +2 % ở mức thấp — hai chiều ngược nhau, tức nằm trong nhiễu của phép đo (15 lượt mỗi mức, câu trả lời mỗi lần dài khác nhau). Phép đo này không đủ nhạy để khẳng định ngưỡng 5 %; quyết định: **dùng `llm` trong container**, giữ `infra/start-systemd.sh` làm đường lui. Số liệu: `bench/runs/20261111-1647-docker-llm-container.jsonl`. Hai dòng log GPU và tốc độ sinh của script in ra trống (mẫu grep không khớp log), không ảnh hưởng số đo.
+- **Bước E — đã viết, chưa chạy trọn vẹn (2026-11-11).**
+  - `start.sh` mới: dừng bản systemd nếu đang chạy, build image còn thiếu, `./dc up -d`, đợi các cổng, giữ terminal; Ctrl+C → `docker compose down`. `--dev` chạy `flutter-dev` trong container (hot reload r/R/q) sau Caddy :8701. `--logs`, `--build`. Bản cũ chuyển thành `infra/start-systemd.sh`.
+  - `infra/autodeploy.sh`: build image `pa-web` từ `origin/main` bằng `./dc` của chính bản đó, rồi thay container `web` nếu stack đang chạy. Chỉ có tác dụng sau khi nhánh này vào `main`.
+  - Backup không đổi: dữ liệu vẫn ở `~/.hermes`, `pa-backup.timer` trên máy vẫn dùng được.
+  - Đã thử (project `pa-test`): `flutter-dev` biên dịch và phục vụ qua Caddy. Sửa một lỗi tìm ra khi thử: phải `pub get` trước `flutter run`, nếu không `.dart_tool` trỏ sai pub cache làm hỏng biên dịch.
+  - **Chưa chạy được**: `./start.sh` trọn vẹn (nó dừng bản thật — Claude không được phép), nên chưa xác nhận: toàn chuỗi với dữ liệu thật, `llm-warmup` và `tunnel` trong container, Ctrl+C dọn sạch, auto-deploy mới.
+  - Việc của bạn trước lần chạy đầu: xoá dòng `API_SERVER_HOST` trong `~/.hermes/.env` (script sẽ dừng và in lệnh).

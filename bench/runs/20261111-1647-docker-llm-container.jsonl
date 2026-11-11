@@ -1,0 +1,30 @@
+{"tag": "docker-llama", "level": "off", "prompt": "chào buổi sáng", "ttft": 0.627, "total": 1.605, "answer": "Chào buổi sáng! Chúc bạn một ngày mới tốt lành. Mình có thể giúp gì cho bạn không?"}
+{"tag": "docker-llama", "level": "off", "prompt": "chào buổi sáng", "ttft": 0.249, "total": 1.27, "answer": "Chào buổi sáng! Chúc bạn một ngày mới tốt lành. Mình có thể giúp gì cho bạn không?"}
+{"tag": "docker-llama", "level": "off", "prompt": "chào buổi sáng", "ttft": 0.256, "total": 1.358, "answer": "Chào buổi sáng bạn! Chúc bạn một ngày mới tốt lành. Có việc gì mình có thể giúp bạn không?"}
+{"tag": "docker-llama", "level": "off", "prompt": "Thủ đô của Úc là gì?", "ttft": 0.654, "total": 1.152, "answer": "Thủ đô của Úc là Canberra."}
+{"tag": "docker-llama", "level": "off", "prompt": "Thủ đô của Úc là gì?", "ttft": 0.255, "total": 0.749, "answer": "Thủ đô của Úc là Canberra."}
+{"tag": "docker-llama", "level": "off", "prompt": "Thủ đô của Úc là gì?", "ttft": 0.248, "total": 0.744, "answer": "Thủ đô của Úc là Canberra."}
+{"tag": "docker-llama", "level": "off", "prompt": "Giảm giá 20% rồi giảm tiếp 15% thì tổng cộng giảm bao nhiêu phần trăm?", "ttft": 0.692, "total": 1.145, "answer": "Giảm tổng cộng 32%."}
+{"tag": "docker-llama", "level": "off", "prompt": "Giảm giá 20% rồi giảm tiếp 15% thì tổng cộng giảm bao nhiêu phần trăm?", "ttft": 0.261, "total": 0.698, "answer": "Giảm tổng cộng 32%."}
+{"tag": "docker-llama", "level": "off", "prompt": "Giảm giá 20% rồi giảm tiếp 15% thì tổng cộng giảm bao nhiêu phần trăm?", "ttft": 0.259, "total": 0.854, "answer": "Tổng cộng giảm 32% so với giá gốc."}
+{"tag": "docker-llama", "level": "off", "prompt": "Bây giờ là mấy giờ?", "ttft": 0.658, "total": 1.674, "answer": "Bây giờ là 16:47 ngày 11/11/2026."}
+{"tag": "docker-llama", "level": "off", "prompt": "Bây giờ là mấy giờ?", "ttft": 0.252, "total": 1.367, "answer": "Bây giờ là 16:47 ngày 11 tháng 11 năm 2026."}
+{"tag": "docker-llama", "level": "off", "prompt": "Bây giờ là mấy giờ?", "ttft": 0.263, "total": 1.559, "answer": "Bây giờ là 16:47, thứ Tư, ngày 11 tháng 11 năm 2026."}
+{"tag": "docker-llama", "level": "off", "prompt": "Viết giúp mình một câu chúc sinh nhật ngắn cho mẹ.", "ttft": 0.66, "total": 1.925, "answer": "Chúc mừng sinh nhật mẹ, con chúc mẹ luôn bình an, mạnh khỏe và mãi là điểm tựa yêu thương nhất của đời con."}
+{"tag": "docker-llama", "level": "off", "prompt": "Viết giúp mình một câu chúc sinh nhật ngắn cho mẹ.", "ttft": 0.281, "total": 1.472, "answer": "Chúc mừng sinh nhật mẹ, chúc mẹ luôn bình an, hạnh phúc và mãi là chỗ dựa ấm áp nhất của cả nhà mình."}
+{"tag": "docker-llama", "level": "off", "prompt": "Viết giúp mình một câu chúc sinh nhật ngắn cho mẹ.", "ttft": 0.258, "total": 1.381, "answer": "Chúc mừng sinh nhật mẹ, cảm ơn mẹ đã luôn là điểm tựa bình yên và yêu thương nhất đời con."}
+{"tag": "docker-llama", "level": "low", "prompt": "chào buổi sáng", "ttft": 3.274, "total": 4.393, "answer": "Chào bạn, chúc bạn một ngày tốt lành! (Dù hiện tại đã là 16:47 rồi)."}
+{"tag": "docker-llama", "level": "low", "prompt": "chào buổi sáng", "ttft": 3.138, "total": 4.195, "answer": "Chào bạn, chúc bạn một ngày tốt lành! (Mặc dù hiện tại là buổi chiều rồi)."}
+{"tag": "docker-llama", "level": "low", "prompt": "chào buổi sáng", "ttft": 2.926, "total": 4.429, "answer": "Chào buổi chiều bạn! (Dù bạn chào buổi sáng, nhưng hiện tại là 16:48 rồi). Mình có thể giúp gì cho bạn không?"}
+{"tag": "docker-llama", "level": "low", "prompt": "Thủ đô của Úc là gì?", "ttft": 3.262, "total": 3.719, "answer": "Thủ đô của Úc là Canberra."}
+{"tag": "docker-llama", "level": "low", "prompt": "Thủ đô của Úc là gì?", "ttft": 2.853, "total": 3.319, "answer": "Thủ đô của Úc là Canberra."}
+{"tag": "docker-llama", "level": "low", "prompt": "Thủ đô của Úc là gì?", "ttft": 2.869, "total": 3.324, "answer": "Thủ đô của Úc là Canberra."}
+{"tag": "docker-llama", "level": "low", "prompt": "Giảm giá 20% rồi giảm tiếp 15% thì tổng cộng giảm bao nhiêu phần trăm?", "ttft": 3.292, "total": 3.727, "answer": "Tổng cộng giảm 32%."}
+{"tag": "docker-llama", "level": "low", "prompt": "Giảm giá 20% rồi giảm tiếp 15% thì tổng cộng giảm bao nhiêu phần trăm?", "ttft": 2.879, "total": 3.284, "answer": "Giảm tổng cộng 32%."}
+{"tag": "docker-llama", "level": "low", "prompt": "Giảm giá 20% rồi giảm tiếp 15% thì tổng cộng giảm bao nhiêu phần trăm?", "ttft": 2.858, "total": 3.22, "answer": "Tổng cộng giảm 32%."}
+{"tag": "docker-llama", "level": "low", "prompt": "Bây giờ là mấy giờ?", "ttft": 0.802, "total": 1.847, "answer": "Bây giờ là 16:48 ngày 11/11/2026."}
+{"tag": "docker-llama", "level": "low", "prompt": "Bây giờ là mấy giờ?", "ttft": 2.842, "total": 3.991, "answer": "Bây giờ là 16:48 ngày 11 tháng 11 năm 2026."}
+{"tag": "docker-llama", "level": "low", "prompt": "Bây giờ là mấy giờ?", "ttft": 2.86, "total": 3.887, "answer": "Bây giờ là 16:48 ngày 11/11/2026."}
+{"tag": "docker-llama", "level": "low", "prompt": "Viết giúp mình một câu chúc sinh nhật ngắn cho mẹ.", "ttft": 3.261, "total": 4.246, "answer": "Chúc mẹ sinh nhật vui vẻ, luôn bình an và mãi là điểm tựa ấm áp nhất của con!"}
+{"tag": "docker-llama", "level": "low", "prompt": "Viết giúp mình một câu chúc sinh nhật ngắn cho mẹ.", "ttft": 2.867, "total": 4.036, "answer": "Chúc mừng sinh nhật mẹ, chúc mẹ luôn bình an, mạnh khỏe và mãi là điểm tựa ấm áp nhất của con."}
+{"tag": "docker-llama", "level": "low", "prompt": "Viết giúp mình một câu chúc sinh nhật ngắn cho mẹ.", "ttft": 2.862, "total": 3.84, "answer": "Chúc mẹ sinh nhật vui vẻ, luôn mạnh khỏe và mãi là điểm tựa bình yên nhất của con."}
