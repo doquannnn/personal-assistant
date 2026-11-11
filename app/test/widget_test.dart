@@ -105,7 +105,8 @@ void main() {
     expect(find.text('Suy nghĩ · Tự động'), findsOneWidget); // default
     await tester.tap(find.bySemanticsLabel('Mức suy nghĩ: Tự động'));
     await tester.pumpAndSettle();
-    expect(find.text('Mức suy nghĩ'.toUpperCase()), findsOneWidget);
+    expect(find.text('Mức suy nghĩ'), findsOneWidget);
+    expect(find.text('Đề xuất'), findsOneWidget);
     await tester.tap(find.text('Tắt'));
     await tester.pumpAndSettle();
 
