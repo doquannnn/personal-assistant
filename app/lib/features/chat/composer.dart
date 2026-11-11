@@ -85,10 +85,10 @@ class Composer extends StatelessWidget {
                 maxLines: 5,
                 textInputAction: TextInputAction.send,
                 onSubmitted: (_) => streaming ? null : onSend(),
-                style: AppType.body.copyWith(color: p.textPrimary, height: 1.4),
+                style: AppType.message.copyWith(color: p.textPrimary, height: 1.4),
                 decoration: InputDecoration.collapsed(
                   hintText: 'Hỏi bất cứ điều gì',
-                  hintStyle: AppType.body.copyWith(color: p.textFaint, height: 1.4),
+                  hintStyle: AppType.message.copyWith(color: p.textFaint, height: 1.4),
                 ),
               ),
             ),

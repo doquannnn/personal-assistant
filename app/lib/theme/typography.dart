@@ -55,6 +55,12 @@ abstract final class AppType {
   /// Row preview under [rowTitle]: 18 / medium, coloured muted by caller.
   static final rowPreview = _sans(18, 500, height: 1.35, tracking: -0.15);
 
+  /// Chat message text (both sides): 18 / medium, same voice as [rowPreview].
+  static final message = _sans(18, 500, height: 1.45, tracking: -0.15);
+
+  /// Small bold label (chat top bar, "Trợ lý · 21:07", chips): 15 / bold.
+  static final label = _sans(15, 700, height: 1.3, tracking: -0.1);
+
   static final bodyLg = _sans(17, 400, height: 1.5);
   static final body = _sans(16, 400, height: 1.5);
   static final bodyStrong = _sans(16, 500, height: 1.4, tracking: -0.2);
