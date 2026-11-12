@@ -17,10 +17,11 @@ abstract class AssistantClient {
   Future<List<Message>> loadMessages(Conversation conversation) async =>
       conversation.messages;
 
-  /// Streams the assistant's reply to [text]. The server stores both turns,
-  /// so every device sees the same history.
+  /// Streams the assistant's reply to [text] (plus [images], if any). The
+  /// server stores both turns, so every device sees the same history.
   Stream<String> send(Conversation conversation, String text,
-      {ThinkingLevel thinking = ThinkingLevel.fallback});
+      {List<ImageAttachment> images = const [],
+      ThinkingLevel thinking = ThinkingLevel.fallback});
 
   /// Deletes [conversation] everywhere. No-op for one never sent.
   Future<void> deleteConversation(Conversation conversation) async {}
@@ -31,6 +32,9 @@ class MockAssistantClient extends AssistantClient {
 
   /// Thinking level of the last [send], for tests.
   ThinkingLevel? lastThinking;
+
+  /// Photos of the last [send], for tests.
+  List<ImageAttachment> lastImages = const [];
 
   @override
   Future<List<Conversation>> listConversations() async {
@@ -72,10 +76,14 @@ class MockAssistantClient extends AssistantClient {
 
   @override
   Stream<String> send(Conversation conversation, String text,
-      {ThinkingLevel thinking = ThinkingLevel.fallback}) async* {
+      {List<ImageAttachment> images = const [],
+      ThinkingLevel thinking = ThinkingLevel.fallback}) async* {
     lastThinking = thinking;
+    lastImages = images;
     await Future<void>.delayed(const Duration(milliseconds: 900));
-    final reply = _replyFor(text);
+    final reply = images.isNotEmpty
+        ? 'Mình đã nhận ${images.length} ảnh. Đây là mô tả mẫu từ client giả lập.'
+        : _replyFor(text);
     for (final word in reply.split(' ')) {
       await Future<void>.delayed(Duration(milliseconds: 30 + _rng.nextInt(60)));
       yield '$word ';

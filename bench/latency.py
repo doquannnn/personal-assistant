@@ -8,10 +8,15 @@ then delete the session. Prints a table and optionally appends JSON lines.
     bench/latency.py                       # default prompt set, levels off/low/medium, 3 runs
     bench/latency.py -l off -n 5 -p "chào buổi sáng"
     bench/latency.py --jsonl bench/runs/x.jsonl --tag gemma4
+    bench/latency.py -l off -n 3 -p "Ảnh này là gì?" --image photo.jpg   # photo turn, as the app sends it
+
+A run counts as an error when the stream carries an `error` / `run.failed` event or ends
+without any answer text; the exit code is 1 if any run errored (use as a pass/fail check).
 
 Key: ~/.config/personal-assistant/api_key. Hermes: http://127.0.0.1:8642.
 """
 import argparse
+import base64
 import json
 import pathlib
 import statistics
@@ -45,16 +50,27 @@ def model_options(level):
     return {"reasoning": {"enabled": True, "effort": level}}
 
 
-def run_once(prompt, level):
+def message(prompt, image):
+    """Plain text, or the app's photo shape: text part + inline data-URL image part."""
+    if not image:
+        return prompt
+    data = pathlib.Path(image).read_bytes()
+    mime = "image/png" if data[:4] == b"\x89PNG" else "image/jpeg"
+    url = f"data:{mime};base64,{base64.b64encode(data).decode()}"
+    return [{"type": "text", "text": prompt}, {"type": "image_url", "image_url": {"url": url}}]
+
+
+def run_once(prompt, level, image=None):
     sid = f"bench-{uuid.uuid4().hex[:12]}"
     req("POST", "/api/sessions", {"id": sid, "title": "bench", "source": "api_server"}).read()
     t0 = time.time()
     ttft = None
     text = []
     event = ""
+    error = ""
     try:
         resp = req("POST", f"/api/sessions/{sid}/chat/stream",
-                   {"message": prompt, "model_options": model_options(level)}, sse=True)
+                   {"message": message(prompt, image), "model_options": model_options(level)}, sse=True)
         for raw in resp:
             line = raw.decode().rstrip("\n")
             if line.startswith("event:"):
@@ -71,16 +87,23 @@ def run_once(prompt, level):
                     ttft = ttft or time.time() - t0
                     text.append(d["content"])
                 elif event == "error":
-                    text.append(f"[error] {d.get('message')}")
+                    error = str(d.get("message"))
+                elif event in ("run.failed", "run.cancelled"):
+                    error = error or event
                 elif event == "done":
                     break
         total = time.time() - t0
+    except Exception as e:  # connection dropped / HTTP error
+        total, error = time.time() - t0, error or repr(e)
     finally:
         try:
             req("DELETE", f"/api/sessions/{sid}").read()
         except Exception:
             pass
-    return ttft or total, total, "".join(text)
+    answer = "".join(text)
+    if not answer.strip() and not error:
+        error = "empty reply"
+    return ttft or total, total, answer, error
 
 
 def main():
@@ -90,21 +113,28 @@ def main():
     ap.add_argument("-p", "--prompt", action="append", help="override prompt set (repeatable)")
     ap.add_argument("--jsonl", help="append raw results here")
     ap.add_argument("--tag", default="")
+    ap.add_argument("--image", help="attach this photo to every prompt (as the app does)")
     a = ap.parse_args()
     prompts = a.prompt or PROMPTS
-    print(f"{'level':7s} {'prompt':42s} {'ttft':>6s} {'total med':>9s} {'total max':>9s}  answer")
+    errors = 0
+    print(f"{'level':7s} {'prompt':42s} {'ttft':>6s} {'total med':>9s} {'total max':>9s} {'err':>3s}  answer")
     for level in a.levels.split(","):
         for p in prompts:
-            rs = [run_once(p, level) for _ in range(a.runs)]
+            rs = [run_once(p, level, a.image) for _ in range(a.runs)]
             totals = [r[1] for r in rs]
+            errs = [r[3] for r in rs if r[3]]
+            errors += len(errs)
+            shown = rs[-1][2][:60] if not rs[-1][3] else f"[error] {rs[-1][3][:52]}"
             print(f"{level:7s} {p[:42]:42s} {statistics.median(r[0] for r in rs):6.2f} "
-                  f"{statistics.median(totals):9.2f} {max(totals):9.2f}  {rs[-1][2][:60]!r}")
+                  f"{statistics.median(totals):9.2f} {max(totals):9.2f} {len(errs):3d}  {shown!r}", flush=True)
             if a.jsonl:
                 with open(a.jsonl, "a") as f:
-                    for ttft, total, text in rs:
-                        f.write(json.dumps({"tag": a.tag, "level": level, "prompt": p, "ttft": round(ttft, 3),
-                                            "total": round(total, 3), "answer": text}, ensure_ascii=False) + "\n")
+                    for ttft, total, text, err in rs:
+                        f.write(json.dumps({"tag": a.tag, "level": level, "prompt": p, "image": bool(a.image),
+                                            "ttft": round(ttft, 3), "total": round(total, 3), "answer": text,
+                                            "error": err}, ensure_ascii=False) + "\n")
+    return 1 if errors else 0
 
 
 if __name__ == "__main__":
-    main()
+    raise SystemExit(main())

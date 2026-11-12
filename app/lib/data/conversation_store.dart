@@ -123,14 +123,15 @@ class ConversationStore extends ChangeNotifier {
 
   bool isStreaming(Conversation c) => streamingId == c.id;
 
-  void send(Conversation c, String text) {
+  void send(Conversation c, String text, {List<ImageAttachment> images = const []}) {
     if (streamingId != null) return;
+    if (text.trim().isEmpty && images.isEmpty) return;
     if (!_items.contains(c)) {
-      c.title = _titleFrom(text);
+      c.title = text.trim().isEmpty ? 'Ảnh' : _titleFrom(text);
       _items.add(c);
     }
     final asked = DateTime.now();
-    c.messages.add(Message(role: Role.user, text: text, at: asked));
+    c.messages.add(Message(role: Role.user, text: text, at: asked, images: images));
     final reply = Message(role: Role.assistant, text: '');
     _replyStartedAt = asked;
     _reply = reply;
@@ -140,7 +141,7 @@ class ConversationStore extends ChangeNotifier {
     awaitingFirstToken = true;
     notifyListeners();
 
-    _sub = _client.send(c, text, thinking: _thinking).listen(
+    _sub = _client.send(c, text, images: images, thinking: _thinking).listen(
       (chunk) {
         awaitingFirstToken = false;
         reply.text += chunk;

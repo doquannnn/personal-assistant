@@ -17,10 +17,13 @@ import 'package:shared_preferences/shared_preferences.dart';
 /// One scripted server response: status + raw body chunks (SSE text).
 /// [cut] ends the body with a connection error instead of a clean close.
 class _Resp {
-  const _Resp(this.status, [this.chunks = const [], this.cut = false]);
+  const _Resp(this.status, [this.chunks = const [], this.cut = false, this.hang = false]);
   final int status;
   final List<String> chunks;
   final bool cut;
+
+  /// Keep the connection open with no more bytes (stuck server).
+  final bool hang;
 }
 
 String _frame(String event, Map<String, Object?> data) =>
@@ -49,6 +52,7 @@ class _FakeHermes {
           ctl.add(utf8.encode(c));
         }
         if (r.cut) ctl.addError(http.ClientException('Connection closed'));
+        if (r.hang) return;
         await ctl.close();
       }();
       return http.StreamedResponse(ctl.stream, r.status);
@@ -66,13 +70,14 @@ class _FakeHermes {
 }
 
 Future<(ConversationStore, Conversation, _FakeHermes)> _ask(_FakeHermes fake,
-    {String q = 'Hôm nay có gì?'}) async {
+    {String q = 'Hôm nay có gì?', Duration idleTimeout = const Duration(seconds: 45)}) async {
   SharedPreferences.setMockInitialValues({'api_key': 'k'});
   final local = await LocalStore.open();
   final client = HermesAssistantClient(local,
       base: Uri.parse('http://h/api/'),
       httpClient: fake.client,
-      retryDelays: const [Duration.zero, Duration.zero, Duration.zero, Duration.zero]);
+      retryDelays: const [Duration.zero, Duration.zero, Duration.zero, Duration.zero],
+      idleTimeout: idleTimeout);
   final store = ConversationStore(client);
   final c = store.create();
   store.send(c, q);
@@ -233,5 +238,42 @@ void main() {
     _expectSettled(store, c);
     expect(store.authError, isTrue);
     expect(fake.streamCalls, 1);
+  });
+
+  test('a stream that goes silent ends the turn instead of spinning forever', () async {
+    final (store, c, _) = await _ask(
+        _FakeHermes([_Resp(200, [_delta('Đang ')], false, true)]),
+        idleTimeout: const Duration(milliseconds: 50));
+    _expectSettled(store, c);
+    expect(c.messages.last.text, contains(_interrupted));
+  });
+
+  test('a second chat with the same first question still starts (unique titles)', () async {
+    final taken = {'xin chào', 'xin chào (2)'};
+    final titles = <Object?>[];
+    final client = MockClient.streaming((req, body) async {
+      final raw = await body.bytesToString();
+      if (req.method == 'POST' && req.url.path.endsWith('/api/sessions')) {
+        final title = (jsonDecode(raw) as Map)['title'];
+        titles.add(title);
+        if (taken.contains(title)) {
+          return http.StreamedResponse(
+              Stream.value(utf8.encode(
+                  '{"error":{"message":"Title is already in use","code":"invalid_title"}}')),
+              400);
+        }
+        return http.StreamedResponse(Stream.value(utf8.encode('{}')), 201);
+      }
+      return http.StreamedResponse(Stream.value(utf8.encode(_delta('Chào.') + _done)), 200);
+    });
+    SharedPreferences.setMockInitialValues({'api_key': 'k'});
+    final hermes = HermesAssistantClient(await LocalStore.open(),
+        base: Uri.parse('http://h/api/'), httpClient: client);
+    final c = Conversation(id: 'x', title: 'xin chào', updatedAt: DateTime.now());
+
+    expect(await hermes.send(c, 'xin chào').join(), 'Chào.');
+    expect(titles, ['xin chào', 'xin chào (2)', 'xin chào (3)']);
+    expect(c.title, 'xin chào (3)');
+    expect(c.remote, isTrue);
   });
 }
