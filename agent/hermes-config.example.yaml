@@ -8,6 +8,10 @@ model:
   # Photos from the app go to the model as image parts; needs llama-server's --mmproj
   # (infra/llama-server.sh). Without it Hermes would turn them into text notes.
   supports_vision: true
+  # Pin = llama-server's -c (CTX in compose.yaml; change both together). Without it a gateway
+  # that starts while llama is still loading falls back to 256K (seen 2026-11-12 13:13) and
+  # compresses far too late: long chats overflow the real 64K window.
+  context_length: 65536
 
 providers:
   llamacpp:
@@ -27,6 +31,11 @@ agent:
   reasoning_effort: "minimal"
 
 auxiliary:
+  # Personal Assistant: summaries without thinking. With no effort the proxy passes the request
+  # through and Gemma thinks unbounded: a 15K-token compaction took 548 s (Hermes ceiling 600 s);
+  # off = same quality summary in ~1/8 the time (bench/RESULTS.md, soak 2026-11-12).
+  compression:
+    reasoning_effort: none
   title_generation:
     # Keep the instant title, no extra LLM call: on one local GPU it raced the next chat
     # turn and evicted the agent prompt from llama-server's cache.

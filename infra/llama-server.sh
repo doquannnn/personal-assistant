@@ -50,11 +50,25 @@ fi
 TEMPLATE_ARGS=()
 [[ -n "${CHAT_TEMPLATE:-}" && "$CHAT_TEMPLATE" != none ]] && TEMPLATE_ARGS=(--chat-template-file "$CHAT_TEMPLATE")
 
+# GPU memory is shared with the desktop: the 780M has 2 GiB VRAM + 14.3 GiB GTT for EVERY
+# process, and GNOME Shell (Wayland compositor) aborts when its own command submission fails
+# with ENOMEM -> the whole session dies and you land on the login screen (journal 2026-11-12
+# 14:17: "amdgpu: The CS has been rejected (-12)", org.gnome.Shell core-dump). With -ngl 99 the
+# model + 64K KV + compute took ~15.2 of the 16.0 GiB free, leaving the desktop ~0.8 GiB.
+# So no -ngl: --fit (on by default) only adjusts unset args, and with -ngl unset it keeps
+# FIT_TARGET MiB free on the GPU by moving the MoE experts of the last layers to the CPU.
+# --no-host is required for that to free anything: by default those "CPU" weights go into a
+# Vulkan_Host buffer = pinned memory that amdgpu also counts as GTT (measured: GTT unchanged).
+# Measured (bench/RESULTS.md, Gemma 4, 64K, 2K-token prompt): 3072 -> GPU 13.2 GiB, desktop
+# ~3.1 GiB free, prefill ~350 t/s, gen ~22 t/s; 2048 -> 14.4 GiB, ~440 / ~23 t/s;
+# old -ngl 99 -> ~16 GiB, ~550 / ~26 t/s. FIT_TARGET=2048 if you want speed over margin.
+FIT_TARGET="${FIT_TARGET:-3072}"
+
 exec "$LLAMA_DIR/llama-server" \
   -m "$MODEL" "${MMPROJ_ARGS[@]}" \
   --host "${HOST:-127.0.0.1}" --port "$PORT" \
   -c "$CTX" \
-  -ngl 99 \
+  --fit on --fit-target "$FIT_TARGET" --no-host \
   -fa on \
   -np "$NP" -kvu \
   -ctk q8_0 -ctv q8_0 \

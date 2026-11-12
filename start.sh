@@ -13,6 +13,14 @@
 # VRAM/RAM của model. Dữ liệu (~/.hermes) nằm ngoài container nên không mất.
 set -uo pipefail   # không -e: dịch vụ chậm phản hồi chỉ cảnh báo, không dừng script
 
+# Chạy nền từ một script khác (`./start.sh &`, nohup…) thì bash nhận SIGINT ở trạng thái "bỏ qua",
+# và trap không gỡ được → kill -INT / Ctrl+C không tắt được stack. Khởi động lại script với
+# SIGINT mặc định (một lần, chỉ khi đúng trường hợp này).
+if [[ -z "${PA_SIGRESET:-}" ]] \
+   && (( 0x$(awk '/^SigIgn/{print $2}' /proc/$$/status 2>/dev/null || echo 0) & 0x2 )); then
+  PA_SIGRESET=1 exec env --default-signal=INT "$BASH" "$0" "$@"
+fi
+
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "$ROOT/infra/lib.sh"
 
@@ -63,21 +71,36 @@ else
 fi
 dc() { "$ROOT/dc" "${PROFILES[@]}" "$@"; }
 
-LOGS_PID=""; HOLD_PID=""; SUPERVISE_PID=""
+LOGS_PID=""; HOLD_PID=""; SUPERVISE_PID=""; GUARD_PID=""; HUNGUP=0
 cleanup() {
-  trap - EXIT INT TERM HUP
+  # Dọn dẹp phải chạy hết: `down` dở dang để sót llama giữ ~13 GiB bộ nhớ GPU, lần chạy sau thêm
+  # một llama nữa là desktop hết bộ nhớ GPU và GNOME log out (infra/CLAUDE.md). Nên trong lúc dọn:
+  #  - bỏ qua Ctrl+C lần hai / HUP / SIGPIPE (trước đây `trap -` để Ctrl+C lần hai giết luôn `down`);
+  #  - terminal đã đóng (log out, tắt cửa sổ) → ghi ra file thay vì tty đã chết;
+  #  - `down` chạy trong session riêng (setsid): tín hiệu của tty không tới được nó.
+  trap '' INT TERM HUP PIPE
+  trap - EXIT
+  if (( HUNGUP )); then exec >>"$CONF_DIR/start.log" 2>&1; echo "--- $(date '+%F %T') terminal đóng"; fi
   echo
-  # Tiến trình nền của script không tương tác bỏ qua SIGINT, phải kill tay.
-  [[ -n "$LOGS_PID$HOLD_PID$SUPERVISE_PID" ]] && kill $LOGS_PID $HOLD_PID $SUPERVISE_PID 2>/dev/null
+  # Tiến trình nền của script không tương tác bỏ qua SIGINT, phải kill tay. Vòng tự sửa có thể
+  # đang chạy dở `docker compose up`: giết cả con của nó và chờ, nếu không `up` đó bật lại
+  # container sau khi `down` xong.
+  if [[ -n "$SUPERVISE_PID" ]]; then
+    pkill -TERM -P "$SUPERVISE_PID" 2>/dev/null; kill "$SUPERVISE_PID" 2>/dev/null
+    wait "$SUPERVISE_PID" 2>/dev/null
+  fi
+  [[ -n "$LOGS_PID$HOLD_PID$GUARD_PID" ]] && kill $LOGS_PID $HOLD_PID $GUARD_PID 2>/dev/null
   say "Đang dừng toàn bộ container…"
   systemctl --user stop "$DEPLOY_TIMER" pa-deploy.service 2>/dev/null
   # --remove-orphans: container `run` lẻ.
-  "$ROOT/dc" --profile tunnel down --remove-orphans
+  setsid -w "$ROOT/dc" --profile tunnel down --remove-orphans 9>&- \
+    || warn "down lỗi — xem ./dc ps; dừng tay: ./dc --profile tunnel down"
   ok "Đã dừng toàn bộ dịch vụ."
 }
 
 trap cleanup EXIT
-trap 'exit 130' INT TERM HUP
+trap 'exit 130' INT TERM
+trap 'HUNGUP=1; exit 129' HUP
 
 # Image: build khi thiếu hoặc khi yêu cầu. pa-web bình thường do auto-deploy build từ origin/main;
 # lần đầu chưa có thì build từ thư mục này.
@@ -129,6 +152,31 @@ supervise() {
   done
 }
 
+# Bảo vệ desktop: GPU (iGPU) dùng chung bộ nhớ với GNOME Shell, và GNOME tự abort → log out khi
+# lệnh vẽ của nó không còn bộ nhớ (infra/CLAUDE.md). llama đã chừa sẵn FIT_TARGET lúc khởi động,
+# nhưng thứ khác vẫn có thể ăn nốt phần đó (llama-bench -ngl 99, llama thứ hai, Chrome/game).
+# Còn dưới PA_GPU_GUARD_MIB trống thì kill llama (trả ~13 GiB ngay); vòng tự sửa bật lại sau
+# ≤20 s và --fit đo lại bộ nhớ trống, nên nó tự nhận ít GPU hơn. PA_GPU_GUARD_MIB=0 = tắt.
+gpu_guard() {
+  local dev="" f total used free min="${PA_GPU_GUARD_MIB:-768}"
+  (( min > 0 )) || return 0
+  for f in /sys/class/drm/card[0-9]*/device/mem_info_gtt_total; do
+    [[ -r "$f" ]] && { dev="${f%/mem_info_gtt_total}"; break; }
+  done
+  [[ -n "$dev" ]] || return 0   # không phải amdgpu: không đo được, bỏ qua
+  total=$(( ($(<"$dev/mem_info_gtt_total") + $(<"$dev/mem_info_vram_total")) / 1048576 ))
+  while sleep 0.5; do
+    used=$(( ($(<"$dev/mem_info_gtt_used") + $(<"$dev/mem_info_vram_used")) / 1048576 ))
+    free=$(( total - used ))
+    if (( free < min )) && docker kill personal-assistant-llm-1 >/dev/null 2>&1; then
+      warn "[GPU guard] bộ nhớ GPU chỉ còn ${free} MiB trống — đã dừng llama để giữ desktop (bật lại sau ≤20 s với ít GPU hơn)"
+      sleep 30
+    fi
+  done
+}
+gpu_guard 9>&- &
+GUARD_PID=$!
+
 if (( SHOW_LOGS )); then
   dc logs -f --tail 0 9>&- &
   LOGS_PID=$!
@@ -139,6 +187,18 @@ wait_http "llama-server qua proxy (:8080)" http://127.0.0.1:8080/health 180 \
   || warn "Xem log: ./dc logs llm llm-proxy"
 wait_http "Hermes API (:8642)" http://127.0.0.1:8642/health 90 \
   || warn "Xem log: ./dc logs agent"
+# /health trả lời từ lúc gateway còn "starting" (đang nối Telegram…); trong lúc đó mọi tin nhắn bị
+# từ chối với 500 trơn (runtime_draining, app không thể biết là gửi lại được). Chờ tới khi phục vụ.
+wait_gateway() {
+  local i key; key="$(cat "$CONF_DIR/api_key")"
+  for ((i = 0; i < 120; i++)); do
+    curl -sf --max-time 2 -H "Authorization: Bearer $key" http://127.0.0.1:8642/health/detailed \
+      | grep -qE '"gateway_state": *"(running|degraded)"' && { ok "Hermes nhận tin nhắn"; return 0; }
+    sleep 0.5
+  done
+  warn "Hermes chưa nhận tin nhắn sau 60s — xem ./dc logs agent"
+}
+wait_gateway
 wait_http "PWA + /api qua Caddy (:8700)" http://127.0.0.1:8700/api/health 30 \
   || warn "Xem log: ./dc logs web"
 if (( ${#PROFILES[@]} )); then
