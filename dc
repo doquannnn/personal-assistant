@@ -17,9 +17,8 @@ if [[ -z "${PA_MODEL:-}" ]]; then
   PA_MMPROJ="${PA_MMPROJ-mmproj-gemma-4-26B-A4B-it-Q8_0.gguf}"
 fi
 export PA_MODEL PA_MMPROJ="${PA_MMPROJ:-}"
-export PA_PREVIEW_DIR="${PA_PREVIEW_DIR:-$HOME/.local/share/personal-assistant/preview}"
 export PA_WATCH_DIR="${PA_WATCH_DIR:-$HOME/.local/share/personal-assistant/watch}"
-mkdir -p "$PA_PREVIEW_DIR" "$PA_WATCH_DIR"
+mkdir -p "$PA_WATCH_DIR"
 
 ENV_FILES=(--env-file "$ROOT/versions.env")
 # NGROK_DOMAIN cho service tunnel (không có file này thì tunnel không dùng được, như trước).

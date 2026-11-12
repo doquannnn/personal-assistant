@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Backup toàn bộ dữ liệu Hermes (~/.hermes: hội thoại state.db, memories, SOUL,
-# config, cron, cả profile dev) thành một file zip, rồi kiểm tra file đó dùng được.
+# config, cron) thành một file zip, rồi kiểm tra file đó dùng được.
 #
 #   ./infra/backup.sh                chạy tay
 #   pa-backup.timer                  tự chạy hằng ngày (cài bằng ./infra/install.sh)
@@ -40,7 +40,6 @@ with tempfile.TemporaryDirectory() as d:
     if c.execute("pragma integrity_check").fetchone()[0] != "ok": sys.exit("state.db hỏng")
     n = c.execute("select count(*) from sessions").fetchone()[0]
     m = c.execute("select count(*) from messages").fetchone()[0]
-dev = "có" if "profiles/dev/state.db" in names else "không có"
-print(f"{n} session, {m} message, {len(names)} file, profile dev: {dev}")
+print(f"{n} session, {m} message, {len(names)} file")
 PY
 ok "Backup $(basename "$ZIP") ($(du -h "$ZIP" | cut -f1)), giữ $KEEP bản gần nhất trong $OUT"

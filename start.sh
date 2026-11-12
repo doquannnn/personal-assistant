@@ -2,18 +2,15 @@
 # Bật toàn bộ Personal Assistant bằng một lệnh, Ctrl+C là tắt hết. Mọi thứ chạy trong container.
 #
 #   ./start.sh             LLM + Hermes + PWA (Caddy :8700) + ngrok + auto-deploy
-#   ./start.sh --dev       thêm Flutter dev server (container) gọi Hermes thật qua profile dev,
-#                          mở http://127.0.0.1:8701 (hot reload r/R, thoát q)
 #   ./start.sh --logs      kèm log của tất cả container trên terminal
 #   ./start.sh --build     build lại mọi image trước khi bật
 #
 # Container (compose.yaml, gọi qua ./dc):
-#   llm (llama.cpp Vulkan :8090) ← llm-proxy (:8080) ← agent (Hermes :8642) ← web (Caddy :8700/:8701)
+#   llm (llama.cpp Vulkan :8090) ← llm-proxy (:8080) ← agent (Hermes :8642) ← web (Caddy :8700)
 #   ← tunnel (ngrok, nếu đã cấu hình); llm-warmup chạy một lần rồi thoát.
 # Bản web chính nằm trong image pa-web, do pa-deploy.timer build lại khi origin/main có commit mới.
-# Khi thoát (Ctrl+C, đóng terminal, q ở --dev): `docker compose down` toàn bộ, giải phóng cổng và
+# Khi thoát (Ctrl+C, đóng terminal): `docker compose down` toàn bộ, giải phóng cổng và
 # VRAM/RAM của model. Dữ liệu (~/.hermes) nằm ngoài container nên không mất.
-# Bản cũ chạy bằng systemd: infra/start-systemd.sh (không chạy cùng lúc; script này tự dừng nó).
 set -uo pipefail   # không -e: dịch vụ chậm phản hồi chỉ cảnh báo, không dừng script
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -22,13 +19,10 @@ source "$ROOT/infra/lib.sh"
 CONF_DIR="$HOME/.config/personal-assistant"
 HERMES_ENV="${PA_HERMES_HOME:-$HOME/.hermes}/.env"
 DEPLOY_TIMER=pa-deploy.timer
-# Unit của bản cũ: chiếm cùng cổng nên phải dừng trước.
-OLD_UNITS=(pa-tunnel.service pa-web.service hermes-gateway.service pa-llm-proxy.service llama-server.service)
 
-DEV=0; SHOW_LOGS=0; BUILD=0
+SHOW_LOGS=0; BUILD=0
 for arg in "$@"; do
   case "$arg" in
-    --dev)     DEV=1 ;;
     --logs)    SHOW_LOGS=1 ;;
     --build)   BUILD=1 ;;
     -h|--help) usage "$0"; exit 0 ;;
@@ -77,25 +71,10 @@ cleanup() {
   [[ -n "$LOGS_PID$HOLD_PID$SUPERVISE_PID" ]] && kill $LOGS_PID $HOLD_PID $SUPERVISE_PID 2>/dev/null
   say "Đang dừng toàn bộ container…"
   systemctl --user stop "$DEPLOY_TIMER" pa-deploy.service 2>/dev/null
-  # --profile dev: dọn cả dev server nếu nó còn sót; --remove-orphans: container `run` lẻ.
-  "$ROOT/dc" --profile tunnel --profile dev down --remove-orphans
+  # --remove-orphans: container `run` lẻ.
+  "$ROOT/dc" --profile tunnel down --remove-orphans
   ok "Đã dừng toàn bộ dịch vụ."
 }
-
-# Bản cũ (systemd) đang chạy thì dừng: hai bản tranh cổng 8080/8090/8642/8700.
-ACTIVE_OLD=()
-for unit in "${OLD_UNITS[@]}"; do
-  systemctl --user is-active --quiet "$unit" 2>/dev/null && ACTIVE_OLD+=("$unit")
-done
-if (( ${#ACTIVE_OLD[@]} )); then
-  say "Dừng bản systemd đang chạy: ${ACTIVE_OLD[*]}…"
-  systemctl --user stop "${ACTIVE_OLD[@]}"
-fi
-for unit in hermes-gateway.service pa-web.service pa-tunnel.service "$DEPLOY_TIMER"; do
-  systemctl --user is-enabled --quiet "$unit" 2>/dev/null \
-    && systemctl --user disable --quiet "$unit" \
-    && ok "Đã tắt tự chạy lúc boot của $unit"
-done
 
 trap cleanup EXIT
 trap 'exit 130' INT TERM HUP
@@ -174,23 +153,11 @@ SUPERVISE_PID=$!
 
 echo
 say "iPhone/PWA: ${NGROK_DOMAIN:+https://$NGROK_DOMAIN · }local http://127.0.0.1:8700"
-say "Preview (./preview.sh): ${NGROK_DOMAIN:+https://$NGROK_DOMAIN/preview/ · }local http://127.0.0.1:8700/preview/"
-if (( DEV )); then
-  docker image inspect "pa-flutter:$(sed -n 's/^FLUTTER_VERSION=//p' "$ROOT/versions.env")" >/dev/null 2>&1 \
-    || { say "Chưa có image Flutter — build…"; "$ROOT/dc" --profile dev build flutter-dev || die "Build image Flutter lỗi"; }
-  say "Bật Flutter dev server: http://127.0.0.1:8701 — r/R hot reload, q hoặc Ctrl+C để tắt tất cả."
-  { wait_http "Dev server" http://127.0.0.1:8701 300 >/dev/null 2>&1 \
-      && { xdg-open http://127.0.0.1:8701 >/dev/null 2>&1 || true; }; } 9>&- &
-  HOLD_PID=$!
-  # --use-aliases: container `run` mang tên mạng flutter-dev để Caddy (:8701) tìm thấy.
-  "$ROOT/dc" --profile dev run --rm --use-aliases flutter-dev 9>&-
+say "Đang chạy — Ctrl+C để tắt tất cả."
+# Giữ terminal tới khi có tín hiệu; wait bị ngắt ngay khi Ctrl+C.
+if [[ -n "$LOGS_PID" ]]; then
+  wait "$LOGS_PID"
 else
-  say "Đang chạy — Ctrl+C để tắt tất cả."
-  # Giữ terminal tới khi có tín hiệu; wait bị ngắt ngay khi Ctrl+C.
-  if [[ -n "$LOGS_PID" ]]; then
-    wait "$LOGS_PID"
-  else
-    sleep infinity 9>&- & HOLD_PID=$!
-    wait "$HOLD_PID"
-  fi
+  sleep infinity 9>&- & HOLD_PID=$!
+  wait "$HOLD_PID"
 fi

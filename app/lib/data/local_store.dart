@@ -5,18 +5,14 @@ import 'models.dart';
 
 /// Device-local persistence (localStorage on web): the API key and the
 /// thinking level. Conversations live on the server (see HermesAssistantClient).
-///
-/// [namespace] prefixes every key: test builds (`dev.`) talk to another
-/// Hermes profile with another API key, and may share the real app's origin.
 class LocalStore extends ChangeNotifier {
-  LocalStore._(this._prefs, this._ns);
+  LocalStore._(this._prefs);
 
-  static Future<LocalStore> open({String namespace = ''}) async =>
-      LocalStore._(await SharedPreferences.getInstance(), namespace);
+  static Future<LocalStore> open() async =>
+      LocalStore._(await SharedPreferences.getInstance());
 
   final SharedPreferences _prefs;
-  final String _ns;
-  String get _kKey => '${_ns}api_key';
+  static const _kKey = 'api_key';
   // Pre-sync builds kept a per-device copy of conversations here.
   static const _kLegacyConversations = 'conversations_v1';
 
@@ -34,7 +30,7 @@ class LocalStore extends ChangeNotifier {
     notifyListeners();
   }
 
-  String get _kThinking => '${_ns}thinking_level';
+  static const _kThinking = 'thinking_level';
 
   ThinkingLevel get thinking => ThinkingLevel.parse(_prefs.getString(_kThinking));
 

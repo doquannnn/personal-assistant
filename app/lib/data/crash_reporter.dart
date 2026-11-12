@@ -14,7 +14,6 @@ class CrashReporter {
   CrashReporter({
     required this.endpoint,
     required this.apiKey,
-    required this.env,
     http.Client? httpClient,
     this.maxPerRun = 20,
   }) : _http = httpClient ?? http.Client();
@@ -24,8 +23,6 @@ class CrashReporter {
   /// Read on each report: the key can be entered after start.
   final String? Function() apiKey;
 
-  /// `main`, `preview` or `dev`.
-  final String env;
   final int maxPerRun;
   final http.Client _http;
   final _seen = <String>{};
@@ -71,7 +68,6 @@ class CrashReporter {
                 'error': text,
                 'stack': frames,
                 'context': ?context,
-                'env': env,
                 'platform': kIsWeb ? 'web-${defaultTargetPlatform.name}' : defaultTargetPlatform.name,
               }))
           .timeout(const Duration(seconds: 10));

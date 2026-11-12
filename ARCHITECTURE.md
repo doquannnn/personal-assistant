@@ -8,7 +8,7 @@
                          ▼  Bearer API_SERVER_KEY
 ┌──────────────────────────────────────────────────┐
 │ ngrok tunnel → Caddy 127.0.0.1:8700              │
-│   /api/* → :8642   ·   /* → app/build/web (PWA)  │
+│   /api/* → :8642   ·   /* → bản web (PWA)        │
 └──────────────────────────────────────────────────┘
                          │
                          ▼
@@ -25,7 +25,7 @@
 │ hoặc cloud API      │   └──────────────────────────────┘
 └─────────────────────┘
 
-5. HẠ TẦNG: ngrok + Caddy, Docker, systemd, backup
+5. HẠ TẦNG: ngrok + Caddy, Docker, systemd timer, backup
 ```
 
 ## Thành phần
@@ -40,8 +40,7 @@
 2. **Agent — Hermes Agent (Python)**
    - API server: FastAPI + uvicorn, cổng `8642`; endpoint chat trả SSE.
    - Gateway: auth (Bearer `API_SERVER_KEY`), điều phối request → vòng lặp agent (LLM ↔ tool).
-   - `SOUL.md`: tính cách / system prompt. Bản gốc ở `agent/SOUL.md` (chép vào `~/.hermes/SOUL.md`
-     và `~/.hermes/profiles/dev/SOUL.md`); có danh sách công cụ đang có / chưa kết nối để agent trả lời
+   - `SOUL.md`: tính cách / system prompt. Bản gốc ở `agent/SOUL.md` (chép vào `~/.hermes/SOUL.md`); có danh sách công cụ đang có / chưa kết nối để agent trả lời
      "chưa được kết nối" / "chưa có công cụ" ngay thay vì đi tìm.
    - `memories/`: bộ nhớ dài hạn của người dùng.
    - `skills/`: kỹ năng/quy trình agent dùng lại.
@@ -62,17 +61,17 @@
      (`flush_interval -1` để SSE không bị buffer).
    - Chi tiết cài đặt: [`infra/README.md`](infra/README.md).
    - Docker Compose (`compose.yaml`, gọi qua `./dc`): mỗi dịch vụ một container — `llm`, `llm-proxy`,
-     `agent`, `web`, `tunnel`; `./start.sh` bật, Ctrl+C tắt hết. Phiên bản ghim ở `versions.env`.
+     `agent`, `web`, `watch`, `tunnel`; `./start.sh` bật, Ctrl+C tắt hết. Phiên bản ghim ở `versions.env`.
    - systemd chỉ còn giữ lịch: `pa-deploy.timer` (build image web khi `main` đổi), `pa-backup.timer`.
    - Backup: `pa-backup.timer` mỗi ngày zip toàn bộ `~/.hermes` (`infra/backup.sh`).
    - Canh lỗi: service `watch` (`infra/pa-watch.py`) nhận lỗi Dart qua `/_report`, chạy canary
-     qua ngrok mỗi 15 phút, báo cáo lượt hỏng hằng ngày → Telegram (`infra/README.md` mục 4d).
+     qua ngrok mỗi 15 phút, báo cáo lượt hỏng hằng ngày → Telegram (`infra/README.md` mục 4c).
 
-6. **Dữ liệu: bản chính và bản dev tách riêng**
-   - Mọi dữ liệu nằm ở Hermes (SQLite `state.db` + file), app chỉ lưu API key.
-   - Bản chính: profile `default` (`~/.hermes`). Preview + dev: profile `dev`
-     (`~/.hermes/profiles/dev`), cùng gateway `:8642` ở `/p/dev/`, key riêng.
-   - Chi tiết: `infra/README.md` mục 4b, 4c.
+6. **Dữ liệu và phát hành: chỉ một bản**
+   - Mọi dữ liệu nằm ở Hermes (SQLite `state.db` + file trong `~/.hermes`), app chỉ lưu API key
+     và mức suy nghĩ.
+   - Không có bản dev/preview: merge vào `main` là deploy lên app chính, thử trực tiếp ở đó
+     (`infra/README.md` mục 4).
 
 ## Gợi ý cấu trúc repo
 

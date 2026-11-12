@@ -14,7 +14,6 @@ void main() {
   CrashReporter reporter({int max = 20}) => CrashReporter(
         endpoint: Uri.parse('http://h/_report'),
         apiKey: () => key,
-        env: 'preview',
         maxPerRun: max,
         httpClient: MockClient((req) async {
           if (fail) throw http.ClientException('offline');
@@ -29,7 +28,7 @@ void main() {
     fail = false;
   });
 
-  test('sends kind, error, stack, env with the bearer key', () async {
+  test('sends kind, error, stack with the bearer key', () async {
     await reporter().report('flutter', StateError('boom'), StackTrace.current, context: 'building X');
     expect(posts, hasLength(1));
     expect(posts.single.headers['Authorization'], 'Bearer k');
@@ -37,7 +36,6 @@ void main() {
     expect(body['kind'], 'flutter');
     expect(body['error'], contains('boom'));
     expect(body['stack'], contains('crash_reporter_test.dart'));
-    expect(body['env'], 'preview');
     expect(body['context'], 'building X');
   });
 
