@@ -101,14 +101,32 @@ class HermesAssistantClient extends AssistantClient {
             id: s['id'] as String,
             title: (s['title'] as String?)?.trim().isNotEmpty == true
                 ? s['title'] as String
-                : (s['preview'] as String? ?? 'Hội thoại'),
+                : (_preview(s) ?? 'Hội thoại'),
             updatedAt: _time(s['last_active'] ?? s['started_at']),
-            summary: s['preview'] as String? ?? '',
+            summary: _preview(s) ?? '',
             remote: true,
             loaded: false,
           ),
     ];
   }
+
+  /// The server's one-line preview, without photo file paths (see
+  /// [splitImageHints]); a photo-only turn reads as "Ảnh".
+  static String? _preview(Map<String, dynamic> s) {
+    final raw = s['preview'];
+    if (raw is! String) return null;
+    final (text, images) = splitImageHints(raw);
+    // The server cuts previews short, often in the middle of a path.
+    var cut = false;
+    final t = text.replaceFirstMapped(_cutImageHint, (_) {
+      cut = true;
+      return '';
+    }).trim();
+    if (t == _defaultImagePrompt) return 'Ảnh'; // only Hermes writes it
+    return t.isEmpty && (images.isNotEmpty || cut) ? 'Ảnh' : t;
+  }
+
+  static final _cutImageHint = RegExp(r'\s*\[Image attached[^\]]*$');
 
   @override
   Future<List<Message>> loadMessages(Conversation conversation) async {

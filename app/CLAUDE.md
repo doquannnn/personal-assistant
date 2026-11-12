@@ -3,6 +3,10 @@
 Dependency: `http` 1.6.0, `shared_preferences` 2.5.6, `image_picker` (ảnh: camera/thư viện; trên web
 resize bằng canvas), `crypto` (sha256 ghép ảnh đã gửi với transcript), `cupertino_icons` 1.0.9,
 lint `flutter_lints` 6.
+Ảnh: picker web giữ nguyên định dạng gốc khi resize, mà llama.cpp chỉ đọc JPEG/PNG/GIF, nên
+`data/image_format.dart` vẽ lại WebP/HEIC/… thành PNG trước khi gửi. Safari iOS luôn hiện sheet
+riêng (Photo Library / Take Photo / Choose File) cho input file, web không mở thẳng thư viện được:
+trên iOS web nút + gọi picker ngay, không hiện menu của app.
 Thêm gói: `./dc run --rm flutter flutter pub add <gói>` (ghi `pubspec.lock`); không sửa tay
 `pubspec.lock`. Script build dùng `flutter pub get --enforce-lockfile`.
 

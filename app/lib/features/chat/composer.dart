@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
@@ -134,6 +135,15 @@ class Composer extends StatelessWidget {
   }
 
   Future<void> _openMenu(BuildContext buttonContext) async {
+    // iOS Safari always answers a photo file input with its own sheet
+    // (Photo Library / Take Photo / Choose File): a web page can't open the
+    // library directly. Go straight to that sheet instead of stacking our
+    // menu in front of it. Must stay synchronous: Safari only opens the
+    // picker inside the tap's user gesture.
+    if (kIsWeb && defaultTargetPlatform == TargetPlatform.iOS) {
+      onPickImage(ImageSource.gallery);
+      return;
+    }
     final box = buttonContext.findRenderObject()! as RenderBox;
     final anchor = box.localToGlobal(Offset.zero) & box.size;
     final source = await showAttachMenu(buttonContext, anchor: anchor);
