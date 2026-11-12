@@ -38,6 +38,7 @@ Hiện 10 file import `package:flutter/material.dart`. Chưa cần đổi; khi n
 
 ## Build
 
-- Web release: `flutter build web --release` (preview thêm `--base-href /preview/`).
+- Web release: `flutter build web --release` (bản chính build trong image `pa-web`, `infra/docker/flutter.Dockerfile`).
+- UI không cần server: `flutter run -d web-server --dart-define=MOCK=true` (client giả lập).
 - Chỉ web, `analyze`, `test` là chạy được trên máy Linux này; iOS cần macOS.
 - `analysis_options.yaml` loại trừ `build/`, `android/`, `ios/`, `web/`, `linux/`.

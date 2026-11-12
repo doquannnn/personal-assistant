@@ -104,7 +104,6 @@ class Reports(unittest.TestCase):
         r = w.parse_report(json.dumps({"error": "e" * 9000, "stack": "s" * 9000}).encode())
         self.assertEqual(len(r["error"]), 2000)
         self.assertEqual(len(r["stack"]), 6000)
-        self.assertEqual(r["env"], "main")
 
     def test_signature_ignores_numbers(self):
         a = w.parse_report(json.dumps({"kind": "flutter", "error": "RangeError: index 3 of 2",
@@ -154,14 +153,13 @@ class ReportEndpoint(unittest.TestCase):
 
     def test_stores_and_alerts_once_per_bug(self):
         r = {"kind": "flutter", "error": "Null check operator used on a null value",
-             "stack": "#0 _ChatScreenState.build (chat_screen.dart:88:12)", "env": "preview"}
+             "stack": "#0 _ChatScreenState.build (chat_screen.dart:88:12)"}
         self.assertEqual(self.post(r, key="dev"), 204)
         self.assertEqual(self.post(r, key="dev"), 204)
         lines = (w.DATA / "reports.jsonl").read_text().splitlines()
         self.assertEqual(len(lines), 2)
         self.assertEqual(len(self.sent), 1)
         self.assertIn("Null check", self.sent[0])
-        self.assertIn("preview", self.sent[0])
 
 
 class CtxEndpoint(ReportEndpoint):

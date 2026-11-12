@@ -4,9 +4,9 @@
 # CHAT_TEMPLATE (jinja file; "none" = the model's own template).
 # Host-RAM caches are capped (defaults are 32 SWA checkpoints/slot + up to 8 GiB of prompt
 # cache, which grew llama-server to ~6 GiB RSS and ate the 8 GiB we keep free for work).
-# CACHE_RAM must hold one entry per Hermes profile (main + dev, ~500-720 MiB each): their
-# prompts differ near the top, so with 1 slot every switch re-prefills ~5.8K tokens (~12 s)
-# unless the other profile's prefix can be restored from this cache.
+# CACHE_RAM (~500-720 MiB per prompt prefix) keeps 2 prefixes, e.g. app (API) and Telegram,
+# whose prompts differ near the top: with 1 slot every switch would re-prefill ~5.8K tokens
+# (~12 s) unless the other prefix can be restored from this cache. It is a cap, not a reservation.
 set -euo pipefail
 LLAMA_DIR="${LLAMA_DIR:-$HOME/llm/llama.cpp/llama-b12207}"
 # Default: Gemma 4 26B-A4B (won bench/RESULTS.md). Baseline: $HOME/llm/models/gpt-oss-20b-MXFP4.gguf

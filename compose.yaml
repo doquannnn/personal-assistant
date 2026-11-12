@@ -3,7 +3,7 @@
 #   ./dc --profile tunnel up   thêm ngrok               ./dc logs -f web
 #   ./dc run --rm flutter flutter pub add <gói>         ./dc run --rm python uv add <gói>
 #
-#   llm (:8090) ← llm-proxy (:8080) ← agent (:8642) ← web (:8700/:8701) ← tunnel (ngrok)
+#   llm (:8090) ← llm-proxy (:8080) ← agent (:8642) ← web (:8700) ← tunnel (ngrok)
 #   watch (:8710, chỉ nội bộ): web gửi /_report tới; canary đi vào qua tunnel như iPhone.
 #
 # Mọi cổng chỉ publish ra 127.0.0.1 của máy; cửa duy nhất ra Internet là tunnel → web.
@@ -62,7 +62,7 @@ services:
     stop_grace_period: 15s
     restart: unless-stopped
 
-  # --- Hermes Agent: gateway + API server, phục vụ cả profile default và dev (/p/dev). ---
+  # --- Hermes Agent: gateway + API server. ---
   agent:
     image: nousresearch/hermes-agent:${HERMES_VERSION}
     command: ["gateway", "run"]
@@ -142,7 +142,7 @@ services:
         condition: service_started
     restart: "no"
 
-  # --- Caddy + bản web release nằm sẵn trong image. /preview/ đọc từ thư mục trên máy. ---
+  # --- Caddy + bản web release nằm sẵn trong image. ---
   web:
     image: pa-web:${PA_WEB_TAG:-latest}
     build:
@@ -150,13 +150,9 @@ services:
       target: web
     environment:
       HERMES_UPSTREAM: agent:8642
-      FLUTTER_DEV_UPSTREAM: flutter-dev:8765
       WATCH_UPSTREAM: watch:8710
-    volumes:
-      - ${PA_PREVIEW_DIR}:/srv/.local/share/personal-assistant/preview:ro
     ports:
       - 127.0.0.1:${PA_WEB_PORT:-8700}:8700
-      - 127.0.0.1:${PA_WEB_DEV_PORT:-8701}:8701
     depends_on:
       - agent
     restart: unless-stopped
@@ -189,7 +185,6 @@ services:
     volumes:
       - ${PA_HERMES_HOME}:/hermes:ro
       - ${PA_CONF_DIR}/api_key:/conf/api_key:ro
-      - ${PA_CONF_DIR}/api_key.dev:/conf/api_key.dev:ro
       - ${PA_WATCH_DIR}:/data
       - /etc/localtime:/etc/localtime:ro
     restart: unless-stopped
@@ -215,31 +210,6 @@ services:
       <<: *flutter-build
       target: sdk
     working_dir: /work/app
-    volumes:
-      - ./app:/work/app
-      - pub-cache:/home/dev/.pub-cache
-
-  # --- Flutter dev server (hot reload) cho ./start.sh --dev: Caddy :8701 proxy tới đây, API đi
-  #     vào profile dev của Hermes. Chạy bằng `./dc run --rm --use-aliases flutter-dev` để có
-  #     bàn phím (r/R/q) và để web tìm thấy tên flutter-dev. ---
-  flutter-dev:
-    profiles: [dev]
-    image: pa-flutter:${FLUTTER_VERSION}
-    build:
-      <<: *flutter-build
-      target: sdk
-    # pub get trước: .dart_tool do Flutter trên máy (hoặc volume pub-cache khác) ghi sẽ trỏ sai chỗ,
-    # và `flutter run` không tự phát hiện — biên dịch hỏng với lỗi kiểu "'Matrix4' isn't a type".
-    command:
-      - sh
-      - -c
-      - >-
-        flutter pub get --enforce-lockfile &&
-        exec flutter run -d web-server --web-hostname 0.0.0.0 --web-port 8765
-        --dart-define=MOCK=false --dart-define=ENV=dev
-    working_dir: /work/app
-    stdin_open: true
-    tty: true
     volumes:
       - ./app:/work/app
       - pub-cache:/home/dev/.pub-cache

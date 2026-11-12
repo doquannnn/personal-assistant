@@ -7,7 +7,7 @@ A "crash" here is anything that leaves a question without an answer:
   - a turn the user never got a reply to (failed_turn / unanswered, read from
     the Hermes sessions API — the same data the app shows),
   - the chat path being down (a canary turn every PA_WATCH_CANARY_MIN minutes,
-    through the public ngrok URL like the iPhone, into the dev profile).
+    through the public ngrok URL like the iPhone; the canary session is deleted after).
 
 Alerts go to the Telegram DM Hermes already talks to (bot token from
 ~/.hermes/.env, chat from channel_directory.json), straight to the Bot API so
@@ -191,7 +191,6 @@ def parse_report(raw):
         "error": _s(o.get("error"), 2000),
         "stack": _s(o.get("stack"), 6000),
         "context": _s(o.get("context"), 500),
-        "env": _s(o.get("env"), 20) or "main",
         "platform": _s(o.get("platform"), 40),
     }
 
@@ -207,7 +206,7 @@ def report_signature(r):
 def report_alert_text(r):
     frames = "\n".join([ln for ln in r["stack"].splitlines() if ln.strip()][:3])
     where = f" · {r['context']}" if r["context"] else ""
-    return f"🔴 App lỗi ({r['env']}, {r['platform'] or '?'}){where}\n{r['error'][:400]}" + (
+    return f"🔴 App lỗi ({r['platform'] or '?'}){where}\n{r['error'][:400]}" + (
         f"\n{frames}" if frames else "")
 
 
@@ -329,10 +328,9 @@ def _call(method, url, key, body=None, timeout=30, sse=False):
 
 
 def canary_base():
-    """The dev profile, through the same door the iPhone uses when there is one. Same URLs
-    as the preview app: Caddy strips `/preview/api` and Hermes serves `/api/sessions`
-    under it, hence `/preview/api/api/sessions`."""
-    return (f"https://{DOMAIN}/preview/api" if DOMAIN else f"{WEB}/preview/api"), ("tunnel" if DOMAIN else "web")
+    """Through the same door the iPhone uses when there is one. Same URLs as the app: Caddy
+    strips `/api` and Hermes serves `/api/sessions` under it, hence `/api/api/sessions`."""
+    return (f"https://{DOMAIN}/api" if DOMAIN else f"{WEB}/api"), ("tunnel" if DOMAIN else "web")
 
 
 def canary_once(base, key, timeout=120):
@@ -450,8 +448,8 @@ def analyze_turns(msgs, since, settle=300, now=None):
     return asked, bad
 
 
-def scan_turns(key, prefix, since):
-    res = _call("GET", f"{AGENT}{prefix}/api/sessions?source=api_server&limit=200", key)
+def scan_turns(key, since):
+    res = _call("GET", f"{AGENT}/api/sessions?source=api_server&limit=200", key)
     sessions = json.loads(res.read()).get("data", [])
     asked, bad = 0, []
     for s in sessions:
@@ -459,7 +457,7 @@ def scan_turns(key, prefix, since):
         if sid.startswith(CANARY_PREFIX) or (s.get("last_active") or 0) < since:
             continue
         q = urllib.parse.quote(sid, safe="")
-        r = _call("GET", f"{AGENT}{prefix}/api/sessions/{q}/messages?limit=500&order=latest", key)
+        r = _call("GET", f"{AGENT}/api/sessions/{q}/messages?limit=500&order=latest", key)
         a, b = analyze_turns(json.loads(r.read()).get("data", []), since)
         asked += a
         bad += b
@@ -495,23 +493,21 @@ def digest(since=None):
     """(something_wrong, text) for the last 24 h."""
     since = time.time() - 86400 if since is None else since
     lines, wrong = [], False
-    for label, prefix, keyname in (("bản chính", "", "api_key"), ("dev", "/p/dev", "api_key.dev")):
-        key = read_key(keyname)
-        if not key:
-            continue
+    key = read_key("api_key")
+    if key:
         try:
-            asked, bad = scan_turns(key, prefix, since)
+            asked, bad = scan_turns(key, since)
         except (urllib.error.URLError, OSError, ValueError) as e:
-            lines.append(f"• {label}: không đọc được lịch sử ({e})")
+            asked, bad = 0, []
+            lines.append(f"• Chat: không đọc được lịch sử ({e})")
             wrong = True
-            continue
         if bad:
             wrong = True
-            lines.append(f"• {label}: {len(bad)}/{asked} lượt hỏi không được trả lời")
+            lines.append(f"• Chat: {len(bad)}/{asked} lượt hỏi không được trả lời")
             for ts, q, why in bad[:5]:
                 lines.append(f"   {dt.datetime.fromtimestamp(ts):%d/%m %H:%M} {why}: {q!r}")
         elif asked:
-            lines.append(f"• {label}: {asked}/{asked} lượt hỏi đều được trả lời")
+            lines.append(f"• Chat: {asked}/{asked} lượt hỏi đều được trả lời")
     errs = scan_errors(HERMES_HOME / "logs/errors.log", since)
     if errs:
         wrong = True
@@ -536,19 +532,19 @@ def digest(since=None):
 # --- Main loop -------------------------------------------------------------------------------
 
 def _keys():
-    return [read_key("api_key"), read_key("api_key.dev")]
+    return [read_key("api_key")]
 
 
 def run_canary(watch):
-    main_key, dev_key = read_key("api_key"), read_key("api_key.dev")
-    if not dev_key:
-        log("canary skipped: no api_key.dev")
+    key = read_key("api_key")
+    if not key:
+        log("canary skipped: no api_key")
         return
-    if main_key and user_busy(main_key):
+    if user_busy(key):
         log("canary skipped: a real turn is running")
         return
     base, where = canary_base()
-    result = canary_once(base, dev_key)
+    result = canary_once(base, key)
     if not result["ok"]:
         result["diagnosis"] = diagnose()
     log(f"canary via {where}: {'ok' if result['ok'] else 'FAIL ' + result['reason']} {result['seconds']} s")
@@ -595,7 +591,7 @@ def main():
     args = ap.parse_args()
     if args.once == "canary":
         base, where = canary_base()
-        r = canary_once(base, read_key("api_key.dev") or "")
+        r = canary_once(base, read_key("api_key") or "")
         if not r["ok"]:
             r["diagnosis"] = diagnose()
         print(json.dumps({"via": where, **r}, ensure_ascii=False))

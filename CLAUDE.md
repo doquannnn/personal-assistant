@@ -2,7 +2,14 @@
 
 App chat Flutter (client mỏng) → Caddy → Hermes Agent → llama.cpp chạy local. Kiến trúc:
 [ARCHITECTURE.md](ARCHITECTURE.md). Vận hành: [infra/README.md](infra/README.md).
-Kế hoạch đang làm (đóng gói Docker): [docs/ke-hoach-dong-goi-docker-va-chi-muc-docs.md](docs/ke-hoach-dong-goi-docker-va-chi-muc-docs.md).
+Đóng gói Docker (đã xong, lịch sử quyết định): [docs/ke-hoach-dong-goi-docker-va-chi-muc-docs.md](docs/ke-hoach-dong-goi-docker-va-chi-muc-docs.md).
+
+## Quy trình: chỉ một bản `main`
+
+Không có bản dev/preview. Mỗi thay đổi: nhánh ngắn → commit → push → PR → squash merge → auto-deploy
+lên app chính → thử trực tiếp trên app. Có bug: sửa, commit, push, merge tiếp. Xoá nhánh sau merge.
+Xong một thay đổi Claude chỉ hỏi "Cập nhật không?"; trả lời có = làm luôn commit + push + merge,
+không hỏi lại từng bước (dự án cá nhân). Trước commit vẫn chạy analyze/test.
 
 ## Phiên bản và nơi tra tài liệu
 

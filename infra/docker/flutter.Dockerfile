@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1
 # Build context = gốc repo. Phiên bản lấy từ versions.env (qua ./dc).
-#   target sdk   Flutter SDK đúng tag FLUTTER_VERSION cho web: pub, analyze, test, dev server.
+#   target sdk   Flutter SDK đúng tag FLUTTER_VERSION cho web: pub, analyze, test, build.
 #                Không có Android SDK / Xcode: build Android, iOS, desktop vẫn làm ngoài container.
 #                SDK cài dưới user thường (uid của người dùng trên máy) nên file sinh ra trong
 #                app/ (pubspec.lock, .dart_tool, build/) không thành của root.
@@ -33,7 +33,7 @@ COPY --chown=dev:dev app/ ./
 RUN flutter build web --release
 # main.dart.js giữ nguyên URL qua các bản build; Safari đã giữ bản cũ (trước khi Caddy
 # gửi no-cache cho nó) sẽ không hỏi lại server. Gắn ?v=<hash nội dung> trong
-# flutter_bootstrap.js (luôn no-cache) để mỗi bản build là một URL mới. Giống preview.sh.
+# flutter_bootstrap.js (luôn no-cache) để mỗi bản build là một URL mới.
 RUN v="$(md5sum build/web/main.dart.js | cut -c1-12)" \
     && sed -i "s|\"mainJsPath\":\"main.dart.js\"|\"mainJsPath\":\"main.dart.js?v=$v\"|" \
          build/web/flutter_bootstrap.js \
@@ -42,7 +42,7 @@ RUN v="$(md5sum build/web/main.dart.js | cut -c1-12)" \
 FROM caddy:${CADDY_VERSION}-alpine AS web
 COPY --from=web-build /work/app/build/web /srv/app/build/web
 COPY infra/Caddyfile /etc/caddy/Caddyfile
-ENV PA_REPO=/srv HOME=/srv PA_BIND=0.0.0.0
-EXPOSE 8700 8701
+ENV PA_REPO=/srv PA_BIND=0.0.0.0
+EXPOSE 8700
 HEALTHCHECK --interval=10s --timeout=3s --start-period=5s \
   CMD wget -q -O /dev/null http://127.0.0.1:8700/ || exit 1
