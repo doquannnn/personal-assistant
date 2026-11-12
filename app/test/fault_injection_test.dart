@@ -34,9 +34,12 @@ final _done = _frame('done', {});
 /// Fake Hermes: POST /chat/stream answers from [stream] in order; GET
 /// /messages answers with [transcript] (what the server stored).
 class _FakeHermes {
-  _FakeHermes(this.stream, {this.transcript = const []});
+  _FakeHermes(this.stream, {this.transcript = const [], this.transcriptSeq});
   final List<_Resp> stream;
   final List<Map<String, Object?>> transcript;
+
+  /// What GET /messages returns on the 1st, 2nd, … call (last one repeats).
+  final List<List<Map<String, Object?>>>? transcriptSeq;
   int streamCalls = 0;
   int transcriptCalls = 0;
 
@@ -62,8 +65,11 @@ class _FakeHermes {
     }
     if (req.method == 'GET' && path.endsWith('/messages')) {
       transcriptCalls++;
-      return http.StreamedResponse(
-          Stream.value(utf8.encode(jsonEncode({'data': transcript}))), 200);
+      final seq = transcriptSeq;
+      final data = seq == null
+          ? transcript
+          : seq[transcriptCalls <= seq.length ? transcriptCalls - 1 : seq.length - 1];
+      return http.StreamedResponse(Stream.value(utf8.encode(jsonEncode({'data': data}))), 200);
     }
     return http.StreamedResponse(Stream.value(utf8.encode('{"data":[]}')), 200);
   });
@@ -78,7 +84,8 @@ Future<(ConversationStore, Conversation, _FakeHermes)> _ask(_FakeHermes fake,
       httpClient: fake.client,
       retryDelays: const [Duration.zero, Duration.zero, Duration.zero, Duration.zero],
       idleTimeout: idleTimeout);
-  final store = ConversationStore(client);
+  final store = ConversationStore(client,
+      reconcileDelays: const [Duration.zero, Duration.zero, Duration.zero, Duration.zero]);
   final c = store.create();
   store.send(c, q);
   // Let the stream, any retries and a transcript refetch run to the end.
@@ -275,5 +282,35 @@ void main() {
     expect(titles, ['xin chào', 'xin chào (2)', 'xin chào (3)']);
     expect(c.title, 'xin chào (3)');
     expect(c.remote, isTrue);
+  });
+
+  test('after a cut, keeps checking until the server has the answer', () async {
+    final now = DateTime.now().millisecondsSinceEpoch / 1000;
+    final q = {'role': 'user', 'content': 'Hôm nay có gì?', 'timestamp': now};
+    final (store, c, fake) = await _ask(_FakeHermes(
+      [_Resp(200, [], true)], // connection dropped before any text (iOS backgrounding)
+      transcriptSeq: [
+        [q], // agent still working
+        [q],
+        [q, {'role': 'assistant', 'content': 'Lịch trống.', 'timestamp': now + 30}],
+      ],
+    ));
+    _expectSettled(store, c);
+    expect(fake.transcriptCalls, 3);
+    expect(c.messages.last.text, 'Lịch trống.');
+  });
+
+  test('gives up after the last check with the interrupted notice', () async {
+    final now = DateTime.now().millisecondsSinceEpoch / 1000;
+    final (store, c, fake) = await _ask(_FakeHermes(
+      [_Resp(200, [], true)],
+      transcript: [
+        {'role': 'user', 'content': 'Hôm nay có gì?', 'timestamp': now},
+      ],
+    ));
+    _expectSettled(store, c);
+    expect(fake.transcriptCalls, 5); // first check + one per delay
+    expect(c.messages.last.text, 'Câu trả lời bị ngắt trước khi tới. Hãy gửi lại.');
+    expect(store.refreshing, isFalse);
   });
 }

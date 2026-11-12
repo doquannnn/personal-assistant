@@ -108,4 +108,32 @@ void main() {
     expect(chat.messages.last.text, contains('1 ảnh'));
     expect(find.bySemanticsLabel('Ảnh đã gửi'), findsOneWidget);
   });
+
+  testWidgets('sending while another chat is answering says why instead of doing nothing',
+      (tester) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final store = ConversationStore(MockAssistantClient());
+    final busy = store.create();
+    store.send(busy, 'câu hỏi dài'); // streaming in another conversation
+    final chat = store.create();
+    await tester.pumpWidget(MaterialApp(
+      theme: AppTheme.light(),
+      home: ChatScreen(store: store, conversation: chat),
+    ));
+    await tester.pump();
+
+    await tester.enterText(find.byType(TextField), 'chào');
+    await tester.testTextInput.receiveAction(TextInputAction.send);
+    await tester.pump();
+    expect(find.textContaining('đang trả lời ở hội thoại khác'), findsOneWidget);
+    expect(chat.messages, isEmpty);
+    expect(find.text('chào'), findsOneWidget); // the draft is kept
+    // Let the other chat's mock reply finish (and the SnackBar time out).
+    for (var i = 0; i < 30; i++) {
+      await tester.pump(const Duration(seconds: 1));
+    }
+    expect(store.streamingId, isNull);
+  });
 }

@@ -11,11 +11,31 @@ import 'models.dart';
 /// when returning to the list) so every device shows the same history.
 class ConversationStore extends ChangeNotifier {
   ConversationStore(this._client,
-      {ThinkingLevel thinking = ThinkingLevel.fallback, this.onThinkingChanged})
+      {ThinkingLevel thinking = ThinkingLevel.fallback,
+      this.onThinkingChanged,
+      this.reconcileDelays = defaultReconcileDelays})
       // ignore: prefer_initializing_formals — keeps the public parameter name.
       : _thinking = thinking;
 
   final AssistantClient _client;
+
+  /// Waits between transcript checks after a reply stream was cut. The
+  /// agent keeps working server-side (iOS drops a backgrounded PWA's
+  /// connection mid-turn; a slow photo turn takes ~40 s), so the answer
+  /// usually lands a little later: ~3.5 min of checks in all.
+  final List<Duration> reconcileDelays;
+  static const defaultReconcileDelays = [
+    Duration(seconds: 3),
+    Duration(seconds: 5),
+    Duration(seconds: 10),
+    Duration(seconds: 15),
+    Duration(seconds: 20),
+    Duration(seconds: 30),
+    Duration(seconds: 30),
+    Duration(seconds: 30),
+    Duration(seconds: 30),
+    Duration(seconds: 30),
+  ];
 
   /// Thinking level for the next messages (all conversations); persisted by
   /// [onThinkingChanged] (LocalStore in the real app).
@@ -156,46 +176,72 @@ class ConversationStore extends ChangeNotifier {
           return;
         }
         final cut = e is ReplyInterrupted;
-        if (reply.text.trim().isEmpty) {
-          reply.text = cut
+        final partial = reply.text.trimRight();
+        final String failed;
+        if (partial.isEmpty) {
+          failed = cut
               ? 'Câu trả lời bị ngắt trước khi tới. Hãy gửi lại.'
               : 'Không kết nối được tới trợ lý.';
         } else {
-          reply.text = '${reply.text.trimRight()}\n\n— Câu trả lời bị ngắt giữa chừng.';
+          failed = '$partial\n\n— Câu trả lời bị ngắt giữa chừng.';
         }
         // The agent keeps running when only the stream died, and stores
         // the finished turn: fetch it instead of trusting the stub.
-        if (c.remote) refreshing = true;
-        _finish();
-        if (c.remote) _reconcile(c, text);
+        if (c.remote) {
+          refreshing = true;
+          reply.text = partial.isEmpty
+              ? 'Kết nối bị ngắt — đang lấy câu trả lời từ máy chủ…'
+              : '$partial\n\n— Kết nối bị ngắt, đang lấy phần còn lại…';
+          _finish();
+          _reconcile(c, text, reply, failed);
+        } else {
+          reply.text = failed;
+          _finish();
+        }
       },
     );
   }
 
-  /// Replaces [c]'s local transcript with the server's when the server holds
-  /// a complete answer to [question]; otherwise keeps the local stub (with
-  /// its error notice) and marks [c] for a refetch on the next open.
-  Future<void> _reconcile(Conversation c, String question) async {
+  /// Polls the server ([reconcileDelays]) until it holds a complete answer to
+  /// [question], then shows its transcript. Gives up when a new message is
+  /// sent in [c] or the delays run out: [reply] then gets the [failed] notice
+  /// and [c] is refetched on the next open.
+  Future<void> _reconcile(
+      Conversation c, String question, Message reply, String failed) async {
+    var done = false;
     try {
-      final msgs = await _client.loadMessages(c);
-      final answered = msgs.length >= 2 &&
-          msgs.last.role == Role.assistant &&
-          msgs.last.text.trim().isNotEmpty &&
-          msgs[msgs.length - 2].role == Role.user &&
-          msgs[msgs.length - 2].text.trim() == question.trim();
-      if (answered && streamingId != c.id) {
-        c.messages
-          ..clear()
-          ..addAll(msgs);
-        c.loaded = true;
-      } else {
+      for (var i = 0;; i++) {
+        try {
+          final msgs = await _client.loadMessages(c);
+          if (streamingId == c.id || c.messages.last != reply) return;
+          final answered = msgs.length >= 2 &&
+              msgs.last.role == Role.assistant &&
+              msgs.last.text.trim().isNotEmpty &&
+              msgs[msgs.length - 2].role == Role.user &&
+              msgs[msgs.length - 2].text.trim() == question.trim();
+          if (answered) {
+            c.messages
+              ..clear()
+              ..addAll(msgs);
+            c.loaded = true;
+            done = true;
+            return;
+          }
+        } on AuthRequired {
+          authError = true;
+          return;
+        } catch (_) {
+          // Offline for a moment: keep trying.
+        }
+        if (i >= reconcileDelays.length) return;
+        await Future<void>.delayed(reconcileDelays[i]);
+        if (streamingId == c.id || c.messages.last != reply) return;
+      }
+    } finally {
+      if (!done) {
+        if (c.messages.isNotEmpty && c.messages.last == reply) reply.text = failed;
         c.loaded = false;
       }
-    } on AuthRequired {
-      authError = true;
-    } catch (_) {
-      c.loaded = false;
-    } finally {
       refreshing = false;
       notifyListeners();
     }

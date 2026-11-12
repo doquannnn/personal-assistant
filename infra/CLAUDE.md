@@ -55,6 +55,13 @@ Profile `dev` của Hermes phục vụ ở `/p/dev/...` trên cùng gateway (mul
   bằng project khác (`./dc -p pa-test ...` + cổng `PA_*_PORT` khác) để không tranh cổng với bản thật.
 - `llm-proxy` chung network namespace với `agent`: tạo lại agent thì luôn kèm proxy
   (`./dc up -d agent llm-proxy`), nếu không proxy mất mạng và mọi lượt chat lỗi.
+- Service Python (`llm-proxy`, `llm-warmup`, `watch`) có `init: true`: Python làm PID 1 bỏ qua
+  SIGTERM, `down` phải chờ 10 s rồi SIGKILL; một `up -d` chạy trong 10 s đó tưởng chúng còn sống
+  → mất proxy (đã xảy ra 2026-11-12: start.sh cũ đang `down`, start.sh mới `up`).
+- `start.sh` giữ khoá `~/.config/personal-assistant/start.lock` (một bản duy nhất, kể cả lúc dọn
+  dẹp) và chạy vòng tự sửa mỗi 20 s: bật lại service bị dừng, tạo lại `llm-proxy` khi :8080 không
+  kết nối được 2 lần liền. Sửa `start.sh` khi nó đang chạy: ghi file mới rồi `mv` (inode mới),
+  đừng ghi đè tại chỗ — bash đọc script dần dần.
 - `flutter-dev` phải `pub get` trước `flutter run`: `.dart_tool` trỏ pub cache của nơi chạy lần cuối.
 - Hermes: giá trị trong `.env` của nó thắng biến môi trường container (đã đo với `API_SERVER_HOST`).
 - `COPY --from=<image>:${ARG}` không nội suy được: khai `FROM ...:${ARG} AS tên` rồi `COPY --from=tên`.

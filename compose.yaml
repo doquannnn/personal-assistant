@@ -105,6 +105,9 @@ services:
     build:
       <<: *python-build
       target: runtime
+    # tini làm PID 1: Python ở PID 1 bỏ qua SIGTERM, `down`/`stop` phải chờ 10 s rồi SIGKILL
+    # (exit 137) — đủ lâu để một `up -d` chạy song song tưởng nó vẫn sống rồi bỏ qua.
+    init: true
     network_mode: service:agent
     # Chung network namespace: agent bị tạo lại mà proxy không theo thì proxy mất mạng (Hermes
     # báo "local model server is turned off"). `./dc up -d` cả stack thì tự đúng; tạo lại riêng
@@ -129,6 +132,7 @@ services:
       target: runtime
     command: ["python", "-u", "/app/infra/llm-warmup.py"]
     network_mode: service:agent
+    init: true
     volumes:
       - ${PA_CONF_DIR}/api_key:/home/dev/.config/personal-assistant/api_key:ro
     depends_on:
@@ -165,6 +169,9 @@ services:
       <<: *python-build
       target: runtime
     command: ["python", "-u", "/app/infra/pa-watch.py"]
+    # tini làm PID 1: Python ở PID 1 bỏ qua SIGTERM, `down`/`stop` phải chờ 10 s rồi SIGKILL
+    # (exit 137) — đủ lâu để một `up -d` chạy song song tưởng nó vẫn sống rồi bỏ qua.
+    init: true
     environment:
       PA_WATCH_HOST: 0.0.0.0
       PA_HERMES_HOME: /hermes
