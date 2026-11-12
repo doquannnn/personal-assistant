@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'data/assistant_client.dart';
 import 'data/conversation_store.dart';
+import 'data/crash_reporter.dart';
 import 'data/hermes_client.dart';
 import 'data/local_store.dart';
 import 'features/connect/connect_screen.dart';
@@ -29,6 +30,15 @@ const _apiBase = String.fromEnvironment('API_BASE', defaultValue: '/api/');
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   final local = await LocalStore.open(namespace: _devData ? 'dev.' : '');
+  if (!_useMock) {
+    // Same origin on every build (/, /preview/, :8701): Caddy sends /_report
+    // to infra/pa-watch.py, which checks the key against both profiles.
+    CrashReporter(
+      endpoint: Uri.base.resolve('/_report'),
+      apiKey: () => local.apiKey,
+      env: _env.isEmpty ? 'main' : _env,
+    ).install();
+  }
   final AssistantClient client = _useMock
       ? MockAssistantClient()
       : HermesAssistantClient(local, base: Uri.base.resolve(_apiBase));

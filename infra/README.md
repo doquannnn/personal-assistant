@@ -174,6 +174,32 @@ gateway đang chạy), rồi mở thử zip và `state.db` để chắc backup d
 - Khôi phục: `hermes import <file.zip>`. Thử trước vào thư mục tạm, không đụng `~/.hermes`:
   `HERMES_HOME=$(mktemp -d) hermes import <file.zip> --force`.
 
+## 4d. Canh lỗi (`watch`)
+
+Service `watch` (`infra/pa-watch.py`, chỉ stdlib) coi mọi câu hỏi không được trả lời là một crash,
+và báo về Telegram (chat DM mà Hermes đang dùng; gửi thẳng tới Bot API nên vẫn báo được khi
+Hermes chết):
+
+- **Lỗi Dart trong app**: `CrashReporter` (`app/lib/data/crash_reporter.dart`) bắt
+  `FlutterError.onError` + `PlatformDispatcher.onError`, POST `/_report` (Caddy → `watch:8710`,
+  Bearer key của profile chính hoặc dev, tối đa 16 KB). Lưu ở `reports.jsonl`; mỗi loại lỗi báo
+  một lần mỗi 6 giờ.
+- **Canary**: mỗi `PA_WATCH_CANARY_MIN` phút (mặc định 15) gửi một lượt chat vào profile dev qua
+  `https://$NGROK_DOMAIN/preview/api/...` (đúng đường iPhone đi), rồi xoá session. Bỏ qua nếu
+  có lượt thật trong 2 phút gần đây (llama.cpp chỉ có một slot). Hỏng 2 lần liên tiếp thì báo,
+  kèm tầng nào chết (LLM → agent → web → tunnel); báo lại khi chạy lại bình thường.
+- **Báo cáo 24 h** lúc `PA_WATCH_DIGEST_AT` (mặc định 07:40), chỉ gửi khi có vấn đề: lượt hỏi
+  không được trả lời / `failed_turn` (đọc qua API sessions của cả hai profile), dòng `ERROR` trong
+  `~/.hermes/logs/errors.log`, lỗi Dart, tỉ lệ canary và p50/p95.
+
+Dữ liệu ở `~/.local/share/personal-assistant/watch/` (`PA_WATCH_DIR`). `~/.hermes` mount chỉ đọc.
+
+- Xem log: `./dc logs -f watch`.
+- Chạy tay: `docker exec personal-assistant-watch-1 python /app/infra/pa-watch.py --once canary`
+  (hoặc `--once digest`).
+- Tắt gửi Telegram khi thử: `PA_WATCH_DRY=1 ./dc up -d watch`.
+- Test: `python3 -m unittest infra/test_pa_watch.py`.
+
 ## 5. Cài PWA trên iPhone
 
 1. Mở **Safari** (bắt buộc Safari) → vào `https://<tên>.ngrok-free.app`.

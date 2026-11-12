@@ -105,7 +105,7 @@ else
   fi
 fi
 
-say "Bật container: llm, agent, llm-proxy, web${PROFILES:+, tunnel}…"
+say "Bật container: llm, agent, llm-proxy, web, watch${PROFILES:+, tunnel}…"
 dc up -d --remove-orphans || die "Không bật được container (xem ./dc logs)"
 systemctl --user start "$DEPLOY_TIMER" 2>/dev/null \
   || warn "Không bật được $DEPLOY_TIMER — bản web sẽ không tự cập nhật (chạy infra/install.sh)."

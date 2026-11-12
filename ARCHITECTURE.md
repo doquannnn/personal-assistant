@@ -65,6 +65,8 @@
      `agent`, `web`, `tunnel`; `./start.sh` bật, Ctrl+C tắt hết. Phiên bản ghim ở `versions.env`.
    - systemd chỉ còn giữ lịch: `pa-deploy.timer` (build image web khi `main` đổi), `pa-backup.timer`.
    - Backup: `pa-backup.timer` mỗi ngày zip toàn bộ `~/.hermes` (`infra/backup.sh`).
+   - Canh lỗi: service `watch` (`infra/pa-watch.py`) nhận lỗi Dart qua `/_report`, chạy canary
+     qua ngrok mỗi 15 phút, báo cáo lượt hỏng hằng ngày → Telegram (`infra/README.md` mục 4d).
 
 6. **Dữ liệu: bản chính và bản dev tách riêng**
    - Mọi dữ liệu nằm ở Hermes (SQLite `state.db` + file), app chỉ lưu API key.

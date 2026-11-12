@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1
 # Python + uv cho code của repo. Build context = gốc repo. Phiên bản lấy từ versions.env (qua ./dc).
 #   target base   chỉ có dependency đã khoá (uv.lock) — nền cho llm-proxy / llm-warmup
-#   target runtime  + infra/llm-proxy.py, infra/llm-warmup.py — image của service llm-proxy, llm-warmup
+#   target runtime  + infra/llm-proxy.py, llm-warmup.py, pa-watch.py — image của llm-proxy, llm-warmup, watch
 #   target tools  thêm git; repo được bind mount vào /work — chạy uv add, docs-index/build.py, bench
 ARG PYTHON_VERSION
 ARG UV_VERSION
@@ -36,5 +36,5 @@ WORKDIR /work
 
 # Khai báo sau cùng nhưng không dựa vào tools: `--target runtime` chỉ build base + lớp này.
 FROM base AS runtime
-COPY --chown=dev:dev infra/llm-proxy.py infra/llm-warmup.py /app/infra/
+COPY --chown=dev:dev infra/llm-proxy.py infra/llm-warmup.py infra/pa-watch.py /app/infra/
 CMD ["python", "-u", "/app/infra/llm-proxy.py"]
