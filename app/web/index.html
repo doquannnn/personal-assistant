@@ -34,6 +34,14 @@
        that zoom never resets. The input is invisible, so 16px changes nothing
        on screen; this backs up maximum-scale=1 above. */
     .flt-text-editing { font-size: 16px !important; }
+    /* iOS opens its Photo Library / Take Photo sheet at the picker's hidden
+       file input, which image_picker appends at the top-left of the page.
+       Pin it over the composer's + button so the sheet grows from there. */
+    #__image_picker_web-file-input {
+      position: fixed; left: 16px; width: 60px; height: 1px;
+      bottom: calc(env(safe-area-inset-bottom, 0px) + 76px);
+      overflow: hidden; opacity: 0; pointer-events: none;
+    }
   </style>
 </head>
 <body>
