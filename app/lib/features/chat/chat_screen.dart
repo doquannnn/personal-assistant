@@ -122,7 +122,13 @@ class _ChatScreenState extends State<ChatScreen> {
   void _send([String? preset]) {
     final text = (preset ?? _input.text).trim();
     if (text.isEmpty && _attachments.isEmpty) return;
-    if (widget.store.streamingId != null) return;
+    // One reply at a time (the store follows a single stream). The send
+    // button shows here even while another chat is answering: say why
+    // nothing happens instead of dropping the message silently.
+    if (widget.store.streamingId != null) {
+      _toast('Trợ lý đang trả lời ở hội thoại khác. Gửi lại khi xong nhé.');
+      return;
+    }
     final images = List<ImageAttachment>.of(_attachments);
     _input.clear();
     setState(_attachments.clear);
