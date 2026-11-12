@@ -133,6 +133,18 @@ class ConversationStore extends ChangeNotifier {
       _fetching.remove(c.id);
     }
     notifyListeners();
+    refreshContext(c);
+  }
+
+  /// Re-reads how full [c]'s context is (after a turn, on open). Failures
+  /// keep the last value: the gauge is a hint, never an error.
+  Future<void> refreshContext(Conversation c, {bool justAnswered = false}) async {
+    try {
+      final usage = await _client.contextUsage(c, justAnswered: justAnswered);
+      if (usage == null || usage == c.context) return;
+      c.context = usage;
+      notifyListeners();
+    } catch (_) {}
   }
 
   Conversation create() => Conversation(
@@ -167,7 +179,10 @@ class ConversationStore extends ChangeNotifier {
         reply.text += chunk;
         notifyListeners();
       },
-      onDone: _finish,
+      onDone: () {
+        _finish();
+        refreshContext(c, justAnswered: true);
+      },
       onError: (Object e) {
         if (e is AuthRequired) {
           authError = true;
@@ -225,6 +240,7 @@ class ConversationStore extends ChangeNotifier {
               ..addAll(msgs);
             c.loaded = true;
             done = true;
+            refreshContext(c);
             return;
           }
         } on AuthRequired {

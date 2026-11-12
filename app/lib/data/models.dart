@@ -102,6 +102,26 @@ class Message {
   Duration? responseTime;
 }
 
+/// How full the model's context window is for a conversation: tokens the
+/// last model call left in it ([used]) out of the window size ([total]).
+/// From infra/llm-proxy.py via `GET /_ctx/<id>`.
+class ContextUsage {
+  const ContextUsage(this.used, this.total);
+  final int used;
+  final int total;
+
+  double get fraction => total <= 0 ? 0 : (used / total).clamp(0.0, 1.0);
+
+  /// Whole percent, never 0 for a non-empty context (a 0 would read as "empty").
+  int get percent => used <= 0 ? 0 : (fraction * 100).round().clamp(1, 100);
+
+  @override
+  bool operator ==(Object other) =>
+      other is ContextUsage && other.used == used && other.total == total;
+  @override
+  int get hashCode => Object.hash(used, total);
+}
+
 class Conversation {
   Conversation({
     required this.id,
@@ -128,6 +148,9 @@ class Conversation {
 
   /// Server-provided one-line preview, used until [messages] is loaded.
   String summary;
+
+  /// Context window fill after the last turn; null = not known yet.
+  ContextUsage? context;
 
   String get preview {
     if (messages.isEmpty) return summary.replaceAll('\n', ' ');

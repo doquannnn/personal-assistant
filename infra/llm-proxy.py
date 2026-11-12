@@ -27,6 +27,17 @@ when the tail of the text is the same chunk repeated LOOP_REPEATS times, the pro
 the model and ends the stream normally. (llama.cpp's DRY sampler can be enabled for agent
 turns with PA_DRY=0.8, but it also garbles verbatim copies such as dates.)
 
+Context gauge: Hermes tags each model call with a conversation scope (config
+`providers.llamacpp.session_affinity_header: X-PA-Session`). In v0.23 that value is an
+opaque hash (`gwk_...`), not the session id the app knows, so the app binds the two: right
+after its own reply ends it asks GET /_ctx/<session id>?bind=1, and the proxy ties that id
+to the scope of the agent call that just finished (if it ended < BIND_WINDOW s ago; one
+llama slot, so it is that turn's last call). Per scope the proxy keeps how many tokens the
+last agent call left in llama-server's context (timings: cache_n + prompt_n + predicted_n);
+GET /_ctx/<session id> -> {"used", "total"} (total = n_ctx from /props). pa-watch checks the
+key and forwards it to the app. In memory only: unknown until the conversation's next turn
+after a restart.
+
 Everything else passes through untouched (streaming included). One log line per chat
 request: effort seen, what was applied, time to first byte and total.
 
@@ -40,7 +51,9 @@ import json
 import os
 import re
 import sys
+import threading
 import time
+from collections import OrderedDict
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 # 127.0.0.1 on the host; 0.0.0.0 in the container (compose publishes it on host loopback only).
@@ -75,6 +88,10 @@ OFF = {"none", "off", "disabled"}
 AUTO = {"minimal", "auto"}
 HOP = {"connection", "keep-alive", "transfer-encoding", "content-length", "host"}
 TIME_TAG = "[Giờ hiện tại:"
+SESSION_HEADER = os.environ.get("PA_SESSION_HEADER", "X-PA-Session")
+DEBUG_HEADERS = os.environ.get("PA_PROXY_DEBUG_HEADERS") == "1"  # names only, no values
+CTX_KEEP = 1000           # conversations remembered
+BIND_WINDOW = 30          # seconds after an agent call during which the app may claim it
 
 # --- complexity heuristic (AUTO) -------------------------------------------------------
 # Cheap and transparent on purpose: an LLM router would cost more than it saves on the
@@ -227,6 +244,8 @@ class StreamWatch:
         self.reasoning = 0    # characters of thinking
         self.tool_calls = 0
         self.finish = None
+        self.timings = None   # llama-server's last `timings` (final chunk)
+        self.usage = None
 
     def summary(self) -> str:
         return (f"out=content:{self.content} reasoning:{self.reasoning} "
@@ -243,6 +262,10 @@ class StreamWatch:
                 d = json.loads(line[6:])
             except ValueError:
                 continue
+            if not isinstance(d, dict):
+                continue
+            self.timings = d.get("timings") or self.timings
+            self.usage = d.get("usage") or self.usage
             for ch in d.get("choices") or []:
                 delta = ch.get("delta") or {}
                 r, c = delta.get("reasoning_content") or "", delta.get("content") or ""
@@ -261,6 +284,76 @@ _STOP_EVENT = (b'data: {"choices":[{"index":0,"delta":{},"finish_reason":"stop"}
                b'"object":"chat.completion.chunk"}\n\ndata: [DONE]\n\n')
 
 
+def context_used(timings, usage):
+    """Tokens in the model's context after a call: llama-server's documented
+    cache_n + prompt_n + predicted_n, else the OpenAI usage total."""
+    if isinstance(timings, dict):
+        try:
+            return int(timings.get("cache_n", 0)) + int(timings.get("prompt_n", 0)) + int(
+                timings.get("predicted_n", 0))
+        except (TypeError, ValueError):
+            pass
+    if isinstance(usage, dict) and isinstance(usage.get("total_tokens"), int):
+        return usage["total_tokens"]
+    return None
+
+
+class ContextLog:
+    """Last context size per conversation id, bounded."""
+
+    def __init__(self, keep=CTX_KEEP, clock=time.time):
+        self.keep = keep
+        self.clock = clock
+        self.items = OrderedDict()   # scope -> tokens in context
+        self.bound = OrderedDict()   # app session id -> scope
+        self.last = None             # (scope, time) of the latest agent call
+        self.lock = threading.Lock()
+        self._n_ctx = None
+
+    @staticmethod
+    def _put(d, key, value, keep):
+        d.pop(key, None)
+        d[key] = value
+        while len(d) > keep:
+            d.popitem(last=False)
+
+    def record(self, scope, used):
+        if not scope or used is None:
+            return
+        with self.lock:
+            self._put(self.items, scope, used, self.keep)
+            self.last = (scope, self.clock())
+
+    def get(self, session, bind=False):
+        """Tokens in context for an app session id. `bind`: the app's reply just ended, so
+        the latest agent call (if recent) was this session's."""
+        with self.lock:
+            if bind and self.last and self.clock() - self.last[1] < BIND_WINDOW:
+                self._put(self.bound, session, self.last[0], self.keep)
+            return self.items.get(self.bound.get(session, session))
+
+    def n_ctx(self):
+        """Context window per slot, from llama-server /props (cached once known)."""
+        if self._n_ctx:
+            return self._n_ctx
+        conn = http.client.HTTPConnection(UP_HOST, int(UP_PORT), timeout=5)
+        try:
+            conn.request("GET", "/props")
+            r = conn.getresponse()
+            d = json.loads(r.read()) if r.status == 200 else {}
+            n = (d.get("default_generation_settings") or {}).get("n_ctx")
+            if isinstance(n, int) and n > 0:
+                self._n_ctx = n
+        except (OSError, ValueError):
+            pass
+        finally:
+            conn.close()
+        return self._n_ctx
+
+
+CTX = ContextLog()
+
+
 def log(msg):
     sys.stdout.write(time.strftime("%H:%M:%S ") + msg + "\n")
     sys.stdout.flush()
@@ -272,13 +365,27 @@ class Handler(BaseHTTPRequestHandler):
     def log_message(self, *a):  # silence default access log
         pass
 
+    def _ctx(self):
+        path, _, query = self.path.partition("?")
+        session = path[len("/_ctx/"):]
+        used = CTX.get(session, bind="bind=1" in query.split("&"))
+        body = json.dumps({"used": used, "total": CTX.n_ctx()}).encode() if used is not None else b""
+        self.send_response(200 if body else 404)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
     def _proxy(self):
+        if self.command == "GET" and self.path.startswith("/_ctx/"):
+            return self._ctx()
         t0 = time.time()
         length = int(self.headers.get("Content-Length") or 0)
         raw = self.rfile.read(length) if length else None
         note = None
         watch = None
         trace = None
+        session = None   # conversation id, for agent turns only
         if raw and self.command == "POST" and self.path.rstrip("/").endswith("/chat/completions"):
             try:
                 body = json.loads(raw)
@@ -289,6 +396,10 @@ class Handler(BaseHTTPRequestHandler):
                     inject_time(body)
                 if agent_turn and DRY > 0:
                     body.setdefault("dry_multiplier", DRY)
+                if agent_turn:
+                    session = self.headers.get(SESSION_HEADER)
+                    if DEBUG_HEADERS:
+                        log("headers: " + ", ".join(k for k in self.headers.keys()))
                 if body.get("stream"):
                     watch = StreamWatch()
                 raw = json.dumps(body).encode()
@@ -326,6 +437,7 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         first = None
         looped = False
+        whole = b"" if session and not watch else None  # non-streamed reply, for its timings
         try:
             while True:
                 chunk = resp.read1(65536)
@@ -338,6 +450,8 @@ class Handler(BaseHTTPRequestHandler):
                         f.write(chunk)
                 self.wfile.write(b"%x\r\n%s\r\n" % (len(chunk), chunk))
                 self.wfile.flush()
+                if whole is not None and len(whole) < 8 << 20:
+                    whole += chunk
                 if watch and resp.status == 200 and watch.feed(chunk):
                     # Runaway repetition: stop generating (closing the upstream socket
                     # cancels the llama-server task) and end the SSE stream cleanly.
@@ -350,10 +464,22 @@ class Handler(BaseHTTPRequestHandler):
             pass
         finally:
             conn.close()
+        used = None
+        if session and resp.status == 200:
+            if watch:
+                used = context_used(watch.timings, watch.usage)
+            elif whole:
+                try:
+                    d = json.loads(whole)
+                    used = context_used(d.get("timings"), d.get("usage"))
+                except (ValueError, AttributeError):
+                    pass
+            CTX.record(session, used)
         if note:
             ttfb = f"{(first - t0):.2f}s" if first else "-"
             log(f"{note} status={resp.status} ttfb={ttfb} total={time.time() - t0:.2f}s"
-                + (f" {watch.summary()}" if watch else "") + (" LOOP-CUT" if looped else ""))
+                + (f" {watch.summary()}" if watch else "") + (" LOOP-CUT" if looped else "")
+                + (f" ctx={session}:{used}" if session else ""))
 
     do_GET = do_POST = do_PUT = do_DELETE = _proxy
 

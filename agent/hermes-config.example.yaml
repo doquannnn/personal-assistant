@@ -13,6 +13,10 @@ providers:
   llamacpp:
     base_url: http://127.0.0.1:8080/v1
     model: local-model
+    # Hermes tags every model call with a conversation scope (an opaque gwk_ hash); llm-proxy
+    # tracks each scope's context size for the app's gauge (GET /_ctx/<id>, see llm-proxy.py).
+    # Restart the agent after adding it: the running gateway does not reload this.
+    session_affinity_header: X-PA-Session
 
 local_runtime:
   enabled: false   # we run our own llama-server (Vulkan build), not Hermes' managed one

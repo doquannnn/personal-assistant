@@ -180,6 +180,8 @@ services:
       PA_AGENT: http://agent:8642
       PA_WEB: http://web:8700
       PA_LLM: http://llm:8090
+      # llm-proxy chung network namespace với agent: tới được qua tên agent.
+      PA_PROXY: http://agent:8080
       NGROK_DOMAIN: ${NGROK_DOMAIN:-}
       PA_WATCH_CANARY_MIN: ${PA_WATCH_CANARY_MIN:-15}
       PA_WATCH_DIGEST_AT: ${PA_WATCH_DIGEST_AT:-07:40}

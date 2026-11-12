@@ -32,14 +32,18 @@ class ReplyInterrupted implements Exception {
 class HermesAssistantClient extends AssistantClient {
   HermesAssistantClient(this._local,
       {Uri? base,
+      Uri? contextBase,
       http.Client? httpClient,
       this.retryDelays = defaultRetryDelays,
       this.idleTimeout = const Duration(seconds: 45)})
       : _base = base ?? Uri.base.resolve('/api/'),
+        _contextBase = contextBase ?? Uri.base.resolve('/_ctx/'),
         _http = httpClient ?? http.Client();
 
   final LocalStore _local;
   final Uri _base;
+  /// Caddy → infra/pa-watch.py → llm-proxy: same origin on every build.
+  final Uri _contextBase;
   final http.Client _http;
 
   /// Waits between attempts when the server turns a message away before
@@ -172,6 +176,25 @@ class HermesAssistantClient extends AssistantClient {
     final res = await _http.delete(url, headers: _headers());
     if (res.statusCode == 404) return; // already gone (another device)
     _check(res.statusCode, res.body, url);
+  }
+
+  @override
+  Future<ContextUsage?> contextUsage(Conversation conversation,
+      {bool justAnswered = false}) async {
+    if (!conversation.remote) return null;
+    // Hermes tags model calls with an opaque scope, not the session id: the
+    // proxy learns which scope is ours from a request sent right after our
+    // own reply (`bind=1`, infra/llm-proxy.py).
+    final url = _contextBase.resolve(Uri.encodeComponent(conversation.id)).replace(
+        queryParameters: justAnswered ? {'bind': '1'} : null);
+    final res = await _http.get(url, headers: _headers());
+    if (res.statusCode == 404) return null; // no turn seen since the proxy started
+    _check(res.statusCode, res.body, url);
+    final json = jsonDecode(res.body);
+    if (json is! Map) return null;
+    final used = json['used'], total = json['total'];
+    if (used is! int || total is! int || total <= 0) return null;
+    return ContextUsage(used, total);
   }
 
   /// True when the server turned the request away before taking it, so

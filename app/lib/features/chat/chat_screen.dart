@@ -12,6 +12,7 @@ import '../../theme/typography.dart';
 import '../../widgets/bolt_mark.dart';
 import '../../widgets/primitives.dart';
 import 'composer.dart';
+import 'context_gauge.dart';
 
 /// Ask / conversation screen. Empty state is the Siri-style idle mark in the
 /// middle of an otherwise blank canvas; once a message is sent it becomes a
@@ -151,6 +152,7 @@ class _ChatScreenState extends State<ChatScreen> {
           children: [
             _TopBar(
               title: empty ? null : c.title,
+              usage: empty ? null : c.context,
               onBack: () => Navigator.of(context).maybePop(),
             ),
             Expanded(
@@ -199,8 +201,10 @@ class _ChatScreenState extends State<ChatScreen> {
 }
 
 class _TopBar extends StatelessWidget {
-  const _TopBar({required this.title, required this.onBack});
+  const _TopBar({required this.title, required this.usage, required this.onBack});
   final String? title;
+  /// Context-window fill, shown on the right once known.
+  final ContextUsage? usage;
   final VoidCallback onBack;
 
   @override
@@ -228,7 +232,17 @@ class _TopBar extends StatelessWidget {
               ),
             ),
           ),
-          const SizedBox(width: 44), // balances the back button
+          // Same width as the back button, so the title stays centred.
+          SizedBox(
+            width: 44,
+            child: AnimatedSwitcher(
+              duration: const Duration(milliseconds: 200),
+              child: switch (usage) {
+                null => const SizedBox.shrink(),
+                final u => ContextGauge(key: const ValueKey('ctx'), usage: u),
+              },
+            ),
+          ),
         ],
       ),
     );

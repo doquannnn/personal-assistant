@@ -33,6 +33,13 @@ Profile `dev` của Hermes phục vụ ở `/p/dev/...` trên cùng gateway (mul
   chối với `profile_mismatch`. Vì vậy compose đặt `HERMES_HOME=${PA_HERMES_HOME}` và mount thư mục
   ở đúng đường dẫn của máy (thêm một mount nữa ở `/opt/data` cho script của image). Đừng đổi lại
   thành `/opt/data`, nếu không hội thoại cũ sẽ không gửi tiếp được.
+- Đồng hồ context của app: `providers.llamacpp.session_affinity_header: X-PA-Session` trong
+  `~/.hermes/config.yaml` (gateway multiplex đọc config profile chính cho cả dev; sửa xong phải
+  restart agent — config này không nạp nóng). Giá trị header là mã băm `gwk_…`, KHÔNG phải id
+  hội thoại: app gọi `GET /_ctx/<id>?bind=1` ngay sau lượt của nó, proxy gắn id với lời gọi agent
+  vừa xong (< 30 s). `llm-proxy.py` nhớ `cache_n + prompt_n + predicted_n` theo scope, n_ctx từ
+  `/props`; đường đi: Caddy → `pa-watch.py` (kiểm key) → proxy. Chỉ trong RAM: proxy khởi động
+  lại thì vòng ẩn tới lượt chat kế tiếp. Log proxy có `ctx=<scope>:<tokens>`.
 - Biến môi trường: `.../reference/environment-variables.md`. Nhiều profile:
   `.../user-guide/multi-profile-gateways.md`.
 

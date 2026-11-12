@@ -164,6 +164,39 @@ class ReportEndpoint(unittest.TestCase):
         self.assertIn("preview", self.sent[0])
 
 
+class CtxEndpoint(ReportEndpoint):
+    """GET /_ctx/<id>: key checked here, numbers from llm-proxy (faked)."""
+
+    def setUp(self):
+        super().setUp()
+        self.fetched = []
+        self._fetch = w.fetch_ctx
+        w.fetch_ctx = lambda s, bind=False: self.fetched.append((s, bind)) or (
+            200, b'{"used": 5, "total": 10}')
+
+    def tearDown(self):
+        w.fetch_ctx = self._fetch
+        super().tearDown()
+
+    def get(self, path, key="main"):
+        h = {"Authorization": f"Bearer {key}"} if key else {}
+        url = self.url.replace("/_report", path)
+        try:
+            with urllib.request.urlopen(urllib.request.Request(url, headers=h), timeout=5) as r:
+                return r.status, r.read()
+        except urllib.error.HTTPError as e:
+            e.close()
+            return e.code, b""
+
+    def test_ctx(self):
+        self.assertEqual(self.get("/_ctx/pa_1", key=None)[0], 401)
+        self.assertEqual(self.get("/_ctx/pa_1", key="nope")[0], 401)
+        self.assertEqual(self.get("/_ctx/a%2F..", key="dev")[0], 400)
+        self.assertEqual(self.get("/_ctx/pa_1", key="dev"), (200, b'{"used": 5, "total": 10}'))
+        self.assertEqual(self.get("/_ctx/pa_1?bind=1", key="dev")[0], 200)
+        self.assertEqual(self.fetched, [("pa_1", False), ("pa_1", True)])
+
+
 class Digest(unittest.TestCase):
     def test_unanswered_and_failed_turns(self):
         now = 10_000.0
