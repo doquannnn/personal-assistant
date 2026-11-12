@@ -31,7 +31,10 @@ class ReplyInterrupted implements Exception {
 /// share one history. Only the API key is kept on-device ([LocalStore]).
 class HermesAssistantClient extends AssistantClient {
   HermesAssistantClient(this._local,
-      {Uri? base, http.Client? httpClient, this.retryDelays = defaultRetryDelays})
+      {Uri? base,
+      http.Client? httpClient,
+      this.retryDelays = defaultRetryDelays,
+      this.idleTimeout = const Duration(seconds: 45)})
       : _base = base ?? Uri.base.resolve('/api/'),
         _http = httpClient ?? http.Client();
 
@@ -43,6 +46,10 @@ class HermesAssistantClient extends AssistantClient {
   /// taking it (agent restarting: Caddy 502, Hermes `runtime_draining`).
   /// ~15 s in all, longer than an agent restart (~12 s measured).
   final List<Duration> retryDelays;
+  /// A reply stream with no bytes at all (not even keepalives) for this
+  /// long is treated as dead.
+  final Duration idleTimeout;
+
   static const defaultRetryDelays = [
     Duration(seconds: 1),
     Duration(seconds: 2),
@@ -130,7 +137,12 @@ class HermesAssistantClient extends AssistantClient {
         if (!d.isNegative) took = d;
         askedAt = null;
       }
-      out.add(Message(role: role, text: content, at: at, responseTime: took));
+      if (role == Role.user) {
+        final (text, images) = splitImageHints(content);
+        out.add(Message(role: role, text: text, at: at, images: images));
+      } else {
+        out.add(Message(role: role, text: content, at: at, responseTime: took));
+      }
     }
     return out;
   }
@@ -175,25 +187,75 @@ class HermesAssistantClient extends AssistantClient {
 
   Future<void> _create(Conversation c) async {
     final url = _sessions();
-    // 409: already created (e.g. a retry after a dropped response).
-    final res = await _sendRetrying(
-        () => http.Request('POST', url)
-          ..headers.addAll(_headers(json: true))
-          ..body = jsonEncode({'id': c.id, 'title': c.title, 'source': 'api_server'}),
-        okStatuses: {409});
-    await res.stream.drain<void>();
-    c.remote = true;
+    // Hermes titles are unique per profile (400 `invalid_title`), and the
+    // title is the first question, so a second "xin chào" chat would never
+    // start: number it like Hermes' own lineage titles, then go untitled.
+    for (var n = 1;; n++) {
+      final title = n == 1 ? c.title : '${c.title} ($n)';
+      // 409: already created (e.g. a retry after a dropped response).
+      final res = await _sendRetrying(
+          () => http.Request('POST', url)
+            ..headers.addAll(_headers(json: true))
+            ..body = jsonEncode({
+              'id': c.id,
+              if (n <= _maxTitleTries) 'title': title,
+              'source': 'api_server',
+            }),
+          okStatuses: {400, 409});
+      final body = await res.stream.bytesToString();
+      if (res.statusCode == 400) {
+        if (body.contains('invalid_title') && n <= _maxTitleTries) continue;
+        _check(res.statusCode, body, url);
+      }
+      if (n > 1 && n <= _maxTitleTries) c.title = title;
+      c.remote = true;
+      return;
+    }
   }
+
+  static const _maxTitleTries = 20;
+
+  /// Hermes stores a photo turn as its text plus one line per picture,
+  /// `[Image attached at: .../native-inputs/<sha256>/api_<...>.jpg]`, each
+  /// followed by a `[screenshot]` replay marker. Splits those off the text and
+  /// matches them to the photos this device sent ([SentImages]).
+  static (String, List<ImageAttachment?>) splitImageHints(String content) {
+    final images = <ImageAttachment?>[];
+    final text = content.replaceAllMapped(_imageHint, (m) {
+      final hash = m[1];
+      images.add(hash == null ? null : SentImages.lookup(hash));
+      return '';
+    }).trim();
+    // Photo sent without a question: Hermes fills in its own English prompt.
+    if (images.isNotEmpty && text == _defaultImagePrompt) return ('', images);
+    return (text, images);
+  }
+
+  static final _imageHint = RegExp(
+      r'\s*\[Image attached(?: at)?: [^\]\n]*?(?:/([0-9a-f]{64})/[^\]\n]*)?\](?:\s*\[screenshot[^\]\n]*\])?');
+  static const _defaultImagePrompt = 'What do you see in this image?';
 
   @override
   Stream<String> send(Conversation conversation, String text,
-      {ThinkingLevel thinking = ThinkingLevel.fallback}) async* {
+      {List<ImageAttachment> images = const [],
+      ThinkingLevel thinking = ThinkingLevel.fallback}) async* {
     if (!conversation.remote) await _create(conversation);
 
+    // Photos go inline as OpenAI-style content parts; Hermes hands them to the
+    // model natively (config: model.supports_vision, llama-server --mmproj).
+    final Object message = images.isEmpty
+        ? text
+        : [
+            if (text.isNotEmpty) {'type': 'text', 'text': text},
+            for (final img in images)
+              {'type': 'image_url', 'image_url': {'url': img.dataUrl}},
+          ];
+    images.forEach(SentImages.remember);
+    final body = jsonEncode({'message': message, 'model_options': thinking.modelOptions});
     final url = _sessions('/${Uri.encodeComponent(conversation.id)}/chat/stream');
     final res = await _sendRetrying(() => http.Request('POST', url)
       ..headers.addAll(_headers(json: true, sse: true))
-      ..body = jsonEncode({'message': text, 'model_options': thinking.modelOptions}));
+      ..body = body);
 
     // Hermes session SSE: `event: <name>` + `data: <json>` frames, always
     // ending with `done` (sent from a finally block, failed runs included).
@@ -201,7 +263,15 @@ class HermesAssistantClient extends AssistantClient {
     var event = '';
     var gotText = false;
     var failure = '';
-    final lines = res.stream.transform(utf8.decoder).transform(const LineSplitter());
+    // Hermes sends a `: keepalive` line every 10 s while the agent works, so
+    // a silent stream means the turn is stuck: give up instead of spinning.
+    final lines = res.stream
+        .transform(utf8.decoder)
+        .transform(const LineSplitter())
+        .timeout(idleTimeout, onTimeout: (sink) {
+      sink.addError(ReplyInterrupted('no data for ${idleTimeout.inSeconds} s'));
+      sink.close();
+    });
     try {
       await for (final line in lines) {
         if (line.startsWith('event:')) {

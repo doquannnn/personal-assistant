@@ -14,6 +14,13 @@ Profile `dev` của Hermes phục vụ ở `/p/dev/...` trên cùng gateway (mul
 - Mặc định của bản này: `--cache-ram` 8192 MiB, `-ctxcp` 32. Script đang hạ xuống 2048 / 8 để
   giữ RAM; `--cache-ram` phải đủ chứa prefix của cả hai profile (xem comment trong script).
 - Một slot (`-np 1`): đừng thêm lời gọi LLM phụ chạy song song với lượt chat.
+- Ảnh (vision): `--mmproj` từ biến `MMPROJ` (compose: `PA_MMPROJ`, `./dc` đặt sẵn cho Gemma 4,
+  file `mmproj-gemma-4-26B-A4B-it-Q8_0.gguf` của ggml-org). Hermes cần `model.supports_vision: true`
+  trong config.yaml, nếu không nó đổi ảnh thành chữ. mmproj chạy trên **CPU** (`--no-mmproj-offload`),
+  mỗi ảnh tối đa 280 token: GPU (2 GiB VRAM + 14.3 GiB GTT) đã đầy bởi model + KV, mmproj trên GPU
+  làm sập Vulkan (`DeviceLostError`). Hermes `vision.replay_recent_images: 1`. Số đo: `bench/RESULTS.md`.
+  App gửi ảnh dạng `image_url` data URL trong `message` của `/chat/stream`; transcript lưu lại thành
+  dòng `[Image attached at: .../<sha256>/...]`.
 
 ## Hermes
 
@@ -22,6 +29,10 @@ Profile `dev` của Hermes phục vụ ở `/p/dev/...` trên cùng gateway (mul
 - Docker: dữ liệu ở `/opt/data` (= `~/.hermes`), image stateless, có image chính chủ
   `nousresearch/hermes-agent`. `state.db` chạy WAL: chỉ bind mount trên Linux native.
   Chi tiết: `hermes@v0.23.0/website/docs/user-guide/docker.md`.
+- Mỗi hội thoại API lưu `profile_id` = đường dẫn home đã resolve; khác đường dẫn thì Hermes từ
+  chối với `profile_mismatch`. Vì vậy compose đặt `HERMES_HOME=${PA_HERMES_HOME}` và mount thư mục
+  ở đúng đường dẫn của máy (thêm một mount nữa ở `/opt/data` cho script của image). Đừng đổi lại
+  thành `/opt/data`, nếu không hội thoại cũ sẽ không gửi tiếp được.
 - Biến môi trường: `.../reference/environment-variables.md`. Nhiều profile:
   `.../user-guide/multi-profile-gateways.md`.
 
@@ -42,6 +53,8 @@ Profile `dev` của Hermes phục vụ ở `/p/dev/...` trên cùng gateway (mul
   `web`, `watch` (canh lỗi, `pa-watch.py`), `tunnel` (profile `tunnel`), công cụ `flutter` / `python` (profile `tools`). Dockerfile ở `docker/`.
 - `../start.sh` chạy bản container (Ctrl+C = `down`); bản systemd cũ là `start-systemd.sh`. Thử thay đổi
   bằng project khác (`./dc -p pa-test ...` + cổng `PA_*_PORT` khác) để không tranh cổng với bản thật.
+- `llm-proxy` chung network namespace với `agent`: tạo lại agent thì luôn kèm proxy
+  (`./dc up -d agent llm-proxy`), nếu không proxy mất mạng và mọi lượt chat lỗi.
 - `flutter-dev` phải `pub get` trước `flutter run`: `.dart_tool` trỏ pub cache của nơi chạy lần cuối.
 - Hermes: giá trị trong `.env` của nó thắng biến môi trường container (đã đo với `API_SERVER_HOST`).
 - `COPY --from=<image>:${ARG}` không nội suy được: khai `FROM ...:${ARG} AS tên` rồi `COPY --from=tên`.

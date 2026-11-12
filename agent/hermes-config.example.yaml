@@ -5,6 +5,9 @@
 model:
   provider: llamacpp
   default: local-model
+  # Photos from the app go to the model as image parts; needs llama-server's --mmproj
+  # (infra/llama-server.sh). Without it Hermes would turn them into text notes.
+  supports_vision: true
 
 providers:
   llamacpp:
@@ -30,3 +33,8 @@ platform_toolsets:
   # terminal/file/code/browser tools: ~9.3K prompt tokens, ~20s of prefill on a cold cache.
   # Assistant tools only: ~3K tokens. session_search/todo/cronjob load via tool_search.
   api_server: [memory, web, skills, session_search, todo, cronjob]
+
+# Re-send only the newest photo on later turns: each replayed image costs ~7 s of CPU encoding
+# whenever the prompt cache is lost (switching conversations / profiles).
+vision:
+  replay_recent_images: 1

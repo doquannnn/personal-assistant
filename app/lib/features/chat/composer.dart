@@ -1,14 +1,20 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:image_picker/image_picker.dart';
 
 import '../../data/models.dart';
 import '../../theme/tokens.dart';
 import '../../theme/typography.dart';
 import '../../widgets/primitives.dart';
+import 'attach_menu.dart';
 import 'thinking_picker.dart';
 
 ///       (Suy nghĩ · Tự động ▾)
-/// [+]  ( Hỏi bất cứ điều gì )  [mic | send | stop]
+/// [+]  ( [ảnh] [ảnh]          )  [mic | send | stop]
+///      ( Hỏi bất cứ điều gì   )
+///
+/// + opens the Siri-style attach menu (Camera / Ảnh); picked photos sit as
+/// thumbnails inside the field until sent.
 class Composer extends StatelessWidget {
   const Composer({
     super.key,
@@ -17,7 +23,9 @@ class Composer extends StatelessWidget {
     required this.streaming,
     required this.onSend,
     required this.onStop,
-    required this.onAttach,
+    required this.onPickImage,
+    required this.attachments,
+    required this.onRemoveAttachment,
     required this.onVoice,
     required this.thinking,
     required this.onThinking,
@@ -28,7 +36,9 @@ class Composer extends StatelessWidget {
   final bool streaming;
   final VoidCallback onSend;
   final VoidCallback onStop;
-  final VoidCallback onAttach;
+  final ValueChanged<ImageSource> onPickImage;
+  final List<ImageAttachment> attachments;
+  final ValueChanged<int> onRemoveAttachment;
   final VoidCallback onVoice;
   final ThinkingLevel thinking;
   final ValueChanged<ThinkingLevel> onThinking;
@@ -55,42 +65,43 @@ class Composer extends StatelessWidget {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.end,
       children: [
-        CircleButton(
-          size: _h,
-          semanticLabel: 'Đính kèm',
-          onPressed: onAttach,
-          icon: const Icon(Icons.add_rounded),
+        Builder(
+          builder: (context) => CircleButton(
+            size: _h,
+            semanticLabel: 'Đính kèm',
+            onPressed: () => _openMenu(context),
+            icon: const Icon(Icons.add_rounded),
+          ),
         ),
         const SizedBox(width: 10),
         Expanded(
           child: Container(
             constraints: const BoxConstraints(minHeight: _h),
-            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+            padding: EdgeInsets.fromLTRB(
+              attachments.isEmpty ? 20 : 8,
+              attachments.isEmpty ? 14 : 8,
+              20,
+              14,
+            ),
             decoration: BoxDecoration(
               color: p.surface,
               borderRadius: BorderRadius.circular(_h / 2),
               boxShadow: p.ring,
             ),
             alignment: Alignment.centerLeft,
-            child: CallbackShortcuts(
-              bindings: {
-                const SingleActivator(LogicalKeyboardKey.enter): () {
-                  if (!streaming) onSend();
-                },
-              },
-              child: TextField(
-                controller: controller,
-                focusNode: focusNode,
-                minLines: 1,
-                maxLines: 5,
-                textInputAction: TextInputAction.send,
-                onSubmitted: (_) => streaming ? null : onSend(),
-                style: AppType.message.copyWith(color: p.textPrimary, height: 1.4),
-                decoration: InputDecoration.collapsed(
-                  hintText: 'Hỏi bất cứ điều gì',
-                  hintStyle: AppType.message.copyWith(color: p.textFaint, height: 1.4),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (attachments.isNotEmpty) ...[
+                  _Thumbnails(images: attachments, onRemove: onRemoveAttachment),
+                  const SizedBox(height: 10),
+                ],
+                Padding(
+                  padding: EdgeInsets.only(left: attachments.isEmpty ? 0 : 12),
+                  child: _field(context),
                 ),
-              ),
+              ],
             ),
           ),
         ),
@@ -98,12 +109,12 @@ class Composer extends StatelessWidget {
         ValueListenableBuilder(
           valueListenable: controller,
           builder: (context, value, _) {
-            final hasText = value.text.trim().isNotEmpty;
+            final canSend = value.text.trim().isNotEmpty || attachments.isNotEmpty;
             final (key, icon, label, action, filled) = streaming
                 ? ('stop', Icons.stop_rounded, 'Dừng', onStop, true)
-                : hasText
-                    ? ('send', Icons.arrow_upward_rounded, 'Gửi', onSend, true)
-                    : ('mic', Icons.mic_none_rounded, 'Nói', onVoice, false);
+                : canSend
+                ? ('send', Icons.arrow_upward_rounded, 'Gửi', onSend, true)
+                : ('mic', Icons.mic_none_rounded, 'Nói', onVoice, false);
             return AnimatedSwitcher(
               duration: const Duration(milliseconds: 160),
               transitionBuilder: (c, a) => ScaleTransition(scale: a, child: c),
@@ -119,6 +130,95 @@ class Composer extends StatelessWidget {
           },
         ),
       ],
+    );
+  }
+
+  Future<void> _openMenu(BuildContext buttonContext) async {
+    final box = buttonContext.findRenderObject()! as RenderBox;
+    final anchor = box.localToGlobal(Offset.zero) & box.size;
+    final source = await showAttachMenu(buttonContext, anchor: anchor);
+    if (source != null) onPickImage(source);
+  }
+
+  Widget _field(BuildContext context) {
+    final p = context.palette;
+    return CallbackShortcuts(
+      bindings: {
+        const SingleActivator(LogicalKeyboardKey.enter): () {
+          if (!streaming) onSend();
+        },
+      },
+      child: TextField(
+        controller: controller,
+        focusNode: focusNode,
+        minLines: 1,
+        maxLines: 5,
+        textInputAction: TextInputAction.send,
+        onSubmitted: (_) => streaming ? null : onSend(),
+        style: AppType.message.copyWith(color: p.textPrimary, height: 1.4),
+        decoration: InputDecoration.collapsed(
+          hintText: 'Hỏi bất cứ điều gì',
+          hintStyle: AppType.message.copyWith(color: p.textFaint, height: 1.4),
+        ),
+      ),
+    );
+  }
+}
+
+/// Picked photos inside the input pill, each with a remove badge.
+class _Thumbnails extends StatelessWidget {
+  const _Thumbnails({required this.images, required this.onRemove});
+  final List<ImageAttachment> images;
+  final ValueChanged<int> onRemove;
+
+  static const _size = 68.0;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    return SizedBox(
+      height: _size,
+      child: ListView.separated(
+        scrollDirection: Axis.horizontal,
+        itemCount: images.length,
+        separatorBuilder: (_, _) => const SizedBox(width: 8),
+        itemBuilder: (context, i) => Stack(
+          children: [
+            ClipRRect(
+              borderRadius: BorderRadius.circular(18),
+              child: Image.memory(
+                images[i].bytes,
+                width: _size,
+                height: _size,
+                fit: BoxFit.cover,
+                gaplessPlayback: true,
+                cacheWidth: (_size * MediaQuery.devicePixelRatioOf(context)).round(),
+              ),
+            ),
+            Positioned(
+              top: 4,
+              right: 4,
+              child: Semantics(
+                button: true,
+                label: 'Bỏ ảnh',
+                child: Pressable(
+                  onTap: () => onRemove(i),
+                  child: Container(
+                    width: 22,
+                    height: 22,
+                    decoration: BoxDecoration(
+                      color: Colors.black.withValues(alpha: 0.6),
+                      shape: BoxShape.circle,
+                      border: Border.all(color: p.surface.withValues(alpha: 0.8)),
+                    ),
+                    child: const Icon(Icons.close_rounded, size: 14, color: Colors.white),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

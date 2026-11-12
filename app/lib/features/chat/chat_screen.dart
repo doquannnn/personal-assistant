@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
+import 'package:image_picker/image_picker.dart';
 
 import '../../data/conversation_store.dart';
 import '../../data/models.dart';
@@ -28,6 +29,19 @@ class _ChatScreenState extends State<ChatScreen> {
   final _scroll = ScrollController();
   final _input = TextEditingController();
   final _focus = FocusNode();
+
+  /// Photos picked for the next message.
+  final _attachments = <ImageAttachment>[];
+  final _picker = ImagePicker();
+
+  /// Hermes takes up to 10 images per message; keep turns light for the
+  /// local model.
+  static const _maxImages = 4;
+
+  /// Longest side sent. The server caps each image at 280 vision tokens
+  /// (~800 px of detail, infra/llama-server.sh), so more pixels only cost
+  /// upload time over mobile data.
+  static const _maxSide = 1024.0;
 
   Conversation get c => widget.conversation;
 
@@ -65,11 +79,54 @@ class _ChatScreenState extends State<ChatScreen> {
     }
   }
 
+  Future<void> _pick(ImageSource source) async {
+    final room = _maxImages - _attachments.length;
+    if (room <= 0) {
+      _toast('Tối đa $_maxImages ảnh mỗi tin nhắn');
+      return;
+    }
+    try {
+      final files = source == ImageSource.camera
+          ? [?await _picker.pickImage(
+              source: ImageSource.camera,
+              maxWidth: _maxSide,
+              maxHeight: _maxSide,
+              imageQuality: 85,
+            )]
+          : await _picker.pickMultiImage(
+              maxWidth: _maxSide,
+              maxHeight: _maxSide,
+              imageQuality: 85,
+              limit: room > 1 ? room : null,
+            );
+      if (files.isEmpty) return;
+      final picked = [
+        for (final f in files.take(room)) ImageAttachment(await f.readAsBytes()),
+      ];
+      if (!mounted) return;
+      setState(() => _attachments.addAll(picked));
+      if (files.length > room) _toast('Chỉ lấy $room ảnh đầu (tối đa $_maxImages)');
+      _focus.requestFocus();
+    } catch (_) {
+      _toast(source == ImageSource.camera ? 'Không mở được camera' : 'Không mở được thư viện ảnh');
+    }
+  }
+
+  void _toast(String text) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(text), behavior: SnackBarBehavior.floating));
+  }
+
   void _send([String? preset]) {
     final text = (preset ?? _input.text).trim();
-    if (text.isEmpty) return;
+    if (text.isEmpty && _attachments.isEmpty) return;
+    if (widget.store.streamingId != null) return;
+    final images = List<ImageAttachment>.of(_attachments);
     _input.clear();
-    widget.store.send(c, text);
+    setState(_attachments.clear);
+    widget.store.send(c, text, images: images);
     if (_scroll.hasClients) {
       _scroll.animateTo(0, duration: const Duration(milliseconds: 240), curve: Curves.easeOut);
     }
@@ -118,7 +175,9 @@ class _ChatScreenState extends State<ChatScreen> {
                 streaming: streaming,
                 onSend: _send,
                 onStop: widget.store.stop,
-                onAttach: () {},
+                onPickImage: _pick,
+                attachments: _attachments,
+                onRemoveAttachment: (i) => setState(() => _attachments.removeAt(i)),
                 onVoice: () {},
                 thinking: widget.store.thinking,
                 onThinking: widget.store.setThinking,
@@ -287,21 +346,146 @@ class _UserMessage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
-    return Align(
-      alignment: Alignment.centerRight,
-      child: ConstrainedBox(
-        constraints: BoxConstraints(maxWidth: MediaQuery.sizeOf(context).width * 0.78),
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-          decoration: BoxDecoration(
-            color: p.inverted,
-            borderRadius: BorderRadius.circular(20),
+    final maxWidth = MediaQuery.sizeOf(context).width * 0.78;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.end,
+      children: [
+        if (m.images.isNotEmpty)
+          _SentPhotos(images: m.images, maxWidth: maxWidth),
+        if (m.images.isNotEmpty && m.text.trim().isNotEmpty) const SizedBox(height: 6),
+        if (m.text.trim().isNotEmpty)
+          ConstrainedBox(
+            constraints: BoxConstraints(maxWidth: maxWidth),
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+              decoration: BoxDecoration(
+                color: p.inverted,
+                borderRadius: BorderRadius.circular(20),
+              ),
+              child: SelectableText(
+                m.text,
+                style: AppType.message.copyWith(color: p.onInverted),
+              ),
+            ),
           ),
-          child: SelectableText(
-            m.text,
-            style: AppType.message.copyWith(color: p.onInverted),
-          ),
+      ],
+    );
+  }
+}
+
+/// Photos above a user bubble: one large, or a row of squares. Tap to view.
+/// A null entry is a photo sent from elsewhere (bytes not on this device).
+class _SentPhotos extends StatelessWidget {
+  const _SentPhotos({required this.images, required this.maxWidth});
+  final List<ImageAttachment?> images;
+  final double maxWidth;
+
+  @override
+  Widget build(BuildContext context) {
+    final single = images.length == 1;
+    final side = single ? math.min(maxWidth, 260.0) : 112.0;
+    return Wrap(
+      alignment: WrapAlignment.end,
+      spacing: 6,
+      runSpacing: 6,
+      children: [
+        for (final img in images)
+          img == null
+              ? _MissingPhoto(size: single ? 120 : side)
+              : Pressable(
+                  onTap: () => _PhotoViewer.open(context, img),
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(18),
+                    child: ConstrainedBox(
+                      constraints: single
+                          ? BoxConstraints(maxWidth: side, maxHeight: 320)
+                          : BoxConstraints.tight(Size.square(side)),
+                      child: Image.memory(
+                        img.bytes,
+                        fit: single ? BoxFit.contain : BoxFit.cover,
+                        gaplessPlayback: true,
+                        semanticLabel: 'Ảnh đã gửi',
+                      ),
+                    ),
+                  ),
+                ),
+      ],
+    );
+  }
+}
+
+class _MissingPhoto extends StatelessWidget {
+  const _MissingPhoto({required this.size});
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    return Semantics(
+      label: 'Ảnh (không có trên thiết bị này)',
+      child: Container(
+        width: size,
+        height: size * 0.75,
+        decoration: BoxDecoration(
+          color: p.surface,
+          borderRadius: BorderRadius.circular(18),
+          boxShadow: p.ring,
         ),
+        alignment: Alignment.center,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(Icons.image_outlined, color: p.textFaint, size: 26),
+            const SizedBox(height: 4),
+            Text('Ảnh', style: AppType.label.copyWith(color: p.textFaint)),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Full-screen photo with pinch-zoom; a tap or the X closes it.
+class _PhotoViewer extends StatelessWidget {
+  const _PhotoViewer(this.image);
+  final ImageAttachment image;
+
+  static void open(BuildContext context, ImageAttachment image) {
+    Navigator.of(context).push(PageRouteBuilder<void>(
+      opaque: false,
+      barrierColor: Colors.black,
+      transitionDuration: const Duration(milliseconds: 200),
+      pageBuilder: (_, _, _) => _PhotoViewer(image),
+      transitionsBuilder: (_, a, _, child) => FadeTransition(opacity: a, child: child),
+    ));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: Colors.black,
+      body: Stack(
+        children: [
+          Positioned.fill(
+            child: GestureDetector(
+              onTap: () => Navigator.of(context).pop(),
+              child: InteractiveViewer(
+                maxScale: 5,
+                child: Center(child: Image.memory(image.bytes, fit: BoxFit.contain)),
+              ),
+            ),
+          ),
+          SafeArea(
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: CircleButton(
+                semanticLabel: 'Đóng',
+                onPressed: () => Navigator.of(context).pop(),
+                icon: const Icon(Icons.close_rounded),
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }

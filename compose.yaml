@@ -48,6 +48,8 @@ services:
       - "${PA_VIDEO_GID}"
     environment:
       MODEL: /models/${PA_MODEL}
+      # Ảnh từ app (vision); rỗng = chỉ văn bản. ./dc đặt theo PA_MODEL.
+      MMPROJ: ${PA_MMPROJ:+/models/${PA_MMPROJ}}
       CTX: ${CTX:-65536}
       NP: ${NP:-1}
       CTXCP: ${CTXCP:-8}
@@ -70,7 +72,14 @@ services:
       # Trong ~/.hermes/.env là 127.0.0.1 (cho bản chạy trên máy); trong container phải nghe mọi
       # địa chỉ để web gọi được. Ra ngoài máy vẫn chỉ qua 127.0.0.1 (ports bên dưới).
       API_SERVER_HOST: 0.0.0.0
+      # Hermes ghi đường dẫn home (đã resolve) vào mỗi hội thoại API (profile_id) và từ chối
+      # tiếp tục hội thoại khi đường dẫn khác (`profile_mismatch`). Dùng đúng đường dẫn của máy
+      # để hội thoại tạo bởi bản chạy trên máy và bản container dùng chung được.
+      HERMES_HOME: ${PA_HERMES_HOME}
+      HERMES_WRITE_SAFE_ROOT: ${PA_HERMES_HOME}:/opt/data
     volumes:
+      - ${PA_HERMES_HOME}:${PA_HERMES_HOME}
+      # Cùng thư mục: script của image vẫn dùng /opt/data làm HOME / cwd / PATH.
       - ${PA_HERMES_HOME}:/opt/data
       - /etc/localtime:/etc/localtime:ro
     ports:
@@ -97,6 +106,13 @@ services:
       <<: *python-build
       target: runtime
     network_mode: service:agent
+    # Chung network namespace: agent bị tạo lại mà proxy không theo thì proxy mất mạng (Hermes
+    # báo "local model server is turned off"). `./dc up -d` cả stack thì tự đúng; tạo lại riêng
+    # agent thì gọi `./dc up -d agent llm-proxy` (đã đo: `up -d agent` một mình KHÔNG kéo proxy).
+    depends_on:
+      agent:
+        condition: service_started
+        restart: true
     environment:
       PA_PROXY_HOST: 0.0.0.0
       PA_UPSTREAM: llm:8090

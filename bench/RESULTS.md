@@ -142,3 +142,23 @@ Chọn bản IQ3_S 12.7 GiB để vừa ngân sách ~16 GB bộ nhớ GPU và gi
 Kết luận: **giữ Gemma 4 26B-A4B**. Qwen nhanh hơn chút với câu ngắn nhờ MTP nhưng không
 tin cậy khi gọi tool, và quantize 3-bit làm lộ lỗi ngôn ngữ. Log: `runs/20261111-1028-*.log`,
 `runs/20261111-latency-qwen36.jsonl`.
+
+## Ảnh (vision), 2026-11-12
+
+Gemma 4 26B-A4B + `mmproj-gemma-4-26B-A4B-it-Q8_0.gguf`, Radeon 780M. Ảnh thật từ iPhone (JPEG
+~1536 px). Lệnh: `bench/latency.py -l off -n 3 [--image photo.jpg]`, raw: `runs/vision-2026-11-12.jsonl`.
+
+| Cấu hình | Lượt chữ (ttft / total med) | Ảnh mới | Lỗi |
+|---|---|---|---|
+| Không vision (mốc) | 0.26 s / ~1.0 s | — | 0 |
+| mmproj GPU, 512 token | như mốc | GPU sập (`Not enough memory for command submission`) | 100% |
+| mmproj GPU, 280 token | — | 2.5–4.4 s, nhưng sập khi 4 ảnh / prompt dài | sập |
+| mmproj CPU, 512 token | như mốc | ~15 s | 0 |
+| **mmproj CPU, 280 token (chọn)** | **0.26 s / ~1.0 s** | **~8 s; cùng ảnh lặp lại ~1.5 s** | **0** |
+
+- Mã hoá ảnh trên CPU tỉ lệ với số token ảnh (512 → 14 s, 280 → 7 s, câu trả lời như nhau);
+  `-t 16` không nhanh hơn `-t 8`.
+- `cache_reuse` bị tắt khi có mmproj nhưng lượt chữ không chậm đi (prefix cache vẫn khớp, f_keep ≈ 0.99).
+- Hỏi tiếp về ảnh trong cùng hội thoại: ~1.5 s, model vẫn thấy ảnh (KV cache giữ ảnh).
+- Mất prompt cache (đổi profile / hội thoại) thì mỗi ảnh được replay tốn lại ~7 s, nên
+  `vision.replay_recent_images: 1`.

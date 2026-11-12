@@ -1,3 +1,8 @@
+import 'dart:convert';
+import 'dart:typed_data';
+
+import 'package:crypto/crypto.dart' as crypto;
+
 enum Role { user, assistant }
 
 /// How much the model may "think" before answering. Sent to Hermes as
@@ -28,13 +33,64 @@ enum ThinkingLevel {
       };
 }
 
+/// A photo attached to a user message (camera or photo library), already
+/// downscaled by the picker. Sent to Hermes inline as a `data:` URL.
+class ImageAttachment {
+  ImageAttachment(this.bytes) : mime = sniffMime(bytes);
+
+  final Uint8List bytes;
+  final String mime;
+
+  /// Hermes stores the upload under this digest (`.../<sha256>/api_....jpg`),
+  /// which is how a transcript refetch finds the picture again.
+  late final String sha256 = crypto.sha256.convert(bytes).toString();
+
+  String get dataUrl => 'data:$mime;base64,${base64Encode(bytes)}';
+
+  /// Type from the bytes, not the picker's label (iOS can label a JPEG as
+  /// HEIC; Hermes also decides by the bytes).
+  static String sniffMime(Uint8List b) {
+    bool at(int i, List<int> sig) {
+      if (b.length < i + sig.length) return false;
+      for (var k = 0; k < sig.length; k++) {
+        if (b[i + k] != sig[k]) return false;
+      }
+      return true;
+    }
+
+    if (at(0, [0x89, 0x50, 0x4E, 0x47])) return 'image/png';
+    if (at(0, [0x47, 0x49, 0x46, 0x38])) return 'image/gif';
+    if (at(0, [0x52, 0x49, 0x46, 0x46]) && at(8, [0x57, 0x45, 0x42, 0x50])) return 'image/webp';
+    return 'image/jpeg';
+  }
+}
+
+/// Photos sent from this device, by sha256, so a refetched transcript (which
+/// only names the server-side file) can show them again. In memory only: a
+/// picture sent from another device, or before the app restarted, shows as a
+/// placeholder.
+abstract final class SentImages {
+  static final _byHash = <String, ImageAttachment>{};
+  static void remember(ImageAttachment a) => _byHash[a.sha256] = a;
+  static ImageAttachment? lookup(String sha256) => _byHash[sha256];
+}
+
 class Message {
-  Message({required this.role, required this.text, DateTime? at, this.responseTime})
-      : at = at ?? DateTime.now();
+  Message({
+    required this.role,
+    required this.text,
+    DateTime? at,
+    this.responseTime,
+    this.images = const [],
+  }) : at = at ?? DateTime.now();
 
   final Role role;
   String text; // mutable while streaming
   final DateTime at;
+
+  /// User only: attached photos; null = sent, but its bytes aren't on this
+  /// device (see [SentImages]).
+  final List<ImageAttachment?> images;
 
   /// Assistant only: how long the reply took, from send to the last token.
   /// Null while streaming, or when the server didn't give enough timestamps.
