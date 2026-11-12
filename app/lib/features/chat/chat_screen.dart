@@ -5,6 +5,7 @@ import 'package:flutter/scheduler.dart';
 import 'package:image_picker/image_picker.dart';
 
 import '../../data/conversation_store.dart';
+import '../../data/image_format.dart';
 import '../../data/models.dart';
 import '../../theme/tokens.dart';
 import '../../theme/typography.dart';
@@ -101,7 +102,7 @@ class _ChatScreenState extends State<ChatScreen> {
             );
       if (files.isEmpty) return;
       final picked = [
-        for (final f in files.take(room)) ImageAttachment(await f.readAsBytes()),
+        for (final f in files.take(room)) ImageAttachment(await toModelImage(await f.readAsBytes())),
       ];
       if (!mounted) return;
       setState(() => _attachments.addAll(picked));
@@ -470,24 +471,34 @@ class _PhotoViewer extends StatelessWidget {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: Colors.black,
+      // Scaffold hands its body loose constraints: a bare Stack shrank to the
+      // close button (76×76) and squeezed the Positioned.fill photo into it.
       body: Stack(
+        fit: StackFit.expand,
         children: [
-          Positioned.fill(
-            child: GestureDetector(
-              onTap: () => Navigator.of(context).pop(),
-              child: InteractiveViewer(
-                maxScale: 5,
-                child: Center(child: Image.memory(image.bytes, fit: BoxFit.contain)),
+          GestureDetector(
+            onTap: () => Navigator.of(context).pop(),
+            child: InteractiveViewer(
+              minScale: 1,
+              maxScale: 5,
+              child: Image.memory(
+                image.bytes,
+                fit: BoxFit.contain,
+                gaplessPlayback: true,
+                semanticLabel: 'Ảnh',
               ),
             ),
           ),
-          SafeArea(
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: CircleButton(
-                semanticLabel: 'Đóng',
-                onPressed: () => Navigator.of(context).pop(),
-                icon: const Icon(Icons.close_rounded),
+          Align(
+            alignment: Alignment.topLeft,
+            child: SafeArea(
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: CircleButton(
+                  semanticLabel: 'Đóng',
+                  onPressed: () => Navigator.of(context).pop(),
+                  icon: const Icon(Icons.close_rounded),
+                ),
               ),
             ),
           ),
