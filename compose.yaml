@@ -14,6 +14,14 @@ x-user-args: &user-args
   PA_UID: ${PA_UID:?chạy qua ./dc}
   PA_GID: ${PA_GID}
 
+# Log JSON của Docker không có giới hạn mặc định: stack chạy nhiều ngày (llama ghi mỗi request)
+# thì log lớn dần tới khi `down`. Giữ tối đa 3 × 20 MB mỗi container.
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: 20m
+    max-file: "3"
+
 x-python-build: &python-build
   context: .
   dockerfile: infra/docker/python.Dockerfile
@@ -61,6 +69,7 @@ services:
       - 127.0.0.1:${PA_LLM_PORT:-8090}:8090
     stop_grace_period: 15s
     restart: unless-stopped
+    logging: *logging
 
   # --- Hermes Agent: gateway + API server. ---
   agent:
@@ -97,6 +106,7 @@ services:
       retries: 3
     stop_grace_period: 70s
     restart: unless-stopped
+    logging: *logging
 
   # --- Proxy mức suy nghĩ. Chung network namespace với agent: Hermes vẫn gọi 127.0.0.1:8080
   #     như khi chạy trên máy, nên ~/.hermes/config.yaml dùng chung được cho cả hai kiểu chạy. ---
@@ -123,6 +133,7 @@ services:
       # Proxy chèn giờ địa phương vào tin nhắn: phải cùng múi giờ với máy.
       - /etc/localtime:/etc/localtime:ro
     restart: unless-stopped
+    logging: *logging
 
   # --- Chạy một lần sau khi agent sẵn sàng: làm nóng prompt cache rồi thoát. ---
   llm-warmup:
@@ -141,6 +152,7 @@ services:
       llm-proxy:
         condition: service_started
     restart: "no"
+    logging: *logging
 
   # --- Caddy + bản web release nằm sẵn trong image. ---
   web:
@@ -156,6 +168,7 @@ services:
     depends_on:
       - agent
     restart: unless-stopped
+    logging: *logging
 
   # --- Canh lỗi: nhận báo lỗi Dart (/_report), canary mỗi 15 phút, báo cáo hằng ngày → Telegram.
   #     Không publish cổng nào; ~/.hermes chỉ đọc (bot token + chat DM mà Hermes đang dùng). ---
@@ -188,6 +201,7 @@ services:
       - ${PA_WATCH_DIR}:/data
       - /etc/localtime:/etc/localtime:ro
     restart: unless-stopped
+    logging: *logging
 
   # --- ngrok: chỉ bật khi đã cấu hình (./dc --profile tunnel up). ---
   tunnel:
@@ -201,6 +215,7 @@ services:
       web:
         condition: service_healthy
     restart: unless-stopped
+    logging: *logging
 
   # --- Container công cụ (profile tools): package manager chạy trong container. ---
   flutter:

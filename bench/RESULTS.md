@@ -62,7 +62,7 @@ Chạy lại memory/SOUL test với `medium` + ít toolset: 12–106s/lượt, *
 
 Kết luận: cấu hình đã gọn, giờ nút thắt là model (số token suy nghĩ + độ tin cậy khi gọi tool). Bước tiếp: chạy cùng bộ test 3 lần/model với Gemma 4 26B-A4B và Qwen3.6-35B-A3B để so.
 
-Cách đo lại: `llama-bench -m <model> -ngl 99 -fa 1 -p 512,4096 -n 128 -r 2`; RAM GPU: `/sys/class/drm/card1/device/mem_info_{gtt,vram}_used`.
+Cách đo lại: `llama-bench -m <model> -ngl 99 -fa 1 -p 512,4096 -n 128 -r 2` (**tắt stack trước**, và -ngl 99 chiếm gần hết bộ nhớ GPU của desktop — xem mục "Chừa bộ nhớ GPU cho desktop"); RAM GPU: `/sys/class/drm/card1/device/mem_info_{gtt,vram}_used`.
 
 ## So sánh model — `bench/hermes_memory_suite.sh`, 3 lần × 7 bước (2026-11-08)
 
@@ -162,3 +162,44 @@ Gemma 4 26B-A4B + `mmproj-gemma-4-26B-A4B-it-Q8_0.gguf`, Radeon 780M. Ảnh th�
 - Hỏi tiếp về ảnh trong cùng hội thoại: ~1.5 s, model vẫn thấy ảnh (KV cache giữ ảnh).
 - Mất prompt cache (đổi profile / hội thoại) thì mỗi ảnh được replay tốn lại ~7 s, nên
   `vision.replay_recent_images: 1`.
+
+## Chừa bộ nhớ GPU cho desktop — `--fit-target` + `--no-host` (2026-11-12)
+
+Máy tự log out khi đang chạy stack: journal cho thấy `amdgpu: Not enough memory for command
+submission` → gnome-shell `The CS has been rejected (-12)` → `org.gnome.Shell` core-dump → phiên
+Wayland chết (09/11 18:56, 21:14; 12/11 14:17). `llama-fit-params` ước tính với `-ngl 99`: GPU
+13755 + 851 + 599 = 15.2 GiB trên 16.0 GiB còn trống — desktop chỉ còn ~0.8 GiB (đo thật ~0.3 GiB).
+
+`--fit-target` một mình không giảm GTT: phần expert "về CPU" nằm trong `Vulkan_Host model buffer`
+(2627 MiB, bộ nhớ pin, amdgpu tính vào GTT). Phải thêm `--no-host`.
+
+Gemma 4 26B-A4B, 64K ctx, KV q8_0, mmproj trên CPU, prompt 2049 token không cache:
+
+| Cấu hình | GPU (GTT+VRAM) | Trống cho desktop | Prefill t/s | Gen t/s |
+|---|---|---|---|---|
+| `-ngl 99` (cũ) | ~16 GiB | ~0.3 GiB | ~550 (pp512) | ~26 |
+| `--fit-target 2048 --no-host` | 14.4 GiB | ~1.9 GiB | 421–458 | 23.0 |
+| **`--fit-target 3072 --no-host` (mặc định)** | 13.2 GiB | ~3.1 GiB | 336–366 | 22.2 |
+
+Đỉnh khi chạy ảnh + prompt 19.5K token với mặc định: 13.28 / 16.33 GiB, không lỗi Vulkan; ảnh vẫn
+trả lời đúng. Ưu tiên tốc độ thì `FIT_TARGET=2048`.
+
+### Soak 60 phút với stack thật (2026-11-12)
+
+`./start.sh` trong pty; mỗi ~2 phút một lượt qua Caddy, cùng một hội thoại dài dần (ảnh / câu ngắn /
+ghi chú ~6K token); cứ 5 lượt bật một tiến trình chiếm thêm 2 GiB GPU trong ~45 s; GPU guard mặc
+định (768 MiB).
+
+- 25/25 lượt OK, 0 lần guard phải kill llama, 0 `Not enough memory` trong kernel, 0 `CS has been
+  rejected`, 0 llama trap; gnome-shell giữ nguyên PID suốt buổi.
+- GPU trống thấp nhất 885 MiB / 16717 (lúc có thêm 2 GiB và lượt dài chạy cùng lúc), bình thường
+  ~3 GiB.
+- Hermes nén ngữ cảnh đúng ngưỡng của context pin: `~61,232 >= 55,705 threshold (ctx 65,536)`,
+  48 → 10 tin. Lượt đó mất 654 s: riêng lời gọi tóm tắt mất 548 s, sát trần 600 s của Hermes.
+  Nguyên nhân: request tóm tắt không mang effort, proxy để passthrough, Gemma suy nghĩ không giới hạn
+  (đo riêng: 189 s, 5.5K ký tự suy luận; tắt suy nghĩ: 23 s, tóm tắt tương đương). Sửa:
+  `auxiliary.compression.reasoning_effort: none`. Đo lại trên stack: proxy `side effort=none -> off`,
+  0 suy luận, lời gọi tóm tắt 116–150 s (12K token vào, ~4K ký tự ra), commit OK.
+- Dừng bằng SIGTERM/HUP thì `down` sạch. SIGINT bị bỏ qua khi start.sh được chạy nền từ một
+  script khác (bash đặt SIGINT = ignore cho job nền, và trap không gỡ được), còn Ctrl+C trong
+  terminal vẫn chạy bình thường.

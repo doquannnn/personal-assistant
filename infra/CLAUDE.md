@@ -13,6 +13,13 @@ Chỉ một profile Hermes (default, `~/.hermes`); không có bản dev/preview.
   tương ứng `LLAMA_ARG_*` (ví dụ `--host` ↔ `LLAMA_ARG_HOST`, mặc định `127.0.0.1`).
 - Mặc định của bản này: `--cache-ram` 8192 MiB, `-ctxcp` 32. Script đang hạ xuống 2048 / 8 để
   giữ RAM; `--cache-ram` giữ được ~2 prefix prompt (app, Telegram — xem comment trong script).
+- **Bộ nhớ GPU dùng chung với desktop** (2 GiB VRAM + 14.3 GiB GTT cho MỌI tiến trình). GNOME Shell
+  (Wayland) tự abort khi lệnh vẽ của nó bị từ chối vì hết bộ nhớ (`amdgpu: The CS has been rejected
+  (-12)`) → cả phiên chết, máy về màn hình đăng nhập (3 lần: 09/11 18:56, 21:14; 12/11 14:17).
+  Vì vậy script KHÔNG đặt `-ngl`: `--fit on --fit-target $FIT_TARGET` (mặc định 3072 MiB) tự đẩy
+  expert MoE của các layer cuối sang CPU để chừa chỗ, `--no-host` bắt buộc (không có nó phần "CPU"
+  nằm trong buffer `Vulkan_Host` = bộ nhớ pin, vẫn tính vào GTT). Đừng thêm lại `-ngl 99`; chạy
+  `llama-bench`/llama khác song song với stack cũng làm sập desktop. Số đo: `bench/RESULTS.md`.
 - Một slot (`-np 1`): đừng thêm lời gọi LLM phụ chạy song song với lượt chat.
 - Ảnh (vision): `--mmproj` từ biến `MMPROJ` (compose: `PA_MMPROJ`, `./dc` đặt sẵn cho Gemma 4,
   file `mmproj-gemma-4-26B-A4B-it-Q8_0.gguf` của ggml-org). Hermes cần `model.supports_vision: true`
@@ -68,7 +75,20 @@ Chỉ một profile Hermes (default, `~/.hermes`); không có bản dev/preview.
   dẹp) và chạy vòng tự sửa mỗi 20 s: bật lại service bị dừng, tạo lại `llm-proxy` khi :8080 không
   kết nối được 2 lần liền. Sửa `start.sh` khi nó đang chạy: ghi file mới rồi `mv` (inode mới),
   đừng ghi đè tại chỗ — bash đọc script dần dần.
+- Dọn dẹp của `start.sh` phải chạy hết (sót llama = ~13 GiB GPU bị giữ, lần chạy sau hai llama →
+  desktop log out): trong lúc dọn bỏ qua Ctrl+C lần hai/HUP/SIGPIPE, `down` chạy qua `setsid`,
+  giết cả `docker compose up` con của vòng tự sửa trước khi `down`; terminal đóng (log out) thì
+  ghi ra `~/.config/personal-assistant/start.log`. Đã thử: kill pty giữa chừng → không sót container.
+- GPU guard trong `start.sh`: đọc `/sys/class/drm/card*/device/mem_info_{gtt,vram}_*` mỗi 0.5 s,
+  còn dưới `PA_GPU_GUARD_MIB` (mặc định 768) trống thì `docker kill` llama để GNOME không chết; vòng
+  tự sửa bật lại ≤20 s và `--fit` lấy ít GPU hơn. Đã thử với hog 2 GiB: kill 1 lần, tự hồi phục,
+  chat vẫn chạy, 0 lỗi GPU. `PA_GPU_GUARD_MIB=0` tắt.
+- Mọi service có `logging: *logging` (json-file 3 × 20 MB).
+- Hermes ghim `model.context_length: 65536` (= `CTX`; đổi cả hai cùng lúc). Không ghim thì gateway
+  khởi động trước khi llama nạp xong sẽ đoán 256K và nén hội thoại quá muộn.
 - Hermes: giá trị trong `.env` của nó thắng biến môi trường container (đã đo với `API_SERVER_HOST`).
 - `COPY --from=<image>:${ARG}` không nội suy được: khai `FROM ...:${ARG} AS tên` rồi `COPY --from=tên`.
 - Tham chiếu cú pháp: `docker-compose@*/content/reference/compose-file/services.md`
   (`devices`, `group_add`, `profiles`, `depends_on.condition`).
+- Nén ngữ cảnh của Hermes gọi model không kèm effort; phải giữ `auxiliary.compression.reasoning_effort: none`
+  (config Hermes), nếu không Gemma suy nghĩ không giới hạn và lần nén chạm trần 600 s.
