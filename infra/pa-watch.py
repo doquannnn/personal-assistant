@@ -16,6 +16,9 @@ kind is deduplicated; at most 10 alerts an hour. A daily digest at
 PA_WATCH_DIGEST_AT (local time) lists the last 24 h, and only when something
 went wrong.
 
+It also answers GET /_ctx/<conversation id> for the app's context gauge: checks the key,
+then forwards to llm-proxy (PA_PROXY), which tracks each conversation's context size.
+
 Data (append-only JSONL, in PA_WATCH_DATA): reports.jsonl, canary.jsonl.
 
   python3 infra/pa-watch.py                 serve + schedule (compose service `watch`)
@@ -48,6 +51,7 @@ DATA = pathlib.Path(_env("PA_WATCH_DATA", str(HOME / ".local/share/personal-assi
 AGENT = _env("PA_AGENT", "http://127.0.0.1:8642")
 WEB = _env("PA_WEB", "http://127.0.0.1:8700")
 LLM = _env("PA_LLM", "http://127.0.0.1:8090")
+PROXY = _env("PA_PROXY", "http://127.0.0.1:8080")  # infra/llm-proxy.py: context gauge
 DOMAIN = _env("NGROK_DOMAIN", "").strip()
 HOST = _env("PA_WATCH_HOST", "127.0.0.1")
 PORT = int(_env("PA_WATCH_PORT", "8710"))
@@ -207,6 +211,22 @@ def report_alert_text(r):
         f"\n{frames}" if frames else "")
 
 
+CTX_ID = re.compile(r"[A-Za-z0-9_.:-]{1,128}")
+
+
+def fetch_ctx(session, bind=False, base=None):
+    """(status, body) of llm-proxy's GET /_ctx/<session>; 404 = not seen yet.
+    `bind`: the app's reply just ended (see llm-proxy.py, context gauge)."""
+    url = f"{base or PROXY}/_ctx/{session}" + ("?bind=1" if bind else "")
+    try:
+        with urllib.request.urlopen(url, timeout=3) as r:
+            return 200, r.read()
+    except urllib.error.HTTPError as e:
+        return (404, b"") if e.code == 404 else (502, b"")
+    except OSError:
+        return 502, b""
+
+
 def make_handler(alerter, keys):
     class Handler(BaseHTTPRequestHandler):
         def log_message(self, *a):
@@ -221,17 +241,30 @@ def make_handler(alerter, keys):
             if body:
                 self.wfile.write(body)
 
+        def _authorized(self):
+            auth = self.headers.get("Authorization", "")
+            valid = [k for k in keys() if k]
+            return auth.startswith("Bearer ") and auth[7:].strip() in valid
+
         def do_GET(self):
             if self.path == "/health":
                 return self._reply(200, b'{"ok":true}')
+            path = self.path.split("?")[0]
+            if path.startswith("/_ctx/"):
+                # Context gauge of a conversation (app top bar), from llm-proxy.
+                if not self._authorized():
+                    return self._reply(401)
+                session = path[len("/_ctx/"):]
+                if not CTX_ID.fullmatch(session):
+                    return self._reply(400)
+                bind = "bind=1" in self.path.partition("?")[2].split("&")
+                return self._reply(*fetch_ctx(session, bind=bind))
             self._reply(404)
 
         def do_POST(self):
             if self.path.split("?")[0] not in ("/_report", "/report"):
                 return self._reply(404)
-            auth = self.headers.get("Authorization", "")
-            valid = [k for k in keys() if k]
-            if not auth.startswith("Bearer ") or auth[7:].strip() not in valid:
+            if not self._authorized():
                 return self._reply(401)
             try:
                 n = int(self.headers.get("Content-Length", "0"))

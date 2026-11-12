@@ -25,6 +25,14 @@ abstract class AssistantClient {
 
   /// Deletes [conversation] everywhere. No-op for one never sent.
   Future<void> deleteConversation(Conversation conversation) async {}
+
+  /// How full the model's context is for [conversation]; null when unknown
+  /// (never sent, or the server hasn't seen a turn since it restarted).
+  /// [justAnswered]: this device's reply in [conversation] has just ended, so
+  /// the server may tie its last model call to this conversation.
+  Future<ContextUsage?> contextUsage(Conversation conversation,
+          {bool justAnswered = false}) async =>
+      null;
 }
 
 class MockAssistantClient extends AssistantClient {
@@ -88,6 +96,15 @@ class MockAssistantClient extends AssistantClient {
       await Future<void>.delayed(Duration(milliseconds: 30 + _rng.nextInt(60)));
       yield '$word ';
     }
+  }
+
+  @override
+  Future<ContextUsage?> contextUsage(Conversation conversation,
+      {bool justAnswered = false}) async {
+    if (conversation.messages.isEmpty) return null;
+    // Fake: ~3K of system prompt + tools, plus the transcript.
+    final chars = conversation.messages.fold<int>(0, (n, m) => n + m.text.length);
+    return ContextUsage(3200 + chars ~/ 3 + conversation.messages.length * 900, 65536);
   }
 
   String _replyFor(String text) {
