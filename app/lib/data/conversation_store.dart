@@ -46,6 +46,9 @@ class ConversationStore extends ChangeNotifier {
   /// connect screen while this is true.
   bool authError = false;
 
+  /// True while a transcript refetch after a cut-short reply is running.
+  bool refreshing = false;
+
   List<Conversation> get items =>
       List.unmodifiable([..._items]..sort((a, b) => b.updatedAt.compareTo(a.updatedAt)));
 
@@ -148,12 +151,53 @@ class ConversationStore extends ChangeNotifier {
         if (e is AuthRequired) {
           authError = true;
           reply.text = 'API key không hợp lệ hoặc chưa nhập. Hãy nhập lại key.';
-        } else if (reply.text.isEmpty) {
-          reply.text = 'Không kết nối được tới trợ lý.';
+          _finish();
+          return;
         }
+        final cut = e is ReplyInterrupted;
+        if (reply.text.trim().isEmpty) {
+          reply.text = cut
+              ? 'Câu trả lời bị ngắt trước khi tới. Hãy gửi lại.'
+              : 'Không kết nối được tới trợ lý.';
+        } else {
+          reply.text = '${reply.text.trimRight()}\n\n— Câu trả lời bị ngắt giữa chừng.';
+        }
+        // The agent keeps running when only the stream died, and stores
+        // the finished turn: fetch it instead of trusting the stub.
+        if (c.remote) refreshing = true;
         _finish();
+        if (c.remote) _reconcile(c, text);
       },
     );
+  }
+
+  /// Replaces [c]'s local transcript with the server's when the server holds
+  /// a complete answer to [question]; otherwise keeps the local stub (with
+  /// its error notice) and marks [c] for a refetch on the next open.
+  Future<void> _reconcile(Conversation c, String question) async {
+    try {
+      final msgs = await _client.loadMessages(c);
+      final answered = msgs.length >= 2 &&
+          msgs.last.role == Role.assistant &&
+          msgs.last.text.trim().isNotEmpty &&
+          msgs[msgs.length - 2].role == Role.user &&
+          msgs[msgs.length - 2].text.trim() == question.trim();
+      if (answered && streamingId != c.id) {
+        c.messages
+          ..clear()
+          ..addAll(msgs);
+        c.loaded = true;
+      } else {
+        c.loaded = false;
+      }
+    } on AuthRequired {
+      authError = true;
+    } catch (_) {
+      c.loaded = false;
+    } finally {
+      refreshing = false;
+      notifyListeners();
+    }
   }
 
   void stop() {

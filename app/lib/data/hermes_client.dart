@@ -13,6 +13,16 @@ class AuthRequired implements Exception {
   String toString() => 'API key không hợp lệ';
 }
 
+/// The reply stream ended without a complete answer: connection dropped, an
+/// `error` / `run.failed` frame, or no text at all. The agent may still have
+/// finished the turn server-side, so the transcript is worth refetching.
+class ReplyInterrupted implements Exception {
+  ReplyInterrupted(this.reason);
+  final String reason;
+  @override
+  String toString() => 'Câu trả lời bị ngắt: $reason';
+}
+
 /// Talks to Hermes Agent's API server, reached same-origin via the `/api`
 /// prefix (Caddy strips it and proxies to 127.0.0.1:8642).
 ///
@@ -20,12 +30,25 @@ class AuthRequired implements Exception {
 /// ~/.hermes/state.db), so the web app, the iPhone PWA and any other client
 /// share one history. Only the API key is kept on-device ([LocalStore]).
 class HermesAssistantClient extends AssistantClient {
-  HermesAssistantClient(this._local, {Uri? base})
-      : _base = base ?? Uri.base.resolve('/api/');
+  HermesAssistantClient(this._local,
+      {Uri? base, http.Client? httpClient, this.retryDelays = defaultRetryDelays})
+      : _base = base ?? Uri.base.resolve('/api/'),
+        _http = httpClient ?? http.Client();
 
   final LocalStore _local;
   final Uri _base;
-  final _http = http.Client();
+  final http.Client _http;
+
+  /// Waits between attempts when the server turns a message away before
+  /// taking it (agent restarting: Caddy 502, Hermes `runtime_draining`).
+  /// ~15 s in all, longer than an agent restart (~12 s measured).
+  final List<Duration> retryDelays;
+  static const defaultRetryDelays = [
+    Duration(seconds: 1),
+    Duration(seconds: 2),
+    Duration(seconds: 4),
+    Duration(seconds: 8),
+  ];
 
   Map<String, String> _headers({bool json = false, bool sse = false}) {
     final key = _local.apiKey;
@@ -121,13 +144,44 @@ class HermesAssistantClient extends AssistantClient {
     _check(res.statusCode, res.body, url);
   }
 
+  /// True when the server turned the request away before taking it, so
+  /// sending it again cannot duplicate a turn: Caddy's 502/503/504 while the
+  /// agent container restarts, or Hermes refusing with `runtime_draining`
+  /// (check_api_turn, before admission). A bare 500 may come after the turn
+  /// was admitted, so it is not retried.
+  static bool _refusedBeforeTaking(int status, String body) =>
+      status == 502 || status == 503 || status == 504 ||
+      (status == 500 && body.contains('runtime_draining'));
+
+  /// Sends `build()`, retrying on [_refusedBeforeTaking] per [retryDelays].
+  /// Returns a 2xx response, or a [okStatuses] one; otherwise throws.
+  Future<http.StreamedResponse> _sendRetrying(http.BaseRequest Function() build,
+      {Set<int> okStatuses = const {}}) async {
+    for (var attempt = 0;; attempt++) {
+      final req = build();
+      final res = await _http.send(req);
+      if ((res.statusCode >= 200 && res.statusCode < 300) ||
+          okStatuses.contains(res.statusCode)) {
+        return res;
+      }
+      final body = await res.stream.bytesToString();
+      if (attempt < retryDelays.length && _refusedBeforeTaking(res.statusCode, body)) {
+        await Future<void>.delayed(retryDelays[attempt]);
+        continue;
+      }
+      _check(res.statusCode, body, req.url);
+    }
+  }
+
   Future<void> _create(Conversation c) async {
     final url = _sessions();
-    final res = await _http.post(url,
-        headers: _headers(json: true),
-        body: jsonEncode({'id': c.id, 'title': c.title, 'source': 'api_server'}));
     // 409: already created (e.g. a retry after a dropped response).
-    if (res.statusCode != 409) _check(res.statusCode, res.body, url);
+    final res = await _sendRetrying(
+        () => http.Request('POST', url)
+          ..headers.addAll(_headers(json: true))
+          ..body = jsonEncode({'id': c.id, 'title': c.title, 'source': 'api_server'}),
+        okStatuses: {409});
+    await res.stream.drain<void>();
     c.remote = true;
   }
 
@@ -137,48 +191,58 @@ class HermesAssistantClient extends AssistantClient {
     if (!conversation.remote) await _create(conversation);
 
     final url = _sessions('/${Uri.encodeComponent(conversation.id)}/chat/stream');
-    final req = http.Request('POST', url)
+    final res = await _sendRetrying(() => http.Request('POST', url)
       ..headers.addAll(_headers(json: true, sse: true))
-      ..body = jsonEncode({'message': text, 'model_options': thinking.modelOptions});
+      ..body = jsonEncode({'message': text, 'model_options': thinking.modelOptions}));
 
-    final res = await _http.send(req);
-    if (res.statusCode != 200) {
-      _check(res.statusCode, await res.stream.bytesToString(), url);
-    }
-
-    // Hermes session SSE: `event: <name>` + `data: <json>` frames.
+    // Hermes session SSE: `event: <name>` + `data: <json>` frames, always
+    // ending with `done` (sent from a finally block, failed runs included).
+    // Anything else ending the stream means the reply was cut short.
     var event = '';
-    var streamed = false;
+    var gotText = false;
+    var failure = '';
     final lines = res.stream.transform(utf8.decoder).transform(const LineSplitter());
-    await for (final line in lines) {
-      if (line.startsWith('event:')) {
-        event = line.substring(6).trim();
-        continue;
+    try {
+      await for (final line in lines) {
+        if (line.startsWith('event:')) {
+          event = line.substring(6).trim();
+          continue;
+        }
+        if (!line.startsWith('data:')) continue;
+        final Object? data;
+        try {
+          data = jsonDecode(line.substring(5).trim());
+        } catch (_) {
+          continue;
+        }
+        if (data is! Map) continue;
+        switch (event) {
+          case 'assistant.delta':
+            final d = data['delta'];
+            if (d is String && d.isNotEmpty) {
+              gotText = true;
+              yield d;
+            }
+          case 'assistant.completed':
+            // Models that don't stream deltas only deliver the final text here.
+            final content = data['content'];
+            if (!gotText && content is String && content.isNotEmpty) {
+              gotText = true;
+              yield content;
+            }
+          case 'error':
+            failure = '${data['message'] ?? 'lỗi máy chủ'}';
+          case 'run.failed' || 'run.cancelled':
+            if (failure.isEmpty) failure = event;
+          case 'done':
+            if (failure.isNotEmpty) throw ReplyInterrupted(failure);
+            if (!gotText) throw ReplyInterrupted('empty reply');
+            return;
+        }
       }
-      if (!line.startsWith('data:')) continue;
-      final Object? data;
-      try {
-        data = jsonDecode(line.substring(5).trim());
-      } catch (_) {
-        continue;
-      }
-      if (data is! Map) continue;
-      switch (event) {
-        case 'assistant.delta':
-          final d = data['delta'];
-          if (d is String && d.isNotEmpty) {
-            streamed = true;
-            yield d;
-          }
-        case 'assistant.completed':
-          // Models that don't stream deltas only deliver the final text here.
-          final content = data['content'];
-          if (!streamed && content is String && content.isNotEmpty) yield content;
-        case 'error':
-          throw http.ClientException('${data['message'] ?? 'Lỗi máy chủ'}', url);
-        case 'done':
-          return;
-      }
+    } on http.ClientException catch (e) {
+      throw ReplyInterrupted(e.message);
     }
+    throw ReplyInterrupted(failure.isEmpty ? 'stream closed before done' : failure);
   }
 }
