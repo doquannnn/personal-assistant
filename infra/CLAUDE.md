@@ -32,14 +32,14 @@ Profile `dev` của Hermes phục vụ ở `/p/dev/...` trên cùng gateway (mul
 
 ## Python
 
-- `llm-proxy.py`, `llm-warmup.py`, `bench/latency.py`, `docs-index/build.py`: chỉ stdlib, Python 3.14.
+- `llm-proxy.py`, `llm-warmup.py`, `pa-watch.py`, `bench/latency.py`, `docs-index/build.py`: chỉ stdlib, Python 3.14.
   Thêm dependency ngoài thì chuyển sang uv workspace trước (xem kế hoạch, mục 2).
 
 ## Docker Compose
 
 - Compose 2.40.3, luôn gọi qua `../dc` (thêm `--env-file versions.env`, `PA_UID/PA_GID`).
 - `compose.yaml`: `llm`, `agent`, `llm-proxy` (chung network namespace với `agent`), `llm-warmup`,
-  `web`, `tunnel` (profile `tunnel`), công cụ `flutter` / `python` (profile `tools`). Dockerfile ở `docker/`.
+  `web`, `watch` (canh lỗi, `pa-watch.py`), `tunnel` (profile `tunnel`), công cụ `flutter` / `python` (profile `tools`). Dockerfile ở `docker/`.
 - `../start.sh` chạy bản container (Ctrl+C = `down`); bản systemd cũ là `start-systemd.sh`. Thử thay đổi
   bằng project khác (`./dc -p pa-test ...` + cổng `PA_*_PORT` khác) để không tranh cổng với bản thật.
 - `flutter-dev` phải `pub get` trước `flutter run`: `.dart_tool` trỏ pub cache của nơi chạy lần cuối.

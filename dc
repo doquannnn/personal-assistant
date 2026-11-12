@@ -13,7 +13,8 @@ export PA_HERMES_HOME="${PA_HERMES_HOME:-$HOME/.hermes}"
 export PA_MODELS_DIR="${PA_MODELS_DIR:-$HOME/llm/models}"
 export PA_MODEL="${PA_MODEL:-gemma-4-26B-A4B-it-qat-q4_0.gguf}"
 export PA_PREVIEW_DIR="${PA_PREVIEW_DIR:-$HOME/.local/share/personal-assistant/preview}"
-mkdir -p "$PA_PREVIEW_DIR"
+export PA_WATCH_DIR="${PA_WATCH_DIR:-$HOME/.local/share/personal-assistant/watch}"
+mkdir -p "$PA_PREVIEW_DIR" "$PA_WATCH_DIR"
 
 ENV_FILES=(--env-file "$ROOT/versions.env")
 # NGROK_DOMAIN cho service tunnel (không có file này thì tunnel không dùng được, như trước).

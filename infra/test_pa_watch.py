@@ -1,0 +1,199 @@
+"""Tests for pa-watch.py.  python3 -m unittest infra/test_pa_watch.py  (stdlib only)."""
+import importlib.util
+import json
+import os
+import pathlib
+import tempfile
+import threading
+import time
+import unittest
+import urllib.error
+import urllib.request
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+_spec = importlib.util.spec_from_file_location("pa_watch", pathlib.Path(__file__).with_name("pa-watch.py"))
+w = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(w)
+
+
+def frame(event, data):
+    return [f"event: {event}\n".encode(), f"data: {json.dumps(data)}\n".encode(), b"\n"]
+
+
+DONE = frame("done", {})
+
+
+class SseVerdict(unittest.TestCase):
+    def test_ok(self):
+        self.assertEqual(w.sse_verdict(frame("assistant.delta", {"delta": "ok"}) + DONE), (True, "ok", ""))
+
+    def test_completed_only(self):
+        ok, text, _ = w.sse_verdict(frame("assistant.completed", {"content": "ok"}) + DONE)
+        self.assertTrue(ok)
+        self.assertEqual(text, "ok")
+
+    def test_hermes_failed_run_is_a_failure(self):
+        lines = frame("assistant.completed", {"content": ""}) + frame("run.failed", {}) + DONE
+        self.assertEqual(w.sse_verdict(lines)[0], False)
+
+    def test_error_then_done(self):
+        ok, _, reason = w.sse_verdict(frame("error", {"message": "boom"}) + DONE)
+        self.assertFalse(ok)
+        self.assertIn("boom", reason)
+
+    def test_empty_reply(self):
+        self.assertEqual(w.sse_verdict(DONE), (False, "", "empty reply"))
+
+    def test_cut_before_done(self):
+        ok, text, reason = w.sse_verdict(frame("assistant.delta", {"delta": "nửa"}))
+        self.assertFalse(ok)
+        self.assertEqual(reason, "stream closed before done")
+
+    def test_garbage_skipped(self):
+        lines = [b"event: assistant.delta\n", b"data: {nope\n", b": keepalive\n"]
+        lines += frame("assistant.delta", {"delta": "ok"}) + DONE
+        self.assertTrue(w.sse_verdict(lines)[0])
+
+
+class Alerts(unittest.TestCase):
+    def setUp(self):
+        self.now = 1000.0
+        self.sent = []
+        self.a = w.Alerter(send=self.sent.append, clock=lambda: self.now, per_hour=3)
+
+    def test_dedupe_per_signature(self):
+        self.assertTrue(self.a.alert("x", sig="s"))
+        self.assertFalse(self.a.alert("x", sig="s"))
+        self.now += 6 * 3600 + 1
+        self.assertTrue(self.a.alert("x", sig="s"))
+
+    def test_hourly_cap(self):
+        for i in range(5):
+            self.a.alert(f"m{i}")
+        self.assertEqual(len(self.sent), 3)
+        self.now += 3601
+        self.assertTrue(self.a.alert("later"))
+
+    def test_canary_alerts_after_two_fails_and_on_recovery(self):
+        with tempfile.TemporaryDirectory() as d:
+            w.DATA = pathlib.Path(d)
+            cw = w.CanaryWatch(self.a)
+            bad = {"ok": False, "reason": "HTTP 502", "seconds": 1}
+            cw.record(bad, "tunnel")
+            self.assertEqual(self.sent, [])  # one blip is not an outage
+            cw.record(bad, "tunnel")
+            self.assertEqual(len(self.sent), 1)
+            self.assertIn("HTTP 502", self.sent[0])
+            cw.record(bad, "tunnel")
+            self.assertEqual(len(self.sent), 1)  # no spam while down
+            cw.record({"ok": True, "reason": "", "seconds": 2.1}, "tunnel")
+            self.assertEqual(len(self.sent), 2)
+            self.assertIn("bình thường", self.sent[1])
+            cw.record(bad, "tunnel")
+            cw.record(bad, "tunnel")
+            self.assertEqual(len(self.sent), 3)  # a new outage alerts again at once
+            self.assertEqual(len((w.DATA / "canary.jsonl").read_text().splitlines()), 6)
+
+
+class Reports(unittest.TestCase):
+    def test_parse_rejects_junk(self):
+        for raw in (b"", b"[]", b"{}", b'{"error": ""}', b"\xff"):
+            self.assertIsNone(w.parse_report(raw))
+
+    def test_parse_truncates(self):
+        r = w.parse_report(json.dumps({"error": "e" * 9000, "stack": "s" * 9000}).encode())
+        self.assertEqual(len(r["error"]), 2000)
+        self.assertEqual(len(r["stack"]), 6000)
+        self.assertEqual(r["env"], "main")
+
+    def test_signature_ignores_numbers(self):
+        a = w.parse_report(json.dumps({"kind": "flutter", "error": "RangeError: index 3 of 2",
+                                       "stack": "#0 foo (a.dart:10:5)\n#1 bar (b.dart:3:1)"}).encode())
+        b = w.parse_report(json.dumps({"kind": "flutter", "error": "RangeError: index 7 of 5",
+                                       "stack": "#0 foo (a.dart:11:5)\n#1 bar (b.dart:3:1)"}).encode())
+        c = w.parse_report(json.dumps({"kind": "flutter", "error": "StateError: x",
+                                       "stack": "#0 foo (a.dart:10:5)"}).encode())
+        self.assertEqual(w.report_signature(a), w.report_signature(b))
+        self.assertNotEqual(w.report_signature(a), w.report_signature(c))
+
+
+class ReportEndpoint(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        w.DATA = pathlib.Path(self.tmp.name)
+        self.sent = []
+        alerter = w.Alerter(send=self.sent.append)
+        self.srv = ThreadingHTTPServer(("127.0.0.1", 0), w.make_handler(alerter, lambda: ["main", "dev", None]))
+        threading.Thread(target=self.srv.serve_forever, daemon=True).start()
+        self.url = f"http://127.0.0.1:{self.srv.server_address[1]}/_report"
+
+    def tearDown(self):
+        self.srv.shutdown()
+        self.srv.server_close()
+        self.tmp.cleanup()
+
+    def post(self, body, key="main"):
+        data = body if isinstance(body, bytes) else json.dumps(body).encode()
+        h = {"Content-Type": "application/json"}
+        if key:
+            h["Authorization"] = f"Bearer {key}"
+        try:
+            return urllib.request.urlopen(urllib.request.Request(self.url, data, h), timeout=5).status
+        except urllib.error.HTTPError as e:
+            e.close()
+            return e.code
+
+    def test_needs_a_known_key(self):
+        self.assertEqual(self.post({"error": "x"}, key=None), 401)
+        self.assertEqual(self.post({"error": "x"}, key="nope"), 401)
+        self.assertEqual(self.post({"error": "x"}, key="None"), 401)
+
+    def test_too_big_and_bad_body(self):
+        self.assertEqual(self.post(b"x" * (w.MAX_REPORT + 1)), 413)
+        self.assertEqual(self.post(b"not json"), 400)
+
+    def test_stores_and_alerts_once_per_bug(self):
+        r = {"kind": "flutter", "error": "Null check operator used on a null value",
+             "stack": "#0 _ChatScreenState.build (chat_screen.dart:88:12)", "env": "preview"}
+        self.assertEqual(self.post(r, key="dev"), 204)
+        self.assertEqual(self.post(r, key="dev"), 204)
+        lines = (w.DATA / "reports.jsonl").read_text().splitlines()
+        self.assertEqual(len(lines), 2)
+        self.assertEqual(len(self.sent), 1)
+        self.assertIn("Null check", self.sent[0])
+        self.assertIn("preview", self.sent[0])
+
+
+class Digest(unittest.TestCase):
+    def test_unanswered_and_failed_turns(self):
+        now = 10_000.0
+        msgs = [
+            {"role": "user", "content": "cũ", "timestamp": 10},
+            {"role": "user", "content": "a", "timestamp": 9000},
+            {"role": "assistant", "content": "", "timestamp": 9001},  # tool-call step, no text
+            {"role": "assistant", "content": "trả lời a", "timestamp": 9002},
+            {"role": "user", "content": "b", "timestamp": 9100},       # never answered
+            {"role": "user", "content": "c", "timestamp": 9200, "display_kind": "failed_turn"},
+            {"role": "user", "content": "d", "timestamp": 9300},
+            {"role": "assistant", "content": "trả lời d", "timestamp": 9301},
+            {"role": "user", "content": "đang chạy", "timestamp": now - 30},  # too recent to judge
+        ]
+        asked, bad = w.analyze_turns(msgs, since=1000, now=now)
+        self.assertEqual(asked, 3)
+        self.assertEqual([(q, why) for _, q, why in bad], [("b", "không có câu trả lời"), ("c", "failed_turn")])
+
+    def test_errors_log(self):
+        with tempfile.NamedTemporaryFile("w", delete=False, suffix=".log") as f:
+            f.write("2020-01-01 00:00:00,1 ERROR old.logger: x\n"
+                    f"{time.strftime('%Y-%m-%d %H:%M:%S')},5 ERROR aiohttp.server: Error handling\n"
+                    f"{time.strftime('%Y-%m-%d %H:%M:%S')},6 WARNING agent: meh\n"
+                    "Traceback (most recent call last):\n")
+        try:
+            c = w.scan_errors(f.name, since=time.time() - 3600)
+            self.assertEqual(dict(c), {"aiohttp.server": 1})
+        finally:
+            os.unlink(f.name)
+
+
+if __name__ == "__main__":
+    unittest.main()

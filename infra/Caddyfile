@@ -13,6 +13,7 @@
 #
 # Trong container (compose.yaml, service web) các địa chỉ được đổi bằng biến môi trường:
 #   PA_BIND=0.0.0.0, HERMES_UPSTREAM=agent:8642, FLUTTER_DEV_UPSTREAM=flutter-dev:8765,
+#   WATCH_UPSTREAM=watch:8710,
 #   PA_REPO=/srv và HOME=/srv (bản web nằm sẵn trong image ở /srv/app/build/web).
 # Không đặt biến nào = chạy trên máy như cũ.
 #
@@ -48,6 +49,17 @@
 	}
 }
 
+# /_report → infra/pa-watch.py: báo lỗi Dart từ app (mọi bản build, cùng origin).
+# pa-watch tự kiểm Bearer key của cả hai profile; body giới hạn 16 KB.
+(watch_report) {
+	handle /_report {
+		request_body {
+			max_size 16KB
+		}
+		reverse_proxy {$WATCH_UPSTREAM:127.0.0.1:8710}
+	}
+}
+
 # Serve một bản build Flutter web (SPA) từ thư mục {args[0]}.
 (flutter_web) {
 	root * "{args[0]}"
@@ -74,6 +86,7 @@ http://:8700 {
 	bind {$PA_BIND:127.0.0.1}
 
 	import hermes_api
+	import watch_report
 
 	# Bản preview: build bằng --base-href /preview/ và API_BASE=/preview/api/,
 	# prefix bị cắt trước khi tìm file. API đi vào profile dev, không đụng dữ
@@ -98,6 +111,7 @@ http://:8701 {
 	import hermes_dev_api /api {
 		header_up -Origin
 	}
+	import watch_report
 
 	handle {
 		reverse_proxy {$FLUTTER_DEV_UPSTREAM:127.0.0.1:8765}
