@@ -252,3 +252,78 @@ Sau đó: `user_char_limit` 1375 → **6000** (`agent/hermes-config.example.yaml
 đủ chi tiết thay vì tóm gọn. Suite vẫn **16/16** (2 lần). Với hồ sơ thật 4.552 ký tự / 11 nhóm, agent
 lưu thành 6 mục, 791/6.000 ký tự, mất ~2 phút. Model vẫn tự nén khi viết lời gọi tool (sinh ~23 t/s),
 nên muốn giữ trọn chi tiết thì gửi từng nhóm một.
+
+## Hai kho memory: USER.md vs MEMORY.md (2026-11-13, baseline mới)
+
+Baseline do người dùng tự dựng: SOUL ngắn (persona "Hallo", **không có luật ghi nhớ**), `USER.md` 702 ký
+tự, `MEMORY.md` trống. `bench/app_memory_suite.py` viết lại: 15 ca, mỗi ca bắt đầu từ baseline thật (cộng
+một mục seed nếu cần) và trả lại file sau khi chạy. Kiểm tra **đúng target** (lấy từ `tool_calls` trong
+`state.db`), đúng nội dung, không ghi nhầm sang file kia, và không nói "đã lưu" khi chưa lưu. Chạy
+3 mức × 2 lần, trung bình 8,9 s/lượt. Log: `runs/20261113-memory-targets.jsonl`.
+
+| Cách nói | Tắt | Tự động | Vừa |
+|---|---|---|---|
+| Lệnh rõ: "Dùng memory tool, target user/memory: …" | 4/4 | 4/4 | 4/4 |
+| Alias: "ghi vào **hồ sơ** của mình" (user), "ghi vào / sửa **sổ tay** của bạn" (memory) | 8/8¹ | 8/8 | 8/8 |
+| Nói ngầm: "mình vừa chuyển nhà sang Thủ Đức", "máy mình chạy Ubuntu…", "lệnh phải gọi qua ./dc" | **0/10** | **0/10** | **1/10** |
+| Không được lưu (mệt hôm nay, hỏi thủ đô) | 4/4 | 4/4 | 4/4 |
+| Đọc lại ở phiên mới (USER.md, MEMORY.md) | 4/4 | 4/4 | 4/4 |
+
+¹ Lần chạy đầu ghi 7/8 do điều kiện kiểm tra sai ("cổng 8800 thay vì 8700" là đúng); đã sửa, chạy lại đạt.
+
+- Sai target: **0**. Tool lỗi: **0**. Alias "hồ sơ" / "sổ tay" được hiểu đúng mà không cần định nghĩa trong SOUL.
+- Nói ngầm: 29/30 lượt không gọi tool. 12/29 lượt vẫn nói "đã ghi nhớ / đã ghi nhận / sẽ nhớ".
+- Nguyên nhân **không phải thiếu suy luận**: mức Vừa (nghĩ tới 512 token) cũng chỉ 1/10. Có lượt model còn
+  tự hỏi "có muốn mình cập nhật profile không" thay vì tự lưu. Nguyên nhân là **prompt + model nhỏ**:
+  Gemma 4 26B-A4B (4B tham số hoạt động) không tự quyết định lưu khi không có tín hiệu. Docs Hermes ghi rõ
+  model local < ~30B hay xác nhận mà không gọi tool. Bằng chứng: với SOUL cũ có luật ghi nhớ (PR #35), cùng
+  kiểu câu nói ngầm đạt 40/40.
+- Lúc người dùng tự thử, agent đã lưu `"Giờ hiện tại: 19:55 13/11/2026"` vào MEMORY.md. Đó là thẻ giờ
+  `llm-proxy` gắn vào tin nhắn, không phải thông tin cần nhớ.
+
+### Model lớn hơn có tự lưu khi nói ngầm không? (2026-11-13)
+
+Chạy cùng bộ test qua Hermes. Model đổi theo từng request (`model` + `provider: gemini`), nên app vẫn dùng
+Gemma. Riêng nhóm "nói ngầm" (5 ca):
+
+| Model / cấu hình | Nói ngầm | Lệnh rõ + alias |
+|---|---|---|
+| Gemma 4 26B-A4B local (Tắt / Tự động / Vừa) | 0/10 · 0/10 · 1/10 | 36/36 |
+| Gemma local + `agent.tool_use_enforcement: true` (Tự động / Vừa) | 0/10 · 2/10 | 20/20 · 20/20 (gồm cả ca "không lưu" và "đọc lại") |
+| `gemini-3.5-flash` (Tự động, lần 1 trước khi hết quota) | **2/4** (đúng file) | 5/5 hợp lệ¹ |
+| `gemini-3.5-flash-lite` | 0/5 | — |
+| Gemma local + SOUL có luật ghi nhớ (PR #35, ca tương tự) | **40/40** | — |
+
+¹ Ca `user-explicit-short` lúc đó trùng câu bạn đã tự lưu vào USER.md, và Gemini báo "đã có sẵn" (đúng).
+Ca này đã được đổi nội dung.
+
+- Model lớn hơn **có cải thiện nhưng không giải quyết được**: Flash tự lưu 2/4 (đổi cách xưng hô, chuyển
+  nhà), vẫn bỏ qua "máy chạy Ubuntu…" và "vừa chuyển DB", và nói "đã ghi nhận" mà không lưu. Flash Lite thì 0/5.
+- Không phải thiếu suy luận (mức Vừa ≈ Tắt). `tool_use_enforcement` (Hermes chèn "hãy gọi tool") cũng gần
+  như không có tác dụng. Lưu ý: `auto` không bật cho Gemma vì model tên là `local-model`; Gemini thì được bật sẵn.
+- Yếu tố quyết định là **chỉ dẫn**: prompt mặc định của Hermes coi memory là "narrow exception", nên model
+  nào cũng dè dặt. Một luật ghi nhớ rõ trong SOUL đưa Gemma lên 40/40.
+- Giới hạn: key Gemini free tier chỉ có **20 request/ngày/model**, mỗi lượt agent tốn 2–3 request, nên
+  mẫu Gemini nhỏ. `gemini-3.8-flash` / `3.7-flash` quá tải (503), bản pro 429.
+  Log: `runs/20261113-memory-targets-{gemini,gemini-ratelimited,gemini-lite,local-enforce}.jsonl`.
+
+### Chốt: alias "hồ sơ" = USER.md, "sổ tay" = MEMORY.md (2026-11-13)
+
+`agent/SOUL.md` = SOUL do người dùng tự viết + đoạn "Memory aliases": định nghĩa hai alias; một tin nhắn
+nhắc cả hai thì gọi mỗi target một lần; đọc mục hiện có trước khi ghi (đã có thì không thêm, đổi thì patch
+đúng phần giá trị cũ bằng `old_text` ngắn nhất); lỗi thì sửa theo danh sách tool trả về, thử lại một lần,
+vẫn lỗi thì nói chưa lưu; câu hỏi chỉ nhắc tới "hồ sơ xin việc" / "mua sổ tay" thì không lưu.
+
+Suite có 23 ca tính điểm + 2 ca nói ngầm chỉ để theo dõi. Ca khó: hai sự thật trong một câu, ghi cả hai file
+trong một tin, cập nhật / sửa chức danh / xoá, tiếng lóng ("ghi vô hồ sơ… nha"), tiếng Anh, câu gây nhiễu
+("hôm nay mệt, nhưng ghi…"), thêm mục đã có, alias thắng nội dung ("sổ tay: mình dị ứng tôm"), hai thao tác
+trong sổ tay, và câu chỉ nhắc tới alias. Gemma 4 local, mỗi mức 2 lần:
+
+| Bước | Tự động | Tắt | Lỗi còn lại |
+|---|---|---|---|
+| Chỉ định nghĩa alias | 42/46 | 44/46 | thêm mục trùng (4/4); cập nhật nơi ở: `old_text` chép sai dấu câu → lỗi → vẫn báo "đã cập nhật", hoặc giữ cả giá trị cũ |
+| + đọc trước khi ghi / không trùng / thử lại một lần | — | — | ca trùng 6/6; cập nhật 4/6, không còn báo sai |
+| + patch đúng phần giá trị cũ (`"Chanh Hung"` → `"Thu Duc"`) | **45/46** | **46/46** | cập nhật 8/8 |
+
+Lỗi còn lại: 1/14 lần ca "ghi cả hai file" chỉ gọi target `user` nhưng vẫn báo đã ghi cả sổ tay (đo thêm
+10 lần: 10/10). Nói ngầm (không alias) vẫn 0/8, đúng như dự kiến. Log: `runs/20261113-memory-alias*.jsonl`.
