@@ -43,7 +43,7 @@
    - `SOUL.md`: tính cách / system prompt. Bản gốc ở `agent/SOUL.md` (chép vào `~/.hermes/SOUL.md`); có danh sách công cụ đang có / chưa kết nối để agent trả lời
      "chưa được kết nối" / "chưa có công cụ" ngay thay vì đi tìm.
    - `memories/`: bộ nhớ dài hạn của người dùng.
-   - `skills/`: kỹ năng/quy trình agent dùng lại.
+   - `skills/`: kỹ năng/quy trình agent dùng lại. App không nạp skill nào (toolset `skills` tắt ở `api_server`, xem `agent/hermes-config.example.yaml`).
    - `cron/`: tác vụ định kỳ (nhắc việc, tóm tắt ngày…).
 
 3. **Model**

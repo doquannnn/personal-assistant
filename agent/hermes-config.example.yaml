@@ -44,8 +44,15 @@ auxiliary:
 platform_toolsets:
   # The app goes through Hermes' API server. Its default toolset (hermes-api-server) adds
   # terminal/file/code/browser tools: ~9.3K prompt tokens, ~20s of prefill on a cold cache.
-  # Assistant tools only: ~3K tokens. session_search/todo/cronjob load via tool_search.
-  api_server: [memory, web, skills, session_search, todo, cronjob]
+  # Assistant tools only. session_search/todo/cronjob load via tool_search (Hermes' own lazy
+  # loading). No skills toolset: its index of ~40 bundled skills plus skill_* tools cost ~2.4K
+  # tokens on every chat. Prompt + tools at the start of a chat: ~3.3K tokens (was 5.8K).
+  api_server: [memory, web, session_search, todo, cronjob]
+
+plugins:
+  # The bundled agent-importers plugin only adds an OpenClaw-migration skill.
+  enabled: []
+  disabled: [agent-importers]
 
 # Re-send only the newest photo on later turns: each replayed image costs ~7 s of CPU encoding
 # whenever the prompt cache is lost (switching conversations / profiles).
