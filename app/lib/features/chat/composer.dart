@@ -179,7 +179,17 @@ class Composer extends StatelessWidget {
         minLines: 1,
         maxLines: 5,
         textInputAction: TextInputAction.send,
-        onSubmitted: (_) => streaming ? null : onSend(),
+        // On web the engine submits on every Enter, Shift+Enter included
+        // (text_editing.dart maybeSendAction): that one is a newline instead.
+        // ...and keep focus there, unlike the default submit which unfocuses.
+        onEditingComplete: () {
+          controller.clearComposing();
+          if (!HardwareKeyboard.instance.isShiftPressed) focusNode.unfocus();
+        },
+        onSubmitted: (_) {
+          if (streaming || HardwareKeyboard.instance.isShiftPressed) return;
+          onSend();
+        },
         style: AppType.message.copyWith(color: p.textPrimary, height: 1.4),
         decoration: InputDecoration.collapsed(
           hintText: 'Hỏi bất cứ điều gì',
