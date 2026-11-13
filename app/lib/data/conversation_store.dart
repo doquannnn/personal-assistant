@@ -228,7 +228,7 @@ class ConversationStore extends ChangeNotifier {
       for (var i = 0;; i++) {
         try {
           final msgs = await _client.loadMessages(c);
-          if (streamingId == c.id || c.messages.last != reply) return;
+          if (streamingId == c.id || c.messages.lastOrNull != reply) return;
           final answered = msgs.length >= 2 &&
               msgs.last.role == Role.assistant &&
               msgs.last.text.trim().isNotEmpty &&
@@ -251,7 +251,7 @@ class ConversationStore extends ChangeNotifier {
         }
         if (i >= reconcileDelays.length) return;
         await Future<void>.delayed(reconcileDelays[i]);
-        if (streamingId == c.id || c.messages.last != reply) return;
+        if (streamingId == c.id || c.messages.lastOrNull != reply) return;
       }
     } finally {
       if (!done) {
