@@ -203,3 +203,23 @@ ghi chú ~6K token); cứ 5 lượt bật một tiến trình chiếm thêm 2 Gi
 - Dừng bằng SIGTERM/HUP thì `down` sạch. SIGINT bị bỏ qua khi start.sh được chạy nền từ một
   script khác (bash đặt SIGINT = ignore cho job nền, và trap không gỡ được), còn Ctrl+C trong
   terminal vẫn chạy bình thường.
+
+### Soak 3 giờ (2026-11-12 21:04 → 00:05)
+
+Cùng kịch bản, 15 đợt +2 GiB GPU, một hội thoại dài dần (Hermes nén 4 lần).
+
+- 71/72 lượt OK. Lượt hỏng duy nhất là lượt đầu tiên, gửi ngay khi start.sh báo sẵn sàng: Hermes còn
+  `gateway_state: starting` (đang nối Telegram) nên trả 500 trơn (`runtime_draining`, app không thể
+  biết là gửi lại được). Đã sửa: start.sh chờ `/health/detailed` báo `running`/`degraded` rồi mới báo
+  "Đang chạy". Thử lại 4 lần khởi động + gửi ngay: 4/4 OK (~22 s, có nạp prompt lần đầu).
+- GPU guard kích hoạt 1 lần (còn 765 MiB, lúc đợt +2 GiB trùng lượt ảnh): llama bị dừng, supervise
+  bật lại, lượt ảnh vẫn trả lời (283 s). 0 `Not enough memory`, 0 llama trap, gnome-shell giữ PID.
+- Nén ngữ cảnh (không suy nghĩ): 131 / 215 / 275 / 353 s, đều commit; dưới trần 600 s nhưng tăng
+  dần theo độ dài bản tóm tắt cũ cần gộp.
+- Dừng bằng SIGINT khi start.sh chạy nền: `down` sạch, không còn tiến trình.
+- Chạy lại đủ 3 giờ sau sửa (2026-11-13 00:15 → 03:15): **73/73 lượt OK**, lượt đầu sau khởi động
+  trả lời sau 26 s. Guard kích hoạt 1 lần (còn 752 MiB), llama tự bật lại; 0 `Not enough memory`,
+  0 gnome `CS rejected`, 0 llama trap, gnome-shell giữ PID suốt. Lượt dài nhất 533 s (lượt dài
+  trùng nén ngữ cảnh), vẫn dưới trần 600 s. Dừng bằng SIGINT: sạch sau ~12 s.
+- RAM hệ thống (29 GiB, GTT nằm trong đó): stack chạy còn ~10.6 GiB khả dụng, swap không tăng;
+  journal không có OOM kill nào (kernel lẫn systemd-oomd) từ 08/11.
