@@ -150,6 +150,18 @@ class Composer extends StatelessWidget {
     if (source != null) onPickImage(source);
   }
 
+  void _insertNewline() {
+    final value = controller.value;
+    final sel = value.selection;
+    final start = sel.isValid ? sel.start : value.text.length;
+    final end = sel.isValid ? sel.end : value.text.length;
+    controller.value = value.copyWith(
+      text: value.text.replaceRange(start, end, '\n'),
+      selection: TextSelection.collapsed(offset: start + 1),
+      composing: TextRange.empty,
+    );
+  }
+
   Widget _field(BuildContext context) {
     final p = context.palette;
     return CallbackShortcuts(
@@ -157,6 +169,9 @@ class Composer extends StatelessWidget {
         const SingleActivator(LogicalKeyboardKey.enter): () {
           if (!streaming) onSend();
         },
+        // Enter sends, so the field's own newline never fires: insert it here.
+        const SingleActivator(LogicalKeyboardKey.enter, shift: true):
+            _insertNewline,
       },
       child: TextField(
         controller: controller,
