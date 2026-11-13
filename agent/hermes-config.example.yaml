@@ -49,6 +49,12 @@ platform_toolsets:
   # tokens on every chat. Prompt + tools at the start of a chat: ~3.3K tokens (was 5.8K).
   api_server: [memory, web, session_search, todo, cronjob]
 
+memory:
+  # User profile (USER.md) is injected into every chat. Default 1375 chars (~500 tokens) made
+  # the agent squeeze a 4.5K-char pasted profile into 438 chars (bench/RESULTS.md 2026-11-13).
+  # 6000 chars ≈ 2.2K tokens at most, paid only as the profile actually grows.
+  user_char_limit: 6000
+
 plugins:
   # The bundled agent-importers plugin only adds an OpenClaw-migration skill.
   enabled: []
