@@ -43,5 +43,13 @@ void main() {
     await tester.sendKeyEvent(LogicalKeyboardKey.enter);
     await tester.pump();
     expect(sent, 1);
+
+    // Web: the engine submits on Shift+Enter too; that must not send.
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+    await tester.testTextInput.receiveAction(TextInputAction.send);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+    expect(sent, 1);
+    await tester.testTextInput.receiveAction(TextInputAction.send);
+    expect(sent, 2);
   });
 }
