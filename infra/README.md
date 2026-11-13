@@ -19,7 +19,9 @@ ngrok cloud ──tunnel──► tunnel (ngrok agent)
 ```
 
 App web và API **cùng origin** (`/api/...`), nhưng trình duyệt vẫn gửi header `Origin`, nên domain
-ngrok phải nằm trong `API_SERVER_CORS_ORIGINS` của Hermes (xem bước 1).
+ngrok **và** `http://127.0.0.1:8700` (mở trên máy / qua đường hầm SSH) phải nằm trong
+`API_SERVER_CORS_ORIGINS` của Hermes (xem bước 1). Thiếu origin nào thì từ đó vẫn xem được danh sách
+chat (GET) nhưng gửi tin (POST) bị 403 → app báo "Không kết nối được tới trợ lý".
 
 | File | Vai trò |
 |---|---|
@@ -43,7 +45,7 @@ Trong `~/.hermes/.env` cần có (sinh key bằng `openssl rand -hex 32`):
 API_SERVER_ENABLED=true
 API_SERVER_KEY=<chuỗi bí mật dài>
 # Bắt buộc: Hermes trả 403 cho request từ trình duyệt có Origin không nằm trong danh sách này.
-API_SERVER_CORS_ORIGINS=https://<tên>.ngrok-free.dev
+API_SERVER_CORS_ORIGINS=https://<tên>.ngrok-free.dev,http://127.0.0.1:8700,http://localhost:8700
 ```
 
 **Không** để dòng `API_SERVER_HOST` trong `.env` (`start.sh` sẽ nhắc): Hermes ưu tiên `.env` hơn
