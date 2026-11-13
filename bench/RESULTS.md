@@ -223,3 +223,32 @@ Cùng kịch bản, 15 đợt +2 GiB GPU, một hội thoại dài dần (Hermes
   trùng nén ngữ cảnh), vẫn dưới trần 600 s. Dừng bằng SIGINT: sạch sau ~12 s.
 - RAM hệ thống (29 GiB, GTT nằm trong đó): stack chạy còn ~10.6 GiB khả dụng, swap không tăng;
   journal không có OOM kill nào (kernel lẫn systemd-oomd) từ 08/11.
+
+## Ghi nhớ từ app — `bench/app_memory_suite.py` (2026-11-13)
+
+Lỗi: trong app, agent trả lời "đã ghi nhớ" khi nhận hồ sơ cá nhân, "phản hồi thân thiện hơn"…
+nhưng `USER.md` vẫn trống. Log: `tool_turns=0`, tức model không gọi tool `memory`. Tool vẫn chạy
+được; `hermes_memory_suite.sh` không bắt được lỗi này vì nó chạy qua CLI và luôn nói rõ "ghi nhớ lâu dài".
+
+Suite mới đi đúng đường app (API server, toolset `api_server`, mức suy nghĩ của app). Có 8 ca, mỗi ca
+một phiên mới. Kiểm tra file memory thật, các lần gọi tool lưu trong `state.db`, và luật "không gọi
+memory thành công thì không được nói đã ghi nhớ".
+
+| | Tự động | Tắt |
+|---|---|---|
+| Trước (SOUL cũ) | 5/8: trượt `implicit-fact`, `friendly-style`, `standing-rule` (không gọi tool, vẫn nói đã nhớ) | — |
+| Sau (SOUL thêm luật ghi nhớ) | **32/32** (4 lần) | **8/8** |
+
+Nguyên nhân: model chỉ gọi `memory` khi có chữ "nhớ"/"cập nhật". Prompt mặc định của Hermes coi memory
+là "narrow exception", còn SOUL chỉ liệt kê "ghi nhớ thông tin về bạn" mà không nói khi nào phải ghi.
+Sửa: `agent/SOUL.md` liệt kê những gì phải lưu (tên, nơi ở, sở thích, giọng văn, quy ước trả lời, hồ
+sơ dán vào), những gì không lưu (chuyện chỉ đúng hôm nay), và chỉ được nói "đã ghi nhớ" sau khi tool
+báo thành công.
+
+Hồ sơ thật 4.552 ký tự: 1 lần gọi thành công, agent tóm còn 438/1.375 ký tự (giới hạn `user_char_limit`),
+nên chi tiết nhỏ bị bỏ. Log: `runs/20261113-app-memory-*.jsonl`.
+
+Sau đó: `user_char_limit` 1375 → **6000** (`agent/hermes-config.example.yaml`), và SOUL bảo agent lưu
+đủ chi tiết thay vì tóm gọn. Suite vẫn **16/16** (2 lần). Với hồ sơ thật 4.552 ký tự / 11 nhóm, agent
+lưu thành 6 mục, 791/6.000 ký tự, mất ~2 phút. Model vẫn tự nén khi viết lời gọi tool (sinh ~23 t/s),
+nên muốn giữ trọn chi tiết thì gửi từng nhóm một.
