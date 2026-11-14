@@ -44,10 +44,20 @@ auxiliary:
 platform_toolsets:
   # The app goes through Hermes' API server. Its default toolset (hermes-api-server) adds
   # terminal/file/code/browser tools: ~9.3K prompt tokens, ~20s of prefill on a cold cache.
-  # Assistant tools only. session_search/todo/cronjob load via tool_search (Hermes' own lazy
-  # loading). No skills toolset: its index of ~40 bundled skills plus skill_* tools cost ~2.4K
-  # tokens on every chat. Prompt + tools at the start of a chat: ~3.3K tokens (was 5.8K).
+  # Assistant tools only. todo/cronjob load via tool_search (Hermes' own lazy loading);
+  # session_search is eager (see tools.tool_search.defer below). No skills toolset: its index of
+  # ~40 bundled skills plus skill_* tools cost ~2.4K tokens on every chat.
   api_server: [memory, web, session_search, todo, cronjob]
+
+tools:
+  tool_search:
+    # Hermes' default defer list (hermes_cli/config_defaults.py, v0.23.0) minus session_search.
+    # An explicit list replaces the default wholesale, so it is copied in full. Behind tool_search
+    # the local model almost never searched past chats (31/57, implicit questions 3/15); eager +
+    # the SOUL line: 43-47/57 (bench/RESULTS-session-search.md). Cost: ~1K prompt tokens per chat.
+    defer: [computer_use, image_generate, todo_list, process_manage, cronjob_manage, browser_vault,
+            drive_preview, gui_tour, desktop_preview, annotate_preview, manage_catalog, show_tip,
+            desktop_project, close_terminal, set_theme, read_terminal, read_window_below, focus_pane]
 
 memory:
   # User profile (USER.md) is injected into every chat. Default 1375 chars (~500 tokens) made

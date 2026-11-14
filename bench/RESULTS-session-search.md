@@ -103,7 +103,7 @@ riêng trước khi kết luận dòng SOUL làm chậm.
 
 Mức Vừa cải thiện ở A (49/57) nhưng mất 50–90 s/lượt (p90 150–250 s), nên không phải cách sửa.
 
-## Đề xuất (chưa áp dụng)
+## Đề xuất (1 và 2 đã áp dụng, xem mục dưới)
 
 1. **Nạp sẵn `session_search`** cho app: thêm vào `agent/hermes-config.example.yaml` (và
    `~/.hermes/config.yaml`, rồi restart agent):
@@ -125,6 +125,19 @@ Mức Vừa cải thiện ở A (49/57) nhưng mất 50–90 s/lượt (p90 150�
 3. Việc chưa giải quyết: từ đồng nghĩa (thuốc ↔ tên thuốc, sách ↔ tên sách). Hướng thử tiếp: dặn
    model tìm bằng **danh từ riêng hoặc 1 từ ngắn** và đổi từ khi ra 0 kết quả, hoặc dùng `browse`
    (gọi không tham số) cho câu "gần đây mình…".
+
+## Đã áp dụng: nạp sẵn + dòng SOUL (2026-11-14)
+
+- `agent/hermes-config.example.yaml` và `~/.hermes/config.yaml`: `tools.tool_search.defer` = danh sách mặc
+  định trừ `session_search`. Đã restart agent.
+- `~/.hermes/SOUL.md`: thêm đúng dòng `SOUL_HINT` đã test. Bản trong repo nằm ở thay đổi chưa commit của
+  `agent/SOUL.md` (nhánh `memory-target-tests`, cùng bản SOUL "Hallo" đang chạy).
+- Kiểm lại trên stack thật, mức Tự động, 1 lần: **15/19**, trung vị **6 s/lượt**, 0 lượt dùng `tool_search`.
+  Còn trượt `implicit-medicine`, `implicit-book`, `time-this-week` (từ khoá không có trong phiên cũ) và
+  `lang-no-diacritics` (không tìm). Câu không cần tìm: 1,2 s, không gọi tool. Mức 24 s ở cấu hình D trước đó
+  không lặp lại, nên nhiều khả năng do máy bận lúc đo chứ không do dòng SOUL.
+  Log: `runs/20261114-session-search-applied.jsonl`.
+- Hoàn tác: `~/.hermes/config.yaml.bak-before-ss-eager-final`, `~/.hermes/SOUL.md.bak-before-session-search`.
 
 ## Đối chứng Gemini (2026-11-14, tập con, cấu hình hoãn nạp như app)
 
