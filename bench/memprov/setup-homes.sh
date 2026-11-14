@@ -54,3 +54,33 @@ cat "$HERE/soul35-memory-rule.md" >> "$D/baseline-soul35/SOUL.md"
 # baseline-soulv2: the app's SOUL.md + the widened memory rule (soulv2-memory-rule.md).
 rm -rf "$D/baseline-soulv2"; cp -a "$D/baseline" "$D/baseline-soulv2"
 cat "$HERE/soulv2-memory-rule.md" >> "$D/baseline-soulv2/SOUL.md"
+
+# --- hard set (BENCH_CASES=hard) -------------------------------------------------------------
+# All three: soulv2's SOUL.md, chat sent through side-proxy (/agent) so it can hold provider calls
+# until the chat is idle (run side-proxy with SIDE_IDLE=20, see hard.sh).
+for t in hard-baseline hard-mem0 hard-mem0-nlp; do rm -rf "${D:?}/${t:?}"; done
+cp -a "$D/baseline-soulv2" "$D/hard-baseline"
+cp -a "$D/mem0" "$D/hard-mem0"; cp "$D/baseline-soulv2/SOUL.md" "$D/hard-mem0/SOUL.md"
+"$HERE/patch-mem0-queue.py" "$D/hard-mem0/plugins/mem0/__init__.py"   # never drop a turn's sync
+for t in hard-baseline hard-mem0; do
+  sed -i 's|^    base_url: http://127.0.0.1:8080/v1$|    base_url: http://127.0.0.1:8095/agent/v1|' "$D/$t/config.yaml"
+done
+cp -a "$D/hard-mem0" "$D/hard-mem0-nlp"
+# Extra deps go into the plugin's pyproject: Hermes rebuilds the plugin venv from it (uv.lock) on
+# start, so anything installed by hand is removed. en_core_web_sm is a URL dependency Hermes does
+# not resolve, so it is added afterwards (it survives: the start-up refresh keeps it).
+python3 - "$D" <<'PY'
+import pathlib, sys
+D = pathlib.Path(sys.argv[1])
+for t, extra in (("hard-mem0", ['"ollama"', '"qdrant-client>=1.9,<2"']),
+                 ("hard-mem0-nlp", ['"ollama"', '"qdrant-client>=1.9,<2"', '"spacy>=3.7.0"', '"fastembed>=0.3.1"'])):
+    p = D / t / "plugins/mem0/pyproject.toml"
+    s = p.read_text()
+    s = s.replace('    "httpx>=0.27,<1",\n]', '    "httpx>=0.27,<1",\n' + "".join(f"    {e},\n" for e in extra) + "]")
+    p.write_text(s)
+PY
+for t in hard-mem0 hard-mem0-nlp; do BENCH_CFG=$t "$HERE/dcb" run --rm --no-deps hermes plugins enable mem0; done
+V=$(cd "$D/hard-mem0-nlp" && ls -dt installs/*/environments/*/venv | head -1)
+BENCH_CFG=hard-mem0-nlp "$HERE/dcb" run --rm --no-deps --user "$(id -u):$(id -g)" -e UV_CACHE_DIR=/tmp/uv \
+  --entrypoint uv hermes pip install --python "/opt/data/$V/bin/python" \
+  "https://github.com/explosion/spacy-models/releases/download/en_core_web_sm-3.8.0/en_core_web_sm-3.8.0-py3-none-any.whl"

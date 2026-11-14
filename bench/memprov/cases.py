@@ -156,3 +156,5 @@ HOLDOUT_PROBES = [
 
 if __import__("os").environ.get("BENCH_CASES") == "holdout":
     TEACH, PROBES, JUNK = HOLDOUT_TEACH, HOLDOUT_PROBES, HOLDOUT_JUNK
+elif __import__("os").environ.get("BENCH_CASES") == "hard":
+    from cases_hard import JUNK, PROBES, TEACH  # noqa: E402,F401,F811

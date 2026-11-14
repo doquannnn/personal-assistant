@@ -55,6 +55,11 @@ CONFIGS = {  # name -> (template home, built-in memory on)
     "baseline": ("baseline", True),
     "baseline-soul35": ("baseline-soul35", True),
     "baseline-soulv2": ("baseline-soulv2", True),
+    # hard set (BENCH_CASES=hard): all three use soulv2's SOUL.md and send the chat through
+    # side-proxy (/agent), which holds provider calls until the chat is idle (SIDE_IDLE)
+    "hard-baseline": ("hard-baseline", True),
+    "hard-mem0": ("hard-mem0", True),          # + patch-mem0-queue.py (no dropped turns)
+    "hard-mem0-nlp": ("hard-mem0-nlp", True),  # + spaCy en_core_web_sm + fastembed (BM25)
     "mem0": ("mem0", True),
     "supermemory": ("supermemory", True),
     "supermemory-catalog": ("supermemory-catalog", True),
@@ -81,7 +86,7 @@ def prepare_home(cfg: str, run: int) -> str:
         shutil.rmtree(home)
     shutil.copytree(HOMES / tmpl, home, symlinks=True,
                     ignore=shutil.ignore_patterns("state.db*", "sessions", "response_store.db*", "logs",
-                                                  "*.lock", "gateway.pid", "gateway_state.json", ".mem0"))
+                                                  "*.md.lock", "gateway.lock", "auth.lock", "gateway.pid", "gateway_state.json", ".mem0"))
     for f in ("USER.md", "MEMORY.md"):
         (home / "memories" / f).write_text("")
     # unique per attempt: Qdrant / Supermemory keep data of earlier attempts with the same name
@@ -183,7 +188,7 @@ def tools_used(home: pathlib.Path, sid: str):
 
 # --- provider state ------------------------------------------------------------------------
 def side_tag(cfg: str) -> str:
-    return "mem0" if cfg.startswith("mem0") else "sm" if cfg.startswith("supermemory") else "-"
+    return "mem0" if ("mem0" in cfg) else "sm" if cfg.startswith("supermemory") else "-"
 
 
 def side_calls(since: float, until: float = 1e12, tag: str = ""):
@@ -235,14 +240,23 @@ def sm_processing(name: str) -> int:
     return r.get("n", 0) if "error" not in r else 0
 
 
+def side_status() -> dict:
+    try:
+        return json.load(urllib.request.urlopen("http://127.0.0.1:8095/_status", timeout=5))
+    except Exception:
+        return {}
+
+
 def settle(name: str, cfg: str, idle: float, cap: float):
     """Wait until the provider's own LLM calls have stopped for `idle` s (max `cap` s)."""
-    if cfg.startswith("baseline"):
+    if cfg.startswith(("baseline", "hard-baseline")):
         return 0.0
     t0 = time.time()
     while time.time() - t0 < cap:
         calls = side_calls(time.time() - idle, tag=side_tag(cfg))
-        busy = bool(calls) or ("supermemory" in cfg and sm_processing(name) > 0)
+        st = side_status()
+        busy = (bool(calls) or st.get("held", 0) > 0 or st.get("provider_inflight", 0) > 0
+                or ("supermemory" in cfg and sm_processing(name) > 0))
         if busy:
             time.sleep(25)
         if not busy and time.time() - t0 >= min(idle, 10):
@@ -254,7 +268,7 @@ def settle(name: str, cfg: str, idle: float, cap: float):
 def dump_store(name: str, cfg: str):
     home = HOMES / name
     out = {"USER.md": (home / "memories/USER.md").read_text(), "MEMORY.md": (home / "memories/MEMORY.md").read_text()}
-    if cfg.startswith("mem0"):
+    if ("mem0" in cfg):
         coll = json.loads((home / "mem0.json").read_text())["oss"]["vector_store"]["config"]["collection_name"]
         try:
             r = json.load(urllib.request.urlopen(urllib.request.Request(

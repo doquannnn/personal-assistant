@@ -72,6 +72,7 @@ services:
     command: ["python", "-u", "/bench/side-proxy.py"]
     environment:
       SIDE_LOG: /out/side-calls.jsonl
+      SIDE_IDLE: ${SIDE_IDLE:-0}
     volumes:
       - ./side-proxy.py:/bench/side-proxy.py:ro
       - ${BENCH_DATA}:/out
