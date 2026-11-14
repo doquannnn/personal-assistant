@@ -452,6 +452,63 @@ cho cả hai). Server Supermemory ~500 MB RAM / 253 MB đĩa.
      agent ra khỏi cache.
   3. Không cho mem0 lưu nội dung do trợ lý trả lời. Mem0 có cấu hình prompt tách sự thật riêng, nhưng
      **chưa thử**.
-- **Lựa chọn rẻ hơn, nên thử trước.** Phần baseline thua chủ yếu do không lưu những gì nói lướt. Luật
-  ghi nhớ trong SOUL (PR #35) đã đưa nhóm "nói ngầm" lên 40/40. Nên chạy lại bench này với SOUL có luật
-  đó trước khi thêm hạ tầng.
+- **Lựa chọn rẻ hơn:** luật ghi nhớ của PR #35 trong SOUL. Kết quả ở mục ngay dưới.
+
+### Thử thêm: SOUL hiện tại + luật ghi nhớ của PR #35 (2026-11-14)
+
+Cấu hình `baseline-soul35`: giữ `config.yaml` và `SOUL.md` của app (persona Hallo, alias hồ sơ/sổ tay),
+chỉ nối thêm 2 đoạn "Ghi nhớ: bạn không cần nói "hãy nhớ"…" và "Chỉ nói "đã ghi nhớ"… khi công cụ vừa
+báo thành công" lấy từ commit 483a77f ([`soul35-memory-rule.md`](memprov/soul35-memory-rule.md)).
+Không có provider nào. Cùng 15 phiên dạy và 16 câu hỏi, chạy 2 lần. Chạy thêm một lần baseline
+(r3) cùng lúc để so độ trễ. Lần này GPU rảnh. Log: `runs/20261114-memprov-soul35.{jsonl,log}`.
+
+| Nhóm | baseline (3 lần) | **+ luật PR #35** (2 lần) | mem0 / supermemory (2 lần) |
+|---|---:|---:|---:|
+| Nói thẳng | 6/6 | 4/4 | 4/4 |
+| Nói lướt (mèo, FPT, bé Na trong email) | 0/9 | **4/6** | 6/6 |
+| Tiếng Anh → tiếng Việt | 1/3 | 2/2 | 2/2 |
+| Biển số | 3/3 | 2/2 | 2/2 |
+| Hai người cùng tên | 0/6 | **4/4** | 4/4 |
+| Sự thật bị đổi | 2/3 | 2/2 | 2/2 |
+| Dự định bị rút lại | 0/3 | **0/2** | 2/2 |
+| Suy ra (pate cho mèo dị ứng) | 0/3 | **2/2** | 2/2 |
+| Gộp nhiều phiên (gia đình) | 0/3 | **2/2** | 2/2 |
+| Không bịa | 6/6 | 4/4 | 4/4 |
+| Cách trả lời (≤ 3 gạch đầu dòng) | 0/3 | **0/2** | 2/2 |
+| **Tổng** | **18/48** | **26/32** | **32/32** |
+
+| Lần chạy GPU rảnh | baseline r3 | + luật PR #35 |
+|---|---:|---:|
+| Một lượt dạy (trung vị / TB) | 11.8 / 12.8 s | 15.7 / 19.3 s |
+| Một câu hỏi (trung vị / TB) | 2.3 / 4.7 s | **2.5 / 4.5 s** |
+| Số lần gọi LLM thêm | 0 | 0 |
+| USER.md sau lần chạy | 0–119 ký tự | ~350 ký tự, 7 mục, không rác |
+
+- **Một đoạn SOUL lấy lại phần lớn khoảng cách: 18/48 → 26/32, câu hỏi vẫn ~2.5 s.** Mem0 cần ~16 s.
+  Mỗi lần chạy có 8 lần gọi `memory` vào 6 phiên. USER.md gọn, đúng, viết bằng tiếng Việt: vợ Lan
+  14/2, mèo Mướp dị ứng hải sản, kỹ sư dữ liệu FPT, sống ở Thủ Đức, Arsenal, biển số, sếp anh Tuấn,
+  em họ Tuấn lớp 11.
+  Không lưu phở, sách hay "đau đầu hôm nay". Lượt dạy chậm thêm ~4 s (trung vị) do lần gọi tool.
+- **Ba chỗ vẫn trượt, giống nhau ở cả 2 lần:**
+  - *Sự thật giấu trong một yêu cầu* ("viết email xin nghỉ… đưa con gái là bé Na đi khám răng"): model
+    chỉ lo viết email, không lưu "có con gái tên Na".
+  - *Dự định*: "đang tính nghỉ việc cuối năm" không được lưu. Câu rút lại sau đó cũng không được ghi. Khi
+    hỏi, agent trả lời "không có thông tin".
+  - *Cách trả lời* ("từ giờ trả lời ngắn, tối đa 3 gạch đầu dòng"): không được lưu, nên ở phiên sau trả lời
+    7–8 gạch đầu dòng. Dù luật có ghi rõ ví dụ "cách trả lời bạn muốn".
+- **Vi phạm luật "chỉ nói đã lưu khi tool báo thành công": 3 lần / 2 lần chạy.** Ở phiên cách trả lời
+  ("Đã lưu. Từ giờ mình sẽ…") và phiên rút lại ("Đã lưu. Tôi đã cập nhật hồ sơ…", "Đã ghi nhớ"),
+  phiên đó không có lần gọi `memory` nào.
+
+### Kết luận sau khi thử luật SOUL
+
+- **Nên làm trước: đưa luật ghi nhớ của PR #35 vào SOUL hiện tại.** Không cần thêm hạ tầng, không tốn
+  GPU, câu hỏi vẫn ~2.5 s, kho nhớ sạch hơn cả mem0 và Supermemory. Điểm 26/32, còn provider 32/32.
+- **Phần còn thiếu nằm ở luật, chưa phải ở hạ tầng.** Ba chỗ trượt đều là chỗ model không coi đó là
+  "điều lâu dài về bạn". Có thể thử thêm vào luật (**chưa thử**):
+  - "kể cả khi nói lướt trong lúc nhờ việc khác";
+  - "dự định và việc đổi ý cũng lưu";
+  - "yêu cầu về cách trả lời ('từ giờ…') lưu ngay".
+  Rồi chạy lại `bench/memprov/suite.py -c baseline-soul35 -n 2`.
+- **Provider chỉ đáng thêm khi cần nhớ cả những gì luật không bắt được.** Khi đó vẫn phải sửa
+  `llm-proxy` trước như đã nói ở trên.

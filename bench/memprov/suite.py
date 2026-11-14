@@ -11,6 +11,8 @@ Qdrant collection / Supermemory container tag.
 
 Configs:
   baseline           Hermes built-in memory only (USER.md + MEMORY.md + memory tool), like the app
+  baseline-soul35    baseline + the memory rule of PR #35 appended to SOUL.md (save what the user
+                     says about themselves without being told "remember"); see setup-homes.sh
   mem0               built-in + Mem0 OSS (Qdrant, bge-m3 via Ollama, Gemma for extraction)
   supermemory        built-in + Supermemory server 0.0.9 (bge-m3 via Ollama, Gemma for extraction),
                      plugin 2.0.0 from GitHub with dreaming "instant" (memories formed right away)
@@ -48,6 +50,7 @@ BASE = "http://127.0.0.1:8651"
 KEY = (pathlib.Path.home() / ".config/personal-assistant/api_key").read_text().strip()
 CONFIGS = {  # name -> (template home, built-in memory on)
     "baseline": ("baseline", True),
+    "baseline-soul35": ("baseline-soul35", True),
     "mem0": ("mem0", True),
     "supermemory": ("supermemory", True),
     "supermemory-catalog": ("supermemory-catalog", True),
@@ -230,7 +233,7 @@ def sm_processing(name: str) -> int:
 
 def settle(name: str, cfg: str, idle: float, cap: float):
     """Wait until the provider's own LLM calls have stopped for `idle` s (max `cap` s)."""
-    if cfg == "baseline":
+    if cfg.startswith("baseline"):
         return 0.0
     t0 = time.time()
     while time.time() - t0 < cap:

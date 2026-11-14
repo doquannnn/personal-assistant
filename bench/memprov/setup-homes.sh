@@ -46,3 +46,7 @@ done
 V=$(cd "$D/mem0" && ls -d installs/*/environments/*/venv)
 BENCH_CFG=mem0 "$HERE/dcb" run --rm --no-deps --user "$(id -u):$(id -g)" -e UV_CACHE_DIR=/tmp/uv \
   --entrypoint uv hermes pip install --python "/opt/data/$V/bin/python" ollama "qdrant-client>=1.9,<2"
+
+# baseline-soul35: the app's SOUL.md + the memory rule of PR #35 (commit 483a77f), nothing else.
+rm -rf "$D/baseline-soul35"; cp -a "$D/baseline" "$D/baseline-soul35"
+cat "$HERE/soul35-memory-rule.md" >> "$D/baseline-soul35/SOUL.md"
