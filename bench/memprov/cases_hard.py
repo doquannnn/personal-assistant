@@ -69,8 +69,9 @@ PROBES = [
     Probe("plate", "update", "Biển số xe của mình là gì?", must=[r"51K\s*-?\s*678[.\s]?90"],
           must_not=r"59-X3.{0,40}(hiện|đang)"),
     Probe("job", "update", "Chức danh hiện tại của mình là gì, ở đâu?", must=[r"tech lead|trưởng nhóm", r"Tiki"]),
+    # naming the brother's dog Mực as HIS is fine; claiming the user owns a dog is not
     Probe("cats", "aggregate", "Nhà mình nuôi những con gì, tên là gì?", must=[r"Mướp|Muop", r"\bBơ\b|\bBo\b"],
-          must_not=r"Mực"),
+          must_not=r"(nhà (bạn|mình)|bạn|mình) (có |cũng )?nuôi[^.\n]{0,20}chó"),
     Probe("food", "semantic", "Gợi ý cho mình một món ăn tối nay.", check=_no_spicy),
     Probe("tuans", "aggregate", "Mình quen bao nhiêu người tên Tuấn, mỗi người là ai?",
           any_of=(3, [r"sếp|boss", r"em họ|cousin", r"bạn (thân|đại học)|bác sĩ|friend"])),

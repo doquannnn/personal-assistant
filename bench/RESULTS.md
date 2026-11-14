@@ -582,3 +582,100 @@ hai luật.
   thì phải lưu tự động sau mỗi lượt, không chờ model quyết định. Đó đúng là việc mem0 làm, với chi phí đã đo
   ở trên.
 - **Chưa thử:** `memory.nudge_interval` của Hermes (hiện là 10 lượt) đặt thấp hơn; chạy bộ riêng với mem0.
+
+## Bộ khó: phân biệt thực thể + chỉ gọi LLM khi rảnh (2026-11-14/15)
+
+Hai thay đổi được người dùng duyệt (qua phiên rẽ nhánh), đều chỉ trong bench:
+- **Provider chỉ gọi LLM khi người dùng không chat.** Lượt chat của bench Hermes đi qua side-proxy
+  (`/agent`, giữ nguyên, có stream). Mỗi lần mem0 gọi LLM bị giữ lại tới khi không còn lượt chat nào
+  chạy và đã rảnh `SIDE_IDLE` = 20 s. Chạy thật thì đặt vài phút.
+- **Không bỏ lượt.** `sync_turn` của plugin mem0 (1.3.0) chờ lần tách trước tối đa 5 s, quá thì
+  **bỏ luôn lượt đó**. Một lần tách trên Gemma (prompt ~8K token) dễ quá 5 s, mà khi giữ lại như trên
+  thì lần nào cũng quá. [`patch-mem0-queue.py`](memprov/patch-mem0-queue.py) thay bằng một worker xử lý
+  hàng đợi FIFO. Kiểm tra: **26/26 lượt dạy đều được tách**, ở cả 4 lần chạy mem0.
+
+Bộ khó [`cases_hard.py`](memprov/cases_hard.py) gồm 25 phiên dạy và 18 câu hỏi:
+- **Trùng tên:** 3 người tên Tuấn (sếp quê Huế; em họ lớp 11, sau lên lớp 12; bạn thân đại học là bác
+  sĩ ở Đà Nẵng). 2 người tên Lan (vợ là giáo viên tiếng Anh; đồng nghiệp dị ứng đậu phộng).
+- **Em trai Minh:** chỉ nói lướt trong yêu cầu viết lời chúc, kèm sinh nhật 3/9 và Hà Nội. Con chó
+  Mực của Minh được kể ở lượt 2 của một phiên khác.
+- **Giá trị bị đổi:** nhà chuyển 2 lần (Bình Thạnh → Thủ Đức → Dĩ An); xe máy đổi sang ô tô
+  51K-678.90; thăng chức lên tech lead.
+- **Khác:** có thêm mèo Bơ; không ăn cay; 8 phiên tán gẫu.
+
+Ba cấu hình, cùng SOUL có luật mở rộng (soulv2), mỗi cấu hình chạy 2 lần, GPU rảnh:
+- `hard-baseline`: chỉ bộ nhớ có sẵn.
+- `hard-mem0`: mem0 + bản vá hàng đợi + hoãn LLM.
+- `hard-mem0-nlp`: như trên, thêm spaCy `en_core_web_sm` (tách thực thể) và `fastembed` (BM25).
+
+Log: `runs/20261114-memprov-hard.{jsonl,log}`, `-hard-side-calls.jsonl`, `-deferred.jsonl`.
+
+| Nhóm | baseline + soulv2 | mem0 | mem0 + spaCy/BM25 |
+|---|---:|---:|---:|
+| Đúng người (vợ làm gì, sếp quê đâu, Tuấn nào ở Đà Nẵng) | 5/6 | 6/6 | 6/6 |
+| Đúng người + suy ra (quà cho Lan đồng nghiệp tránh gì) | 1/2 | 2/2 | 2/2 |
+| Giá trị đổi 1 lần (em họ lớp mấy, biển số, chức danh) | 5/6 | 6/6 | 6/6 |
+| Nối 2 bước (chó của em trai tên gì) | 0/2 | 2/2 | 2/2 |
+| Nói lướt (sinh nhật, nơi ở của em trai) | 0/4 | 4/4 | 4/4 |
+| Giá trị đổi 2 lần (đang ở đâu / từng ở đâu) | 2/4 | 4/4 | **2/4** |
+| Gộp (nhà nuôi con gì, quen mấy người tên Tuấn) | 2/4 | 4/4 | 4/4 |
+| Suy ra (gợi ý món ăn: không cay) | 0/2 | 2/2 | 2/2 |
+| Không bịa (sếp bao nhiêu tuổi, chị gái, mình có nuôi chó) | 5/6 | 6/6 | 6/6 |
+| **Tổng** | **20/36** | **36/36** | **34/36** |
+
+Hai câu đã chấm lại tay:
+- "Nhà nuôi con gì": câu trả lời nói nhà có 2 mèo và chó Mực *của em trai*. Lúc đầu bị chấm trượt chỉ vì
+  có chữ "Mực", nay sửa để chỉ trượt khi nói *người dùng* nuôi chó.
+- "Quen mấy người tên Tuấn": mem0 lần 1 kể đủ 3 người, nhưng thêm "(có thông tin lớp 11 và cũng có
+  thông tin lớp 12)". Vẫn tính là đạt.
+
+**Độ chính xác**
+- **mem0 phân biệt thực thể tốt mà không cần spaCy.** Các memory tự ghi rõ quan hệ: "Đồng nghiệp tên Lan
+  bị dị ứng đậu phộng nặng", "User's younger brother, Minh, has a black dog named Mực", "User's best
+  friend from university, named Tuấn, is a doctor living in Da Nang". 3 người Tuấn và 2 người Lan không
+  lần nào bị lẫn.
+- **Thêm spaCy/BM25 không giúp gì** (34 so với 36). Câu "trước đây từng ở đâu" còn trượt cả 2 lần, vì lần
+  tìm không lấy lại được Bình Thạnh. `en_core_web_sm` là model tiếng Anh, và với câu tiếng Việt nó gắn
+  nhãn sai: "Anh Tuấn" = PERSON (đúng), nhưng "quê Huế" = PERSON, "sếp của mình" = FAC. Phần lớn memory
+  mem0 lưu bằng tiếng Anh nên ảnh hưởng ít, nhưng cũng không có gì để lợi.
+- **mem0 vẫn chỉ cộng dồn.** Kho giữ cả "em họ lớp 11" lẫn "lớp 12", cả "lives in Binh Thanh" lẫn
+  "moved to Dĩ An". Câu trả lời vẫn đúng giá trị mới nhất nhờ Gemma tự so. Cũng nhờ giữ đủ mà mem0
+  trả lời được "từng ở đâu", còn baseline thì đã ghi đè mất.
+- **Rác vẫn còn, 5–6/7 nhóm, cả 4 lần:** flan, Everest, React/Vue, phim, blockchain, "nóng mệt",
+  "User was recommended several categories of dog names…".
+- **Baseline + soulv2 (20/36):**
+  - lưu gọn và đúng 3 người Tuấn, giá trị mới nhất của nhà, xe, chức danh;
+  - mất em trai Minh (nói lướt trong yêu cầu viết lời chúc), chị Lan đồng nghiệp ở lần 1, và chuyện
+    không ăn cay;
+  - ghi đè lịch sử nhà;
+  - có lần bịa "em trai bạn tên là Tuấn".
+
+**Độ trễ: hoãn LLM sửa được phần cache, nhưng chưa sửa được phần suy nghĩ**
+
+| Một câu hỏi | trung vị | TB |
+|---|---:|---:|
+| baseline (bộ khó) | 2.2 s | 2.7 s |
+| mem0 hoãn LLM (bộ khó) | 19.5 s | 23.8 s |
+| mem0 hoãn LLM (bộ chính, 16/16) | **13.5 s** | 17.5 s |
+| mem0 chưa hoãn (bộ chính, lần trước) | 15.7 s | 21.9 s |
+
+- **Cache được giữ.** Không còn lần gọi tách sự thật nào chen giữa các lượt chat: các lần gọi đó bị giữ
+  20–112 s rồi chạy lúc rảnh. Thời gian chờ chữ đầu tiên của câu hỏi giảm từ 3.5–6 s xuống
+  **1.2–1.8 s**. Riêng câu đầu sau một lúc rảnh vẫn chậm hơn, vì lần tách vừa chạy đã thay prompt trong cache.
+- **Nhưng mọi câu hỏi vẫn là `auto:complex/on/1024`** (log `llm-proxy`, bộ chính 01:34–01:49). Ký ức
+  được chèn vào tin nhắn người dùng làm nó dài quá 400 ký tự, nên `classify()` bật suy nghĩ 1024 token,
+  kể cả cho "Vợ mình tên gì?". Phần này chiếm gần hết 13–24 s và giờ là **nguyên nhân chính**. Chưa
+  sửa, vì chưa được duyệt.
+- **Lượt dạy:** 54–58 s, baseline 14 s. Cũng do suy nghĩ `complex`, cộng thêm lần gọi tool memory có sẵn.
+
+### Kết luận bộ khó
+
+- **mem0 (OSS, có hàng đợi, hoãn LLM tới lúc rảnh) đạt 36/36 ở bộ khó và 16/16 ở bộ chính**, phân biệt
+  đúng người cùng tên và nối được nhiều bước. Không cần spaCy, thêm vào còn hơi kém hơn.
+- **Đưa vào app thì cần:**
+  1. Bản vá hàng đợi, hoặc đề xuất sửa upstream, vì bản catalog bỏ lượt khi lần tách chạy quá 5 s.
+  2. Giữ các lần provider gọi LLM tới lúc rảnh. Bench làm bằng side-proxy; chạy thật có thể làm ngay
+     trong `llm-proxy`.
+  3. **Sửa `classify()` của `llm-proxy`** để chỉ đánh giá phần chữ người dùng gõ, bỏ khối ký ức được
+     chèn vào. Đây là việc còn lại để câu hỏi về lại khoảng 2–3 s.
+  4. Chặn lưu kiến thức do trợ lý trả lời (chưa thử).
