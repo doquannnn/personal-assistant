@@ -185,10 +185,12 @@ def create_session(prompt):
     return sid
 
 
-def chat(prompt, level, sid=None):
+def chat(prompt, level, sid=None, model=None, provider=None):
     sid = sid or create_session(prompt)
     opts = {"enabled": False} if level == "off" else {"enabled": True, "effort": level}
     body = {"message": prompt, "model_options": {"reasoning": opts}}
+    if model:  # per-request override, like app_memory_suite.py; the app keeps the gateway's model
+        body.update(model=model, provider=provider)
     text, t0, event, err = [], time.time(), "", ""
     for _ in range(20):  # gateway still starting -> 500 runtime_draining
         try:
@@ -308,7 +310,11 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("-l", "--levels", default="minimal", help="comma list: off,minimal(=app 'Tự động'),low,medium,high")
     ap.add_argument("-n", "--runs", type=int, default=1)
-    ap.add_argument("-k", "--filter", default="")
+    ap.add_argument("-k", "--filter", default="", help="substring of case names; comma list = run these, in this order")
+    ap.add_argument("--model", help="per-request model for the CASES, e.g. gemini-3.5-flash (seeds stay local)")
+    ap.add_argument("--provider", default="gemini", help="Hermes provider slug for --model")
+    ap.add_argument("--pace", type=float, default=0, help="seconds to wait before each case (free-tier RPM)")
+    ap.add_argument("--stop-on-quota", action="store_true", help="stop after 2 provider errors in a row")
     ap.add_argument("--log", help="append JSON lines here")
     ap.add_argument("--soul-hint", action="store_true", help="append SOUL_HINT to SOUL.md for this run")
     a = ap.parse_args()
@@ -350,17 +356,25 @@ def main():
             side = ("memory-restored " if restore_memory() else "") + \
                    (f"cron-removed={drop_new_jobs()} " if jobs() - jobs_before else "")
             print(f"  seed {s.key:12s} -{s.days:2d}d {dt:5.1f}s {side}{'ERR ' + err if err else ''}", flush=True)
+        if "," in a.filter:
+            by_name = {c.name: c for c in CASES}
+            selected = [by_name[n] for n in a.filter.split(",")]
+        else:
+            selected = [c for c in CASES if a.filter in c.name]
+        perr_streak = 0
         for level in a.levels.split(","):
             for run in range(1, a.runs + 1):
-                for c in CASES:
-                    if a.filter not in c.name:
-                        continue
-                    sid, ans, dt, err = chat(c.prompt, level)
+                for c in selected:
+                    if a.stop_on_quota and perr_streak >= 2:
+                        break
+                    time.sleep(a.pace)
+                    sid, ans, dt, err = chat(c.prompt, level, model=a.model, provider=a.provider)
                     calls, results, hops = activity(sid)
                     delete_session(sid)
                     mem_side = restore_memory()
                     cron_side = drop_new_jobs()
                     kind, detail = judge(c, ans, calls, results, seed_sids, err)
+                    perr_streak = perr_streak + 1 if kind == "provider-error" else 0
                     stats[(level, "total")] += 1
                     stats[(level, "pass")] += not kind
                     kinds[(level, kind or "pass")] += 1
@@ -379,7 +393,7 @@ def main():
                     if a.log:
                         with open(a.log, "a") as fh:
                             fh.write(json.dumps({
-                                "level": level, "run": run, "case": c.name, "group": c.group, "kind": kind,
+                                "level": level, "run": run, "case": c.name, "model": a.model or "local", "group": c.group, "kind": kind,
                                 "detail": detail, "soul_hint": a.soul_hint, "secs": round(dt, 1), "hops": hops,
                                 "answer": ans, "tools": names, "session_search": ss,
                                 "results": [{"success": r.get("success"), "mode": r.get("mode"),

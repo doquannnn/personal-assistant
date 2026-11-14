@@ -126,6 +126,37 @@ Mức Vừa cải thiện ở A (49/57) nhưng mất 50–90 s/lượt (p90 150�
    model tìm bằng **danh từ riêng hoặc 1 từ ngắn** và đổi từ khi ra 0 kết quả, hoặc dùng `browse`
    (gọi không tham số) cho câu "gần đây mình…".
 
+## Đối chứng Gemini (2026-11-14, tập con, cấu hình hoãn nạp như app)
+
+Mục đích: tách lỗi do model nhỏ hay do thiết kế Hermes. Quota free tier không công bố theo model (trang rate
+limit chỉ nói quota ngày reset lúc nửa đêm giờ Pacific). Hôm 13/11 đo được khoảng 20 request/ngày/model, mà
+một lượt đi qua `tool_search` tốn 3–4 request. Vì vậy chỉ chạy **8 câu mà Gemma trượt ở cấu hình A**, mỗi câu
+1 lần, mức Tự động. Phiên seed vẫn do Gemma local tạo (`--model` chỉ áp cho câu hỏi). Chưa đo cấu hình nạp sẵn
+với Gemini.
+
+| Câu (Gemma A: 0/6 hoặc 2/6) | gemini-3.5-flash-lite | gemini-3.5-flash |
+|---|---|---|
+| implicit-person | ✅ (tool_search → tool_describe → session_search) | 429 sau khi đã tìm `"hoá đơn" OR "hóa đơn" OR "tháng 10"` |
+| implicit-birthday | ✗ không tìm ("mình chưa được lưu…") | 429 |
+| time-latest-wins | ✅ | — |
+| lang-no-diacritics | ✗ không tìm, nói "Let me check your memory" rồi dừng | — |
+| time-this-week | ✗ tìm "chốt công cụ", "chuyển sang dùng" → 0 kết quả | — |
+| implicit-medicine | ✗ không tìm | — |
+| implicit-book | ✗ tìm "sách" → không ra | — |
+| lang-cross | ✗ gọi `memory` + `web_search`, không tìm lịch sử | — |
+| **Tổng** | **2/8** | 0 lượt chấm được (bị giới hạn tốc độ) |
+
+- Flash-lite **luôn gọi `tool_describe` trước** và truyền đúng `query`: không có lỗi `queries`. Lỗi
+  `queries`→browse vì thế là lỗi của Gemma đi theo đường hoãn nạp. Thiết kế Hermes góp phần ở chỗ nhận
+  sai tham số mà không báo lỗi.
+- Các lỗi còn lại của flash-lite giống hệt Gemma: không nghĩ tới lịch sử với câu hỏi ngầm; tìm bằng từ không
+  có trong phiên cũ. Model khác cũng dính, nên đây là vấn đề của prompt/thiết kế (tool bị giấu sau
+  `tool_search`, không có chỉ dẫn khi nào tìm), không riêng model nhỏ.
+- Flash: chạy lại với `--pace 65` vẫn bị 429 ngay câu đầu. Google báo
+  `GenerateRequestsPerDayPerProjectPerModel-FreeTier = 20`, tức **20 request/ngày/model**, và hôm đó đã dùng
+  hết. 20 request chỉ đủ khoảng 5 lượt (mỗi lượt 3–4 request), nên mỗi ngày chỉ đo được một tập con nhỏ.
+- Mẫu rất nhỏ (8 lượt lite). Log: `runs/20261114-session-search-gemini-3.5-flash-lite.jsonl`.
+
 ## Chạy lại
 
 ```bash
