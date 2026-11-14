@@ -97,7 +97,7 @@ void main() {
     final c = Conversation(id: 'x', title: 't', updatedAt: DateTime.now());
     final img = ImageAttachment(_png);
 
-    final reply = await hermes.send(c, 'Ảnh gì?', images: [img]).join();
+    final reply = await hermes.send(c, 'Ảnh gì?', images: [img]).text.join();
     expect(reply, 'Một chấm.');
     expect(sentMessage, [
       {'type': 'text', 'text': 'Ảnh gì?'},

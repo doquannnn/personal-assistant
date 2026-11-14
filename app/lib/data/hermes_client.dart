@@ -139,16 +139,24 @@ class HermesAssistantClient extends AssistantClient {
         .replace(queryParameters: {'limit': '500', 'order': 'latest'}));
     final out = <Message>[];
     DateTime? askedAt;
+    // Thinking and tool rows belong to the next assistant text.
+    final steps = StepCollector();
     for (final m in (json['data'] as List).cast<Map<String, dynamic>>()) {
+      final failed = m['display_kind'] == 'failed_turn';
+      if (!failed && m['role'] == 'tool') steps.addTool(m);
+      if (!failed && m['role'] == 'assistant') steps.addThinking(m);
       final role = switch (m['role']) {
         'user' => Role.user,
         'assistant' => Role.assistant,
         _ => null,
       };
       final content = m['content'];
-      // Skip tool calls/results, session metadata and interrupted turns.
-      if (role == null || content is! String || content.trim().isEmpty) continue;
-      if (m['display_kind'] == 'failed_turn') continue;
+      // Tool calls/results became steps above; skip them, session metadata
+      // and interrupted turns.
+      if (role == null || content is! String || content.trim().isEmpty || failed) {
+        if (!failed && role == Role.assistant) steps.addCalls(m);
+        continue;
+      }
       final at = _time(m['timestamp']);
       Duration? took;
       if (role == Role.user) {
@@ -160,10 +168,13 @@ class HermesAssistantClient extends AssistantClient {
         askedAt = null;
       }
       if (role == Role.user) {
+        steps.take(); // leftovers of a turn that never answered
         final (text, images) = splitImageHints(content);
         out.add(Message(role: role, text: text, at: at, images: images));
       } else {
-        out.add(Message(role: role, text: content, at: at, responseTime: took));
+        out.add(Message(
+            role: role, text: content, at: at, responseTime: took, steps: steps.take()));
+        steps.addCalls(m); // text alongside tool calls: they belong to the next text
       }
     }
     return out;
@@ -277,7 +288,7 @@ class HermesAssistantClient extends AssistantClient {
   static const _defaultImagePrompt = 'What do you see in this image?';
 
   @override
-  Stream<String> send(Conversation conversation, String text,
+  Stream<ReplyEvent> send(Conversation conversation, String text,
       {List<ImageAttachment> images = const [],
       ThinkingLevel thinking = ThinkingLevel.fallback}) async* {
     if (!conversation.remote) await _create(conversation);
@@ -332,14 +343,41 @@ class HermesAssistantClient extends AssistantClient {
             final d = data['delta'];
             if (d is String && d.isNotEmpty) {
               gotText = true;
-              yield d;
+              yield ReplyText(d);
             }
           case 'assistant.completed':
             // Models that don't stream deltas only deliver the final text here.
             final content = data['content'];
             if (!gotText && content is String && content.isNotEmpty) {
               gotText = true;
-              yield content;
+              yield ReplyText(content);
+            }
+          case 'tool.progress':
+            // The model's thinking, as a (possibly shortened) finished block.
+            final d = data['delta'];
+            if (data['tool_name'] == '_thinking' && d is String && d.trim().isNotEmpty) {
+              yield ReplyThinking(d.trim());
+            }
+          case 'tool.started':
+            final name = data['tool_name'], args = data['args'], preview = data['preview'];
+            if (name is String && name.isNotEmpty) {
+              yield ReplyToolStarted(name,
+                  args: args is Map ? args.cast<String, dynamic>() : const {},
+                  preview: preview is String ? preview : null);
+            }
+          case 'tool.completed' || 'tool.failed':
+            final name = data['tool_name'];
+            if (name is String && name.isNotEmpty) {
+              yield ReplyToolEnded(name, failed: event == 'tool.failed');
+            }
+          case 'run.completed':
+            // This turn's rows, with full thinking text and tool results.
+            final rows = data['messages'];
+            if (rows is List) {
+              final steps = StepCollector();
+              rows.whereType<Map>().forEach(steps.add);
+              final all = steps.take();
+              if (all.isNotEmpty) yield ReplyTranscript(all);
             }
           case 'error':
             failure = '${data['message'] ?? 'lỗi máy chủ'}';

@@ -3,6 +3,10 @@ import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart' as crypto;
 
+import 'reply_steps.dart';
+
+export 'reply_steps.dart';
+
 enum Role { user, assistant }
 
 /// How much the model may "think" before answering. Sent to Hermes as
@@ -87,7 +91,9 @@ class Message {
     DateTime? at,
     this.responseTime,
     this.images = const [],
-  }) : at = at ?? DateTime.now();
+    List<ReplyStep>? steps,
+  })  : at = at ?? DateTime.now(),
+        steps = steps ?? [];
 
   final Role role;
   String text; // mutable while streaming
@@ -96,6 +102,10 @@ class Message {
   /// User only: attached photos; null = sent, but its bytes aren't on this
   /// device (see [SentImages]).
   final List<ImageAttachment?> images;
+
+  /// Assistant only: thinking and tool calls behind this reply, in order.
+  /// Grows while streaming.
+  List<ReplyStep> steps;
 
   /// Assistant only: how long the reply took, from send to the last token.
   /// Null while streaming, or when the server didn't give enough timestamps.

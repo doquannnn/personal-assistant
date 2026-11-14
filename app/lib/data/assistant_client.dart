@@ -17,9 +17,10 @@ abstract class AssistantClient {
   Future<List<Message>> loadMessages(Conversation conversation) async =>
       conversation.messages;
 
-  /// Streams the assistant's reply to [text] (plus [images], if any). The
+  /// Streams the assistant's reply to [text] (plus [images], if any): answer
+  /// text plus what the agent does on the way (thinking, tool calls). The
   /// server stores both turns, so every device sees the same history.
-  Stream<String> send(Conversation conversation, String text,
+  Stream<ReplyEvent> send(Conversation conversation, String text,
       {List<ImageAttachment> images = const [],
       ThinkingLevel thinking = ThinkingLevel.fallback});
 
@@ -83,18 +84,56 @@ class MockAssistantClient extends AssistantClient {
   }
 
   @override
-  Stream<String> send(Conversation conversation, String text,
+  Stream<ReplyEvent> send(Conversation conversation, String text,
       {List<ImageAttachment> images = const [],
       ThinkingLevel thinking = ThinkingLevel.fallback}) async* {
     lastThinking = thinking;
     lastImages = images;
-    await Future<void>.delayed(const Duration(milliseconds: 900));
+    final t = text.toLowerCase();
+    final search = images.isEmpty && (t.contains('thời tiết') || t.contains('tìm'));
+    if (thinking != ThinkingLevel.off) {
+      await Future<void>.delayed(const Duration(milliseconds: 400));
+      yield ReplyThinking(search
+          ? 'Người dùng hỏi thông tin thay đổi theo ngày, mình không có sẵn. '
+              'Cần tìm trên web rồi tóm tắt ngắn gọn, kèm lời khuyên thực tế.'
+          : 'Câu hỏi đơn giản, trả lời thẳng bằng tiếng Việt, ngắn gọn.');
+      await Future<void>.delayed(const Duration(milliseconds: 500));
+    } else {
+      await Future<void>.delayed(const Duration(milliseconds: 900));
+    }
+    if (search) {
+      final args = {'query': text.trim()};
+      yield ReplyToolStarted('web_search', args: args);
+      await Future<void>.delayed(const Duration(milliseconds: 1200));
+      yield const ReplyToolEnded('web_search');
+      const pages = ['https://nchmf.gov.vn/kttv/vi-VN/1/ha-noi-w28.html'];
+      yield const ReplyToolStarted('web_extract', args: {'urls': pages});
+      await Future<void>.delayed(const Duration(milliseconds: 900));
+      yield const ReplyToolEnded('web_extract');
+      yield ReplyTranscript([
+        if (thinking != ThinkingLevel.off)
+          ReplyStep.thinking('Người dùng hỏi thông tin thay đổi theo ngày, mình không có sẵn. '
+              'Cần tìm trên web rồi tóm tắt ngắn gọn, kèm lời khuyên thực tế.'),
+        ReplyStep.tool('web_search', args: args)
+          ..applyResult({
+            'success': true,
+            'data': {
+              'web': [
+                {'title': 'Dự báo thời tiết Hà Nội', 'url': 'https://nchmf.gov.vn/kttv/vi-VN/1/ha-noi-w28.html'},
+                {'title': 'Thời tiết Hà Nội hôm nay', 'url': 'https://www.accuweather.com/vi/vn/hanoi/353412/weather-forecast/353412'},
+                {'title': 'Thời tiết - VnExpress', 'url': 'https://vnexpress.net/thoi-su/thoi-tiet'},
+              ],
+            },
+          }),
+        ReplyStep.tool('web_extract', args: const {'urls': pages})..applyResult('{"results": []}'),
+      ]);
+    }
     final reply = images.isNotEmpty
         ? 'Mình đã nhận ${images.length} ảnh. Đây là mô tả mẫu từ client giả lập.'
         : _replyFor(text);
     for (final word in reply.split(' ')) {
       await Future<void>.delayed(Duration(milliseconds: 30 + _rng.nextInt(60)));
-      yield '$word ';
+      yield ReplyText('$word ');
     }
   }
 

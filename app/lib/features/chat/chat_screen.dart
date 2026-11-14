@@ -13,6 +13,7 @@ import '../../widgets/bolt_mark.dart';
 import '../../widgets/primitives.dart';
 import 'composer.dart';
 import 'context_gauge.dart';
+import 'reply_activity.dart';
 
 /// Ask / conversation screen. Empty state is the Siri-style idle mark in the
 /// middle of an otherwise blank canvas; once a message is sent it becomes a
@@ -546,7 +547,7 @@ class _AssistantMessage extends StatelessWidget {
             BoltMark(size: 18, style: BoltStyle.ring, thinking: live, color: p.textPrimary),
             const SizedBox(width: 8),
             Text(
-              thinking ? 'Đang suy nghĩ…' : 'Trợ lý · $time',
+              thinking ? ReplyActivity.liveLabel(m.steps) : 'Trợ lý · $time',
               style: AppType.label.copyWith(color: p.textFaint),
             ),
           ],
@@ -557,6 +558,10 @@ class _AssistantMessage extends StatelessWidget {
             startedAt: live ? startedAt : null,
             elapsed: live ? null : m.responseTime,
           ),
+        ],
+        if (m.steps.isNotEmpty) ...[
+          const SizedBox(height: 6),
+          ReplyActivity(steps: m.steps, live: live),
         ],
         if (!thinking) ...[
           const SizedBox(height: 8),
