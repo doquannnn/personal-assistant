@@ -13,6 +13,9 @@ Configs:
   baseline           Hermes built-in memory only (USER.md + MEMORY.md + memory tool), like the app
   baseline-soul35    baseline + the memory rule of PR #35 appended to SOUL.md (save what the user
                      says about themselves without being told "remember"); see setup-homes.sh
+  baseline-soulv2    baseline + soulv2-memory-rule.md (PR #35 rule widened: things said in passing
+                     inside another task, plans and changes of mind, "from now on…" answer style)
+  BENCH_CASES=holdout runs the held-out cases of cases.py instead (new facts, same difficulties)
   mem0               built-in + Mem0 OSS (Qdrant, bge-m3 via Ollama, Gemma for extraction)
   supermemory        built-in + Supermemory server 0.0.9 (bge-m3 via Ollama, Gemma for extraction),
                      plugin 2.0.0 from GitHub with dreaming "instant" (memories formed right away)
@@ -51,6 +54,7 @@ KEY = (pathlib.Path.home() / ".config/personal-assistant/api_key").read_text().s
 CONFIGS = {  # name -> (template home, built-in memory on)
     "baseline": ("baseline", True),
     "baseline-soul35": ("baseline-soul35", True),
+    "baseline-soulv2": ("baseline-soulv2", True),
     "mem0": ("mem0", True),
     "supermemory": ("supermemory", True),
     "supermemory-catalog": ("supermemory-catalog", True),

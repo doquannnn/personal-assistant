@@ -14,7 +14,10 @@ import sys
 from collections import defaultdict
 
 sys.path.insert(0, __import__("os").path.dirname(__file__))
-from cases import PROBES  # noqa: E402
+from cases import HOLDOUT_PROBES, PROBES  # noqa: E402
+
+if "holdout" in sys.argv[1]:
+    PROBES = HOLDOUT_PROBES
 
 rows = [json.loads(line) for line in open(sys.argv[1])]
 if len(sys.argv) > 3:
@@ -56,7 +59,7 @@ for r in rows:
     if r.get("phase") == "probe" and r.get("answer") and r["probe"] in _probe:
         r["why"] = _probe[r["probe"]].judge(r["answer"])
         r["ok"] = not r["why"]
-ORDER = ["baseline", "baseline-soul35", "mem0", "supermemory", "supermemory-catalog", "mem0-only", "supermemory-only"]
+ORDER = ["baseline", "baseline-soul35", "baseline-soulv2", "mem0", "supermemory", "supermemory-catalog", "mem0-only", "supermemory-only"]
 cfgs = [c for c in ORDER if any(r.get("cfg") == c for r in rows)]
 cats = list(dict.fromkeys(p.cat for p in PROBES))
 

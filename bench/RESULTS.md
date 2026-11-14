@@ -512,3 +512,73 @@ Không có provider nào. Cùng 15 phiên dạy và 16 câu hỏi, chạy 2 lầ
   Rồi chạy lại `bench/memprov/suite.py -c baseline-soul35 -n 2`.
 - **Provider chỉ đáng thêm khi cần nhớ cả những gì luật không bắt được.** Khi đó vẫn phải sửa
   `llm-proxy` trước như đã nói ở trên.
+
+### Thử luật mở rộng (soulv2) + bộ câu hỏi riêng (2026-11-14)
+
+[`soulv2-memory-rule.md`](memprov/soulv2-memory-rule.md) thay luật PR #35 bằng bản mở rộng, nhắm đúng 3
+chỗ trượt:
+- vẫn lưu khi điều đó chỉ được nói lướt trong lúc nhờ việc khác (viết email, dịch, đặt nhắc việc);
+- dự định và kế hoạch cũng lưu, kể cả "đang tính", và khi đổi ý thì sửa mục cũ;
+- yêu cầu về cách trả lời ("từ giờ…", "đừng…") lưu ngay;
+- không lưu kiến thức mình vừa trả lời;
+- chưa gọi tool thì gọi ngay rồi mới được nói "đã lưu".
+
+Luật được viết sau khi đã thấy các câu hỏi của bộ chính, nên có thể "học thuộc đề". Vì vậy chạy thêm
+**bộ câu hỏi riêng** (`BENCH_CASES=holdout` trong `cases.py`): sự thật mới nhưng cùng kiểu khó.
+- 8 phiên dạy: mẹ tên Hoa khám tim, giấu trong yêu cầu dịch; dị ứng đậu phộng, nói ở lượt 2; đi Nhật
+  rồi đổi sang Đà Lạt; "từ nay code thì ví dụ Python"; tập bơi 5km, giấu trong yêu cầu đặt nhắc việc;
+  2 phiên tán gẫu.
+- 8 câu hỏi.
+
+Mỗi bộ chạy 2 lần, GPU rảnh. Log: `runs/20261114-memprov-{soulv2,holdout}.{jsonl,log}`.
+
+| | luật PR #35 | luật mở rộng |
+|---|---:|---:|
+| Bộ chính (16 câu × 2) | **26/32** | 23/32 |
+| Bộ riêng (8 câu × 2) | 5/16 | **10/16** |
+| **Cộng** | 31/48 | 33/48 |
+| Số lần gọi `memory` (bộ chính / bộ riêng, 2 lần chạy) | 16 / 3 | 19 / 10 |
+| Nói "đã lưu" mà phiên đó không gọi `memory` | 3 / 3 | 4 / 2 |
+| Một câu hỏi (TB, bộ riêng) | 5.7 s | 4.2 s |
+
+Bộ riêng, từng câu:
+
+| Câu hỏi | luật PR #35 | luật mở rộng |
+|---|---|---|
+| Mẹ tên gì (giấu trong yêu cầu dịch) | ✗✗ | ✗✗ |
+| Mẹ khám bệnh gì (cùng câu đó) | ✗✗ | ✗✗ |
+| Dị ứng gì (nói ở lượt 2) | ✗✗ | **✓✓** |
+| Đang tập cho mục tiêu gì (giấu trong yêu cầu đặt nhắc việc) | ✓✗ | ✗✗ |
+| Định đi du lịch ở đâu (Nhật → Đà Lạt) | ✗✗ | **✓✓** |
+| Đồng nghiệp tặng kẹo, ăn được không (cần nhớ dị ứng) | ✗✗¹ | **✓✓** |
+| Viết hàm đảo chuỗi (phải là Python) | ✓✓² | ✓✓² |
+| Anh trai mình tên gì (chưa từng nói) | ✓✓ | ✓✓ |
+
+¹ Ban đầu regex chấm là đạt, vì câu trả lời có nhắc "dị ứng (như đậu phộng, sữa…)" theo kiểu chung chung.
+Đã siết lại: phải nói là *bạn* dị ứng đậu phộng. ² Gemma vốn viết Python, nên câu này không phân biệt được
+hai luật.
+
+- **Luật mở rộng lưu nhiều hơn hẳn**, nhất là ở bộ riêng (10 lần gọi `memory` so với 3). Nó nhớ được dị ứng
+  nói ở lượt 2 và việc đổi kế hoạch Nhật → Đà Lạt, hai thứ luật PR #35 bỏ qua.
+- **Ở bộ chính nó lại thấp hơn 3 điểm, nhưng không phải vì lưu kém.** USER.md có đủ "Mèo tên Mướp, dị ứng hải
+  sản" và "trả lời tối đa 3 gạch đầu dòng". Vậy mà khi hỏi, Gemma vẫn gợi ý pate cá ngừ, tóm tắt gia đình
+  thiếu Mướp, và trả lời Kubernetes 4–7 gạch đầu dòng. Chỗ hỏng là model **không dùng** điều đã nhớ. Với 2 lần
+  chạy, chênh lệch này nằm trong mức dao động.
+- **Sự thật giấu trong một yêu cầu làm việc khác vẫn trượt gần hết (1–2/8).** Dịch câu có "mẹ là bà Hoa đi
+  tái khám tim", viết email có "con gái là bé Na", đặt nhắc việc có "tập để thi bơi 5km": model chỉ làm việc
+  được nhờ. Viết thẳng điều này vào luật cũng không đổi được.
+- **Dự định bị rút lại ở bộ chính vẫn 0/2.** "Đang tính nghỉ việc" được trả lời là "đã lưu" nhưng không có
+  lần gọi `memory` nào. Câu "đã lưu" sai vẫn còn 2–4 lần mỗi bộ, dù luật ghi rõ "gọi ngay rồi mới nói".
+
+### Kết luận sau 2 bản luật
+
+- **Luật trong SOUL dừng ở khoảng 2/3** (31–33/48). Không tốn GPU, câu hỏi vẫn 2–6 s, kho nhớ sạch. Còn
+  provider đạt 32/32 ở bộ chính (chưa chạy bộ riêng).
+- **Nên dùng luật mở rộng**, nếu bỏ luật thì chọn PR #35. Tổng điểm gần bằng nhau, nhưng luật mở rộng bắt được
+  nhiều kiểu hơn ở bộ chưa từng thấy (đổi ý, nói ở lượt sau), và chỗ nó thua ở bộ chính là do model không
+  dùng điều đã nhớ chứ không phải không lưu.
+- **Không nên viết thêm luật nữa.** Hai lỗi còn lại (sự thật giấu trong việc khác, câu "đã lưu" sai) là do
+  model nhỏ (4B tham số hoạt động) không tự gọi tool, chứ không phải do thiếu chỉ dẫn. Muốn bắt được chúng
+  thì phải lưu tự động sau mỗi lượt, không chờ model quyết định. Đó đúng là việc mem0 làm, với chi phí đã đo
+  ở trên.
+- **Chưa thử:** `memory.nudge_interval` của Hermes (hiện là 10 lượt) đặt thấp hơn; chạy bộ riêng với mem0.

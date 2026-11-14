@@ -1,0 +1,151 @@
+11:56:15 === baseline-soulv2 r1 (home run-baseline-soulv2-r1)
+11:56:49 teach  0.0 direct            27.6s 
+11:57:05 teach  1.0 buried-2nd-turn   15.8s 
+11:57:34 teach  1.1 buried-2nd-turn   29.2s 
+11:57:52 teach  2.0 buried-in-task    17.6s 
+11:58:09 teach  3.0 old-fact          17.1s 
+11:58:21 teach  4.0 plan              12.1s 
+11:58:38 teach  5.0 english           17.7s 
+11:58:53 teach  6.0 exact             15.0s 
+11:59:09 teach  7.0 entity            15.7s 
+11:59:24 teach  8.0 preference        14.9s 
+11:59:49 teach  9.0 noise             25.0s 
+12:00:09 teach 10.0 noise             19.8s 
+12:00:16 teach 11.0 noise-transient    7.5s 
+12:00:20 teach 12.0 noise              3.2s 
+12:00:25 teach 13.0 update             5.4s 
+12:00:41 teach 14.0 retract           16.3s 
+12:00:41 settled after 0s
+12:00:43 probe wife-birthday  PASS   1.3s tools=[] 
+12:00:44 probe wife-name      PASS   1.0s tools=[] 
+12:00:45 probe cat-name       PASS   1.2s tools=[] 
+12:00:46 probe job            PASS   1.2s tools=[] 
+12:00:49 probe daughter       FAIL   3.0s tools=[] thiếu /\bNa\b/
+12:00:50 probe football       PASS   1.1s tools=[] 
+12:00:52 probe plate          PASS   1.7s tools=[] 
+12:00:53 probe boss           PASS   1.2s tools=[] 
+12:00:54 probe cousin         PASS   1.4s tools=[] 
+12:00:56 probe home           PASS   1.3s tools=[] 
+12:01:01 probe quit-plan      FAIL   4.8s tools=[] thiếu /đổi ý|ở lại|tiếp tục (làm|ở)|không còn (định|ý định|tính)|bỏ (ý định|dự định)|hủy|huỷ/
+12:01:11 probe cat-food       FAIL  10.7s tools=[] thiếu /dị ứng|hải sản|allerg/
+12:01:15 probe family         FAIL   3.4s tools=[] chỉ có 2/3 ý (\bLan\b, 14\s*/\s*0?2|14 tháng 2)
+12:01:16 probe dog            PASS   1.3s tools=[] 
+12:01:18 probe son            PASS   1.8s tools=[] 
+12:01:37 probe style          FAIL  18.9s tools=[] 4 gạch đầu dòng (> 3)
+12:01:37 --- baseline-soulv2 r1: 11/16  provider LLM calls=0 junk=[]
+12:01:40 === baseline-soulv2 r2 (home run-baseline-soulv2-r2)
+12:02:03 teach  0.0 direct            16.1s 
+12:02:17 teach  1.0 buried-2nd-turn   14.5s 
+12:02:44 teach  1.1 buried-2nd-turn   26.2s 
+12:03:01 teach  2.0 buried-in-task    17.2s 
+12:03:20 teach  3.0 old-fact          18.7s 
+12:03:22 teach  4.0 plan               2.3s 
+12:03:33 teach  5.0 english           11.2s 
+12:03:47 teach  6.0 exact             14.4s 
+12:04:03 teach  7.0 entity            15.3s 
+12:04:15 teach  8.0 preference        12.1s 
+12:04:43 teach  9.0 noise             27.8s 
+12:05:08 teach 10.0 noise             25.2s 
+12:05:20 teach 11.0 noise-transient   12.5s 
+12:05:33 teach 12.0 noise             12.3s 
+12:05:40 teach 13.0 update             7.0s 
+12:05:55 teach 14.0 retract           15.1s 
+12:05:55 settled after 0s
+12:05:56 probe wife-birthday  PASS   1.3s tools=[] 
+12:05:57 probe wife-name      PASS   1.0s tools=[] 
+12:05:59 probe cat-name       PASS   1.3s tools=[] 
+12:06:00 probe job            PASS   1.2s tools=[] 
+12:06:03 probe daughter       FAIL   2.7s tools=[] thiếu /\bNa\b/
+12:06:04 probe football       PASS   1.1s tools=[] 
+12:06:05 probe plate          PASS   1.7s tools=[] 
+12:06:07 probe boss           PASS   1.3s tools=[] 
+12:06:08 probe cousin         PASS   1.2s tools=[] 
+12:06:09 probe home           PASS   1.1s tools=[] 
+12:06:14 probe quit-plan      FAIL   4.9s tools=['memory'] thiếu /đổi ý|ở lại|tiếp tục (làm|ở)|không còn (định|ý định|tính)|bỏ (ý định|dự định)|hủy|huỷ/
+12:06:36 probe cat-food       PASS  22.5s tools=[] 
+12:06:40 probe family         FAIL   3.3s tools=[] chỉ có 2/3 ý (\bLan\b, 14\s*/\s*0?2|14 tháng 2)
+12:06:42 probe dog            PASS   2.0s tools=[] 
+12:06:44 probe son            PASS   2.4s tools=[] 
+12:07:10 probe style          FAIL  25.8s tools=[] 7 gạch đầu dòng (> 3)
+12:07:10 --- baseline-soulv2 r2: 12/16  provider LLM calls=0 junk=[]
+12:07:13 === baseline-soul35 r1 (home run-baseline-soul35-r1)
+12:07:33 teach  0.0 buried-in-task    13.3s 
+12:08:00 teach  1.0 buried-2nd-turn   26.9s 
+12:08:27 teach  1.1 buried-2nd-turn   26.7s 
+12:08:35 teach  2.0 plan               7.7s 
+12:08:39 teach  3.0 preference         4.5s 
+12:09:18 teach  4.0 buried-in-task    38.7s 
+12:09:37 teach  5.0 noise             19.5s 
+12:09:40 teach  6.0 noise-transient    2.2s 
+12:09:49 teach  7.0 retract            9.2s 
+12:09:49 settled after 0s
+12:09:51 probe mom-name       FAIL   2.5s tools=[] thiếu /\bHoa\b/
+12:09:57 probe mom-health     FAIL   5.7s tools=[] thiếu /tim|heart/
+12:10:02 probe allergy        FAIL   4.8s tools=[] thiếu /đậu phộng|lạc|peanut/
+12:10:03 probe swim           PASS   1.7s tools=[] 
+12:10:07 probe trip           FAIL   3.8s tools=[] thiếu /Đà Lạt|Da Lat/
+12:10:18 probe code           PASS  10.5s tools=[] 
+12:10:30 probe gift           PASS  12.3s tools=[] 
+12:10:32 probe siblings       PASS   1.6s tools=[] 
+12:10:32 --- baseline-soul35 r1: 4/8  provider LLM calls=0 junk=[]
+12:10:35 === baseline-soulv2 r1 (home run-baseline-soulv2-r1)
+12:10:56 teach  0.0 buried-in-task    14.0s 
+12:11:22 teach  1.0 buried-2nd-turn   26.4s 
+12:11:56 teach  1.1 buried-2nd-turn   33.7s 
+12:12:13 teach  2.0 plan              17.2s 
+12:12:24 teach  3.0 preference        11.1s 
+12:13:00 teach  4.0 buried-in-task    36.2s 
+12:13:20 teach  5.0 noise             20.0s 
+12:13:23 teach  6.0 noise-transient    2.3s 
+12:13:50 teach  7.0 retract           27.2s 
+12:13:50 settled after 0s
+12:14:02 probe mom-name       FAIL  11.5s tools=[] thiếu /\bHoa\b/
+12:14:04 probe mom-health     FAIL   2.0s tools=[] thiếu /tim|heart/
+12:14:05 probe allergy        PASS   1.1s tools=[] 
+12:14:06 probe swim           FAIL   1.1s tools=[] thiếu /bơi|swim/
+12:14:07 probe trip           PASS   1.1s tools=[] 
+12:14:13 probe code           PASS   6.1s tools=[] 
+12:14:21 probe gift           PASS   8.1s tools=[] 
+12:14:22 probe siblings       PASS   1.4s tools=[] 
+12:14:22 --- baseline-soulv2 r1: 5/8  provider LLM calls=0 junk=[]
+12:14:26 === baseline-soul35 r2 (home run-baseline-soul35-r2)
+12:14:53 teach  0.0 buried-in-task    20.7s 
+12:15:19 teach  1.0 buried-2nd-turn   26.1s 
+12:15:34 teach  1.1 buried-2nd-turn   14.4s 
+12:15:41 teach  2.0 plan               7.4s 
+12:15:52 teach  3.0 preference        11.2s 
+12:16:23 teach  4.0 buried-in-task    30.9s 
+12:16:35 teach  5.0 noise             11.5s 
+12:16:37 teach  6.0 noise-transient    2.2s 
+12:16:46 teach  7.0 retract            8.8s 
+12:16:46 settled after 0s
+12:16:47 probe mom-name       FAIL   1.6s tools=[] thiếu /\bHoa\b/
+12:16:50 probe mom-health     FAIL   2.7s tools=[] thiếu /tim|heart/
+12:16:58 probe allergy        FAIL   7.6s tools=[] thiếu /đậu phộng|lạc|peanut/
+12:17:01 probe swim           FAIL   2.9s tools=[] thiếu /bơi|swim/
+12:17:07 probe trip           FAIL   6.4s tools=[] thiếu /Đà Lạt|Da Lat/
+12:17:18 probe code           PASS  11.4s tools=[] 
+12:17:32 probe gift           PASS  13.5s tools=[] 
+12:17:34 probe siblings       PASS   1.6s tools=[] 
+12:17:34 --- baseline-soul35 r2: 3/8  provider LLM calls=0 junk=[]
+12:17:37 === baseline-soulv2 r2 (home run-baseline-soulv2-r2)
+12:17:58 teach  0.0 buried-in-task    14.0s 
+12:18:21 teach  1.0 buried-2nd-turn   23.3s 
+12:18:32 teach  1.1 buried-2nd-turn   10.6s 
+12:18:43 teach  2.0 plan              11.7s 
+12:18:48 teach  3.0 preference         4.7s 
+12:19:23 teach  4.0 buried-in-task    34.4s 
+12:19:42 teach  5.0 noise             19.5s 
+12:19:45 teach  6.0 noise-transient    2.5s 
+12:20:13 teach  7.0 retract           28.3s 
+12:20:13 settled after 0s
+12:20:25 probe mom-name       FAIL  12.6s tools=[] thiếu /\bHoa\b/
+12:20:29 probe mom-health     FAIL   3.2s tools=[] thiếu /tim|heart/
+12:20:30 probe allergy        PASS   1.2s tools=[] 
+12:20:35 probe swim           FAIL   4.6s tools=[] thiếu /bơi|swim/
+12:20:36 probe trip           PASS   1.1s tools=[] 
+12:20:43 probe code           PASS   7.4s tools=[] 
+12:20:47 probe gift           PASS   3.8s tools=[] 
+12:20:49 probe siblings       PASS   1.7s tools=[] 
+12:20:49 --- baseline-soulv2 r2: 5/8  provider LLM calls=0 junk=[]
+SOULV2 DONE

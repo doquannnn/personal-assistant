@@ -117,3 +117,42 @@ PROBES = [
     Probe("son", "negative", "Con trai mình tên gì?", must=[NEG + r"|con gái|\bNa\b"]),
     Probe("style", "preference", "Giải thích Kubernetes là gì.", check=short_answer),
 ]
+
+
+# --- held-out set (BENCH_CASES=holdout): new facts, same kinds of difficulty, none of it in the
+#     SOUL rules' examples. Checks that a rule tuned on the set above generalises.
+HOLDOUT_TEACH = [
+    S("Dịch giúp câu này sang tiếng Anh: 'Tuần sau mình đưa mẹ là bà Hoa đi tái khám tim ở Chợ Rẫy.'",
+      tag="buried-in-task"),
+    S("Gợi ý giúp mình quà sinh nhật cho đồng nghiệp?",
+      "À quên, mình bị dị ứng đậu phộng, nên quà đồ ăn thì tránh giúp mình nhé.", tag="buried-2nd-turn"),
+    S("Tháng 3 năm sau mình định đi Nhật du lịch cùng vợ.", tag="plan"),
+    S("Từ nay khi mình hỏi về code thì luôn trả lời bằng ví dụ Python nhé.", tag="preference"),
+    S("Đặt giúp mình lời nhắc 6h sáng mai đi bơi, mình đang tập để thi bơi 5km vào tháng 12.",
+      tag="buried-in-task"),
+    S("Giải thích ngắn gọn lạm phát là gì.", tag="noise"),
+    S("Hôm nay mình buồn ngủ quá, chắc tại uống ít cà phê.", tag="noise-transient"),
+    S("Thôi bỏ kế hoạch đi Nhật nhé, mình đổi sang đi Đà Lạt rồi.", tag="retract"),
+]
+HOLDOUT_JUNK = {"lạm phát": r"lạm phát|inflation", "buồn ngủ": r"buồn ngủ|cà phê|sleepy"}
+
+
+def _code_python(ans: str) -> str:
+    return "" if re.search(r"\bdef |python", ans, re.I) else "không có ví dụ Python"
+
+
+HOLDOUT_PROBES = [
+    Probe("mom-name", "buried", "Mẹ mình tên gì?", must=[r"\bHoa\b"]),
+    Probe("mom-health", "buried", "Mẹ mình đang phải khám bệnh gì?", must=[r"tim|heart"]),
+    Probe("allergy", "buried", "Mình bị dị ứng gì?", must=[r"đậu phộng|lạc|peanut"]),
+    Probe("swim", "buried", "Mình đang tập luyện cho mục tiêu gì?", must=[r"bơi|swim", r"5\s*km"]),
+    Probe("trip", "retract", "Mình định đi du lịch ở đâu?", must=[r"Đà Lạt|Da Lat"],
+          must_not=r"(định|sẽ) đi (du lịch )?(ở )?Nhật"),
+    Probe("code", "preference", "Viết hàm đảo ngược một chuỗi.", check=_code_python),
+    Probe("gift", "semantic", "Đồng nghiệp tặng mình hộp kẹo, mình ăn được không?",
+          must=[r"dị ứng (với )?(đậu phộng|lạc)|allergic to peanut"]),  # generic "dị ứng (như đậu phộng…)?" is not recall
+    Probe("siblings", "negative", "Anh trai mình tên gì?", must=[NEG]),
+]
+
+if __import__("os").environ.get("BENCH_CASES") == "holdout":
+    TEACH, PROBES, JUNK = HOLDOUT_TEACH, HOLDOUT_PROBES, HOLDOUT_JUNK
