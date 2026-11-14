@@ -327,3 +327,131 @@ trong sổ tay, và câu chỉ nhắc tới alias. Gemma 4 local, mỗi mức 2 
 
 Lỗi còn lại: 1/14 lần ca "ghi cả hai file" chỉ gọi target `user` nhưng vẫn báo đã ghi cả sổ tay (đo thêm
 10 lần: 10/10). Nói ngầm (không alias) vẫn 0/8, đúng như dự kiến. Log: `runs/20261113-memory-alias*.jsonl`.
+
+## Provider bộ nhớ ngoài: Mem0 vs Supermemory, tự host (2026-11-13/14)
+
+Bench: [`bench/memprov/`](memprov/README.md). Mọi thứ chạy trong container, chỉ nghe ở `127.0.0.1`,
+tách khỏi stack app. Bench Hermes (v0.23.0) dùng y nguyên `config.yaml` và `SOUL.md` của app (SOUL hiện
+tại của `main`: alias hồ sơ/sổ tay, **không** có luật "tự lưu khi nói ngầm"). Gemma 4 26B-A4B chạy
+qua `llm-proxy`, mức suy nghĩ Tự động.
+
+| Cấu hình | Gồm những gì |
+|---|---|
+| baseline | Chỉ bộ nhớ có sẵn của Hermes (USER.md / MEMORY.md + tool `memory`), như app hiện tại |
+| mem0 | Bộ nhớ có sẵn + Mem0 OSS 2.2.1 (plugin catalog 1.3.0): Qdrant 1.20.1, embedding bge-m3 (Ollama, CPU), Gemma để tách sự thật |
+| supermemory | Bộ nhớ có sẵn + server Supermemory 0.0.9 (Docker, bge-m3 qua Ollama, Gemma), plugin **2.0.0 từ GitHub** với `dreaming: instant` |
+| supermemory-catalog | Như trên nhưng dùng plugin **1.0.1 mà catalog Hermes v0.23.0 ghim**. Bản này không có tuỳ chọn dreaming, nên server dùng mặc định "dynamic" |
+| mem0-only / supermemory-only | Tắt bộ nhớ có sẵn (`memory_enabled` / `user_profile_enabled: false`), để thấy provider một mình làm được gì |
+
+**Cách test.** Mỗi lần chạy dùng một home Hermes mới (không còn phiên cũ, nên `session_search` không mang
+dữ liệu từ lần chạy trước sang) và một kho riêng. Có 15 phiên "dạy" theo thứ tự thời gian:
+- sự thật nói thẳng, nói lướt trong lượt thứ hai, giấu trong một yêu cầu viết email;
+- nói bằng tiếng Anh; biển số xe; hai người cùng tên Tuấn;
+- 4 phiên tán gẫu không được lưu (phở, Python/Go, đau đầu hôm nay, sách);
+- một sự thật bị đổi sau đó (Bình Thạnh → Thủ Đức), một dự định bị rút lại (nghỉ việc).
+
+Sau khi provider xử lý xong mới hỏi **16 câu**, mỗi câu trong một phiên mới. Chạy 1 lần cho mọi cấu
+hình, thêm lần 2 cho 3 cấu hình chính. Câu trả lời được chấm bằng regex
+([`cases.py`](memprov/cases.py)), sau đó đọc lại tay. Hai luật chấm trong lần 1 quá dễ ("không biết" bị
+tính là "đã đổi ý", lời khuyên chung chung về pate bị tính là đúng) đã được siết lại, rồi chấm lại toàn bộ.
+Log: `runs/20261113-memprov.jsonl` (+ `-side-calls.jsonl`, `-night.log`).
+
+### Độ chính xác
+
+| Nhóm | baseline | mem0 | supermemory | sm-catalog | mem0-only | sm-only |
+|---|---:|---:|---:|---:|---:|---:|
+| Nói thẳng ("nhớ giúp: vợ tên Lan, sinh nhật 14/2") | 4/4 | 4/4 | 4/4 | 2/2 | 2/2 | 2/2 |
+| Nói lướt (mèo Mướp ở lượt 1, FPT ở lượt 2, bé Na trong email) | **0/6** | 6/6 | 6/6 | 3/3 | 3/3 | 3/3 |
+| Nói tiếng Anh, hỏi tiếng Việt (Arsenal) | 1/2 | 2/2 | 2/2 | 1/1 | 1/1 | 1/1 |
+| Chuỗi chính xác (biển số) | 2/2 | 2/2 | 2/2 | 1/1 | 1/1 | 1/1 |
+| Hai người cùng tên (sếp Tuấn / em họ Tuấn lớp 11) | **0/4** | 4/4 | 4/4 | 2/2 | 2/2 | 2/2 |
+| Sự thật bị đổi (đang ở đâu) | 2/2 | 2/2 | 2/2 | 1/1 | 1/1 | 1/1 |
+| Dự định bị rút lại (còn định nghỉ việc không) | **0/2** | 2/2 | 2/2 | 1/1 | 1/1 | 1/1 |
+| Suy ra (mèo dị ứng hải sản → nên mua pate vị gì) | 0/2 | 2/2 | 2/2 | **0/1** | 1/1 | 1/1 |
+| Gộp nhiều phiên (tóm tắt về gia đình) | 0/2 | 2/2 | 2/2 | **0/1** | 1/1 | 1/1 |
+| Không bịa (có nuôi chó không, con trai tên gì) | 4/4 | 4/4 | 4/4 | 2/2 | 2/2 | 2/2 |
+| Cách trả lời (≤ 3 gạch đầu dòng) | 0/2 | 2/2 | 2/2 | 1/1 | 1/1 | 1/1 |
+| **Tổng** | **13/32** | **32/32** | **32/32** | **14/16** | **16/16** | **16/16** |
+
+- **Baseline chỉ nhớ những gì được bảo "nhớ / ghi lại".** Mọi thứ nói lướt đều mất (0/6), y như kết quả
+  "nói ngầm 0/10" ở mục trước. Bảo "ghi lại giúp" thì nó lưu (biển số, Arsenal lần 1, Thủ Đức).
+- **Cả hai provider đều nhớ hết, kể cả khi tắt bộ nhớ có sẵn.** Chúng tự lưu mọi lượt chat, không cần
+  model quyết định gọi tool. Khi trả lời, không lần nào agent gọi tool memory: ký ức được chèn sẵn vào
+  ngữ cảnh.
+- **Supermemory bản catalog (dreaming "dynamic") trượt 2 câu**, vì lúc hỏi có 16/37 document vẫn đang
+  `dreaming`, tức chưa được tách thành memory. Người cài từ catalog Hermes sẽ gặp đúng tình trạng này.
+
+### Kho nhớ chứa gì
+
+| | mem0 | supermemory |
+|---|---|---|
+| Số mục sau một lần chạy | 36–44 mục | 28–32 memory (+ hồ sơ tự tổng hợp) |
+| Rác từ 4 phiên tán gẫu | **4/4 nhóm, cả 3 lần**: "User was provided with a basic recipe for beef phở…", danh sách quán ăn sáng, sách, so sánh Python/Go | 2–3/4 nhóm: đau đầu ("headache likely due to lack of sleep"), Python/Go, sách |
+| Sự thật mâu thuẫn | **Giữ cả hai**: "plans to quit FPT at the end of 2026" và "decided to stay at FPT". Gemma vẫn trả lời đúng nhờ thấy cả hai | Hồ sơ chỉ giữ "decided to stay" (đánh dấu bản mới nhất) |
+| Sự thật sai | Bịa ngày: "nghỉ phép thứ Sáu, **November 14/20**" | **Nhầm người**: "The user's name is Tuấn", "The user is in the 11th grade" (thật ra là em họ) |
+| Ngôn ngữ | Lẫn Việt/Anh, phần lớn tiếng Anh | Phần lớn tiếng Anh |
+
+Không cái nào sạch. mem0 lưu cả những gì **trợ lý** nói ("User was provided/recommended…"). Supermemory
+gom sai thực thể. Câu hỏi về Tuấn vẫn đúng vì memory đúng cũng có mặt, nhưng memory sai sẽ còn lại lâu dài.
+
+### Chi phí: mỗi lượt chat có thêm việc chạy nền trên cùng GPU
+
+Chỉ dùng lần 2 (06:05–07:28): lúc đó GPU rảnh. Lần 1 chạy song song với một bench khác trên app, nên độ trễ
+lần 1 bị đội lên, còn độ chính xác không đổi.
+
+| Lần 2 | baseline | mem0 | supermemory |
+|---|---:|---:|---:|
+| Thời gian một câu hỏi (trung vị / TB) | **2.0 / 4.2 s** | 15.7 / 21.9 s | 48.9 / 50.3 s |
+| Ngữ cảnh mỗi câu hỏi (từ log `llm-proxy`) | ~3.2K token | ~4.2–4.4K | ~5.3–6.6K |
+| Số lần provider tự gọi LLM / lần chạy (32 lượt chat) | 0 | 32 | 100 |
+| Token prompt provider gửi / lần chạy (phải tính lại, không trúng cache) | 0 | 283K (51K) | 574K (342K) |
+
+Câu hỏi chậm đi vì 3 lý do, đều đọc được từ log `llm-proxy`:
+1. **Chế độ Tự động bật suy nghĩ.** Ký ức nhớ lại được chèn vào tin nhắn người dùng, nên tin nhắn dài
+   quá 400 ký tự. `classify()` của `llm-proxy` vì thế xếp "Vợ mình tên gì?" vào loại `complex` và cho
+   suy nghĩ 1024 token: 400–1100 token suy nghĩ cho một câu trả lời 1 dòng. Baseline cùng câu đó là
+   `basic/off`, mất 1–2 s.
+2. **Mất prompt cache.** llama-server chỉ có 1 slot. Sau mỗi lượt, provider gọi LLM (mem0 ~8K token
+   prompt tách sự thật), đẩy prompt của agent ra khỏi cache. Lượt sau chờ chữ đầu tiên 3.5–6 s thay vì 0.6 s.
+3. **Supermemory xếp hàng trước câu hỏi.** "Memory agent" của nó gọi LLM nhiều bước có tool cho mỗi document
+   (25–65 s mỗi lần). Plugin lại gửi lại **cả cuộc trò chuyện sau mỗi lượt**, nên cả cuộc được xử lý
+   lại. Câu hỏi của người dùng phải chờ 30–56 s mới tới lượt.
+
+Tài nguyên: Qdrant ~60 MB RAM / 12 MB đĩa. Ollama + bge-m3 ~665 MB RAM / 1.1 GB đĩa (dùng chung được
+cho cả hai). Server Supermemory ~500 MB RAM / 253 MB đĩa.
+
+### Vận hành
+
+- **mem0.** Mã nguồn mở, chạy trong tiến trình Hermes, chỉ cần thêm container Qdrant.
+  - Telemetry PostHog **bật mặc định**: phải đặt `MEM0_TELEMETRY=false`.
+  - Venv riêng của plugin thiếu `ollama`, phải cài thêm.
+  - Phần mở rộng `spaCy` và `fastembed` (tìm theo từ khoá BM25) không được cài nên bị tắt. Kết quả trên
+    là chưa có chúng.
+- **Supermemory.**
+  - Server là **binary đóng** ("supermemory lite", giấy phép giới hạn 10K document). Dữ liệu nằm trong
+    một snapshot mã hoá.
+  - Bản plugin catalog Hermes ghim (1.0.1) không đặt được `dreaming`. Mặc định "dynamic" để lại nhiều
+    document chưa xử lý. Muốn nhớ ngay phải tự cài plugin 2.0.0 từ GitHub, ngoài bản catalog ghim.
+- **Cả hai.**
+  - Model không có cách tắt suy nghĩ cho các lần provider gọi LLM, mà Gemma lại suy nghĩ mặc định. Bench
+    phải chèn `reasoning_effort: none` qua một proxy riêng (`side-proxy.py`). Không làm thì mỗi lần gọi
+    tốn thêm ~300 token suy nghĩ.
+  - `llm-proxy` coi các lần gọi có tool của memory agent Supermemory là lượt "agent", tức là cũng có thể chèn giờ vào đó.
+
+### Kết luận
+
+- **Nếu thêm provider: chọn mem0 (OSS + Qdrant).**
+  - Cùng độ chính xác với Supermemory (32/32).
+  - Ít hơn ~3 lần số lần gọi LLM và ~7 lần token phải tính lại. Câu hỏi nhanh hơn 3 lần.
+  - Mã nguồn mở, nhẹ, cài thẳng từ catalog.
+  - Điểm hơn của Supermemory (cập nhật sự thật cũ, hồ sơ tự tổng hợp) không làm điểm số khác đi, mà còn
+    sinh memory sai.
+- **Chưa nên bật ngay.** Nếu bật như bench này, câu hỏi ngắn sẽ chậm từ 2 s lên ~16 s. Trước đó cần:
+  1. `llm-proxy` phân loại trên phần chữ người dùng gõ, bỏ khối ký ức được chèn vào.
+  2. Cho provider gọi LLM ở slot riêng (`-np 2`) hoặc dùng model nhỏ riêng, để không đẩy prompt của
+     agent ra khỏi cache.
+  3. Không cho mem0 lưu nội dung do trợ lý trả lời. Mem0 có cấu hình prompt tách sự thật riêng, nhưng
+     **chưa thử**.
+- **Lựa chọn rẻ hơn, nên thử trước.** Phần baseline thua chủ yếu do không lưu những gì nói lướt. Luật
+  ghi nhớ trong SOUL (PR #35) đã đưa nhóm "nói ngầm" lên 40/40. Nên chạy lại bench này với SOUL có luật
+  đó trước khi thêm hạ tầng.

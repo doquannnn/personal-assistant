@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+# docker compose for the memory-provider bench (bench/memprov/compose.yaml).
+set -euo pipefail
+HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+export PA_UID="$(id -u)" PA_GID="$(id -g)"
+export BENCH_DATA="${BENCH_DATA:-$HOME/.local/share/pa-membench}"
+mkdir -p "$BENCH_DATA"/{ollama,qdrant,supermemory,homes}
+exec docker compose --project-directory "$HERE" -f "$HERE/compose.yaml" --env-file "$HERE/../../versions.env" "$@"
