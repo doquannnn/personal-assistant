@@ -136,7 +136,7 @@ với Gemini.
 
 | Câu (Gemma A: 0/6 hoặc 2/6) | gemini-3.5-flash-lite | gemini-3.5-flash |
 |---|---|---|
-| implicit-person | ✅ (tool_search → tool_describe → session_search) | 429 sau khi đã tìm `"hoá đơn" OR "hóa đơn" OR "tháng 10"` |
+| implicit-person | ✅ (tool_search → tool_describe → session_search) | ✅ (tìm "hoá đơn", "tháng 10") |
 | implicit-birthday | ✗ không tìm ("mình chưa được lưu…") | 429 |
 | time-latest-wins | ✅ | — |
 | lang-no-diacritics | ✗ không tìm, nói "Let me check your memory" rồi dừng | — |
@@ -144,7 +144,7 @@ với Gemini.
 | implicit-medicine | ✗ không tìm | — |
 | implicit-book | ✗ tìm "sách" → không ra | — |
 | lang-cross | ✗ gọi `memory` + `web_search`, không tìm lịch sử | — |
-| **Tổng** | **2/8** | 0 lượt chấm được (bị giới hạn tốc độ) |
+| **Tổng** | **2/8** | **1/1** chấm được (còn lại hết quota) |
 
 - Flash-lite **luôn gọi `tool_describe` trước** và truyền đúng `query`: không có lỗi `queries`. Lỗi
   `queries`→browse vì thế là lỗi của Gemma đi theo đường hoãn nạp. Thiết kế Hermes góp phần ở chỗ nhận
@@ -152,10 +152,13 @@ với Gemini.
 - Các lỗi còn lại của flash-lite giống hệt Gemma: không nghĩ tới lịch sử với câu hỏi ngầm; tìm bằng từ không
   có trong phiên cũ. Model khác cũng dính, nên đây là vấn đề của prompt/thiết kế (tool bị giấu sau
   `tool_search`, không có chỉ dẫn khi nào tìm), không riêng model nhỏ.
-- Flash: chạy lại với `--pace 65` vẫn bị 429 ngay câu đầu. Google báo
-  `GenerateRequestsPerDayPerProjectPerModel-FreeTier = 20`, tức **20 request/ngày/model**, và hôm đó đã dùng
-  hết. 20 request chỉ đủ khoảng 5 lượt (mỗi lượt 3–4 request), nên mỗi ngày chỉ đo được một tập con nhỏ.
-- Mẫu rất nhỏ (8 lượt lite). Log: `runs/20261114-session-search-gemini-3.5-flash-lite.jsonl`.
+- Flash: quota ngày `GenerateRequestsPerDayPerProjectPerModel-FreeTier = 20`, tức **20 request/ngày/model**.
+  Chạy lại sau khi quota reset (14/11 15:07 giờ VN, `--pace 65`) chỉ chấm được **1 lượt**: `implicit-person`
+  ✅. Model đi tool_search → session_search, tìm "hoá đơn" rồi "tháng 10", đúng tham số `query`. Câu thứ hai
+  bị 429 sau 340 s: Hermes gọi 3–10 request mỗi lượt và tự thử lại 3 lần mỗi khi gặp 429, nên hết 20
+  request sau hơn một lượt. Google báo chờ thêm khoảng 23,7 giờ. Log Hermes ghi model thực tế là
+  `gemini-3.6-flash`. Muốn đo Flash đủ mẫu thì cần key trả phí.
+- Mẫu rất nhỏ (8 lượt lite, 1 lượt flash). Log: `runs/20261114-session-search-gemini-3.5-flash{,-lite}.jsonl`.
 
 ## Chạy lại
 
