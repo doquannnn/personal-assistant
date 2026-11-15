@@ -215,11 +215,30 @@ class Search(unittest.TestCase):
     """web.search with both sources faked."""
 
     def setUp(self):
-        self.saved = (web.searxng, web.brave, web.BRAVE_KEY, web.SEARCH_GAP)
-        web.SEARCH_GAP, web.BRAVE_KEY, web._brave_off[0] = 0, "k", 0.0
+        self.saved = (web.searxng, web.brave, web.BRAVE_KEY, web.SEARCH_GAP, web.MERGE)
+        web.SEARCH_GAP, web.BRAVE_KEY, web._brave_off[0], web.MERGE = 0, "k", 0.0, True
 
     def tearDown(self):
-        web.searxng, web.brave, web.BRAVE_KEY, web.SEARCH_GAP = self.saved
+        web.searxng, web.brave, web.BRAVE_KEY, web.SEARCH_GAP, web.MERGE = self.saved
+
+    def test_fallback_mode_asks_searxng_only_when_brave_cannot_answer(self):
+        web.MERGE, asked = False, []
+
+        def free(q, n):
+            asked.append(q)
+            return self.hits("s1")
+
+        def quota(q, n):
+            raise web.urllib.error.HTTPError("u", 429, "Too Many Requests", {}, None)
+        web.brave, web.searxng = (lambda q, n: self.hits("b1")), free
+        self.assertEqual([r["url"] for r in web.search("a")], ["b1"])
+        self.assertEqual(asked, [])                                              # Brave answered
+        web.brave = quota
+        self.assertEqual([r["url"] for r in web.search("b")], ["s1"])            # refused -> SearXNG
+        self.assertEqual([r["url"] for r in web.search("c")], ["s1"])            # paused -> SearXNG
+        web.BRAVE_KEY, web._brave_off[0] = "", 0.0
+        self.assertEqual([r["url"] for r in web.search("d")], ["s1"])            # no key -> SearXNG
+        self.assertEqual(asked, ["b", "c", "d"])
 
     @staticmethod
     def hits(*urls):
