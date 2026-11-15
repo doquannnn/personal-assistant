@@ -108,8 +108,14 @@ _KW_RE = re.compile(r"(?<!\w)(" + "|".join(_KW) + r")(?!\w)", re.IGNORECASE)
 _MATH_RE = re.compile(r"\d\s*(%|[+\-*/×÷^=]\s*\d)")
 
 
+# Text Hermes appends to the user's message that the user did not type: recalled memory from
+# an external provider (Hermes v0.23 wraps it in <memory-context>) and our own time stamp.
+# Counted, a recall block alone is >400 chars, so every question would be "complex".
+_INJECTED_RE = re.compile(r"<memory-context>.*?(</memory-context>|\Z)|\[Giờ hiện tại:[^\]]*\]", re.S)
+
+
 def classify(text: str) -> str:
-    t = text.strip()
+    t = _INJECTED_RE.sub("", text).strip()
     hits = len(set(m.group(0).lower() for m in _KW_RE.finditer(t)))
     if "```" in t or len(t) > 400 or hits >= 2 or t.count("\n") >= 5:
         return "complex"
