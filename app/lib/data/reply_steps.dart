@@ -104,7 +104,16 @@ class ReplyStep {
     var text = '';
     if (content is String) {
       text = content;
-      final t = content.trimLeft();
+      var t = content.trim();
+      // Hermes wraps an MCP tool's result:
+      // <untrusted_tool_result source="...">\n(a warning)\n\n{json}\n</untrusted_tool_result>
+      if (t.startsWith('<untrusted_tool_result')) {
+        final end = t.lastIndexOf('</untrusted_tool_result>');
+        if (end > 0) t = t.substring(0, end);
+        final start = t.indexOf(RegExp(r'\n\s*[{\[]'));
+        t = (start >= 0 ? t.substring(start) : t.substring(t.indexOf('>') + 1)).trim();
+        text = t;
+      }
       if (t.startsWith('{') || t.startsWith('[')) {
         try {
           json = jsonDecode(t);
