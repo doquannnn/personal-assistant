@@ -8,6 +8,7 @@
 # Container (compose.yaml, gọi qua ./dc):
 #   llm (llama.cpp Vulkan :8090) ← llm-proxy (:8080) ← agent (Hermes :8642) ← web (Caddy :8700)
 #   ← tunnel (ngrok, nếu đã cấu hình); llm-warmup chạy một lần rồi thoát.
+#   qdrant + ollama: bộ nhớ dài hạn mem0 (infra/mem0.sh cài plugin vào ~/.hermes; PA_MEM0=0 bỏ qua).
 # Bản web chính nằm trong image pa-web, do pa-deploy.timer build lại khi origin/main có commit mới.
 # Khi thoát (Ctrl+C, đóng terminal): `docker compose down` toàn bộ, giải phóng cổng và
 # VRAM/RAM của model. Dữ liệu (~/.hermes) nằm ngoài container nên không mất.
@@ -118,7 +119,10 @@ else
   fi
 fi
 
-say "Bật container: llm, agent, llm-proxy, web, watch, searxng, research${PROFILES:+, tunnel}…"
+# Bộ nhớ dài hạn: cài/kiểm tra plugin mem0 trước khi agent bật (agent nạp plugin lúc khởi động).
+"$ROOT/infra/mem0.sh" 9>&- || warn "mem0 chưa sẵn sàng — agent chạy với bộ nhớ có sẵn (xem infra/README.md)"
+
+say "Bật container: llm, agent, llm-proxy, web, watch, searxng, research, qdrant, ollama${PROFILES:+, tunnel}…"
 dc up -d --remove-orphans || die "Không bật được container (xem ./dc logs)"
 systemctl --user start "$DEPLOY_TIMER" 2>/dev/null \
   || warn "Không bật được $DEPLOY_TIMER — bản web sẽ không tự cập nhật (chạy infra/install.sh)."
@@ -128,7 +132,7 @@ systemctl --user start "$DEPLOY_TIMER" 2>/dev/null \
 #    restart khi container tự chết, không khi bị dừng chủ động;
 #  - cổng :8080 không kết nối được 2 lần liền trong khi llm-proxy vẫn "running" → proxy mất
 #    network namespace (agent bị tạo lại) → tạo lại proxy.
-SERVICES=(llm agent llm-proxy web watch searxng research)
+SERVICES=(llm agent llm-proxy web watch searxng research qdrant ollama)
 (( ${#PROFILES[@]} )) && SERVICES+=(tunnel)
 supervise() {
   local misses=0 svc state

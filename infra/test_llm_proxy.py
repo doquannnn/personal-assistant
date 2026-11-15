@@ -62,5 +62,37 @@ class Classify(unittest.TestCase):
         self.assertEqual(p.classify("Chào bạn\n\n<memory-context>\n" + "x" * 900), "basic")
 
 
+class BackgroundLane(unittest.TestCase):
+    def setUp(self):
+        self.now = [1000.0]
+        self.fg = p.Foreground(clock=lambda: self.now[0])
+
+    def test_quiet_goes_now(self):
+        self.assertEqual(self.fg.wait_idle(idle=20, max_wait=300), 0)
+
+    def test_gives_up_after_max_wait(self):
+        self.fg.enter()  # a chat that never ends
+        real_wait = self.fg.cv.wait
+
+        def tick(timeout=None):
+            self.now[0] += timeout
+            return real_wait(0)
+        self.fg.cv.wait = tick
+        self.assertGreaterEqual(self.fg.wait_idle(idle=20, max_wait=300), 300)
+
+    def test_waits_for_quiet_after_chat(self):
+        self.fg.enter()
+        self.fg.leave()
+        real_wait = self.fg.cv.wait
+
+        def tick(timeout=None):
+            self.now[0] += timeout
+            return real_wait(0)
+        self.fg.cv.wait = tick
+        held = self.fg.wait_idle(idle=20, max_wait=300)
+        self.assertGreaterEqual(held, 20)
+        self.assertLess(held, 300)
+
+
 if __name__ == "__main__":
     unittest.main()

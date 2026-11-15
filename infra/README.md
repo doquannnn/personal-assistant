@@ -29,7 +29,8 @@ chat (GET) nhưng gửi tin (POST) bị 403 → app báo "Không kết nối đ�
 | `install.sh` | Tạo thư mục deploy, file env, cài `pa-deploy` + `pa-backup`, bật linger (chạy lại thoải mái) |
 | `autodeploy.sh` + `systemd/pa-deploy.{service,timer}` | Mỗi 2 phút kiểm tra `origin/main`; có commit mới → build image `pa-web`, thay container `web` |
 | `deploy.sh` | Deploy ngay, không chờ timer |
-| `backup.sh` + `systemd/pa-backup.{service,timer}` | Backup `~/.hermes` hằng ngày |
+| `backup.sh` + `systemd/pa-backup.{service,timer}` | Backup `~/.hermes` + snapshot mem0 (qdrant) hằng ngày |
+| `mem0.sh`, `mem0-patch-queue.py` | Cài plugin bộ nhớ dài hạn mem0 vào `~/.hermes` (start.sh gọi mỗi lần bật), vá để không bỏ lượt — mục 4d |
 | `searxng/settings.yml` | Cấu hình SearXNG: bật `format=json`, tắt limiter / autocomplete / image proxy |
 | `llama-server.sh`, `llm-proxy.py`, `llm-warmup.py`, `pa-watch.py` | Chạy trong container `llm`, `llm-proxy`, `llm-warmup`, `watch` |
 
@@ -106,6 +107,39 @@ gateway đang chạy), rồi mở thử zip và `state.db` để chắc backup d
 - Chạy tay: `./infra/backup.sh` (`KEEP=30` để giữ nhiều hơn).
 - Khôi phục: `hermes import <file.zip>`. Thử trước vào thư mục tạm, không đụng `~/.hermes`:
   `HERMES_HOME=$(mktemp -d) hermes import <file.zip> --force`.
+- mem0 (qdrant) nằm ngoài `~/.hermes`: cùng lần chạy, `backup.sh` chụp snapshot collection `hermes`
+  thành `mem0-hermes-<giờ>.snapshot` cạnh file zip (stack phải đang chạy, không thì bỏ qua). Khôi
+  phục: chép file vào `~/.local/share/personal-assistant/mem0/qdrant/snapshots/`, rồi trong agent
+  `PUT http://qdrant:6333/collections/hermes/snapshots/recover` với
+  `{"location": "file:///qdrant/snapshots/<file>"}`.
+
+## 4d. Bộ nhớ dài hạn mem0
+
+Chạy kèm bộ nhớ có sẵn của Hermes (USER.md / MEMORY.md vẫn bật, SOUL.md không đổi). Mỗi lượt chat
+plugin mem0 (trong `agent`) tách sự thật bằng Gemma, lưu vector vào `qdrant`. Lượt sau nó tìm
+lại những sự thật liên quan và chèn vào tin nhắn trong `<memory-context>`. Đo ở
+`bench/RESULTS.md` (bộ khó: mem0 36/36, chỉ bộ nhớ có sẵn 20/36; câu hỏi ~3 s).
+
+- `start.sh` gọi `infra/mem0.sh` trước khi bật agent: `hermes plugins install mem0` (bản
+  `HERMES_MEM0_PLUGIN`), vá `sync_turn` (`mem0-patch-queue.py`: hàng đợi; bản gốc bỏ luôn lượt nào
+  đến khi lượt trước còn chạy quá 5 s), thêm `ollama` + `qdrant-client` vào `pyproject.toml` của
+  plugin (Hermes dựng venv của plugin từ đó), ghi `~/.hermes/mem0.json` nếu chưa có, đặt
+  `memory.provider: mem0` nếu đang trống, tải `MEM0_EMBED_MODEL` vào `ollama`. Chạy lại không đổi gì.
+- LLM của mem0 gọi `http://127.0.0.1:8080/bg/v1`: llm-proxy tắt suy nghĩ và giữ request tới khi
+  không còn chat nào chạy và chat cuối xong ≥ `PA_BG_IDLE` (20 s; tối đa `PA_BG_MAX_WAIT`, 300 s).
+  Một slot llama: tách sự thật giữa cuộc chat sẽ bắt người dùng chờ và đẩy prompt cache ra.
+  Log: dòng `bg    effort=none -> off … held=…s` trong `./dc logs llm-proxy`.
+- `classify()` của AUTO bỏ qua khối `<memory-context>`, không thì mọi câu thành "complex" (~19 s).
+- Embedding: `ollama` (`bge-m3`, 1024 chiều, đa ngôn ngữ) chạy CPU, không cấp GPU. Dữ liệu:
+  `~/.local/share/personal-assistant/mem0/{qdrant,ollama}`.
+- Không dùng `mem0ai[nlp]` (spaCy/BM25): model spaCy tiếng Anh đọc sai tiếng Việt, bench 34/36.
+- Chỉ chạy được trong container: `mem0.json` gọi `qdrant` / `ollama` theo tên trong mạng compose.
+- Tắt: `PA_MEM0=0 ./start.sh` chỉ bỏ bước cài. Tắt hẳn: `memory.provider: ''` trong
+  `~/.hermes/config.yaml` rồi `./dc up -d agent llm-proxy research`.
+- Xem kho: `./dc exec -T agent /opt/hermes/.venv/bin/python -c "import urllib.request as u;
+  print(u.urlopen('http://qdrant:6333/collections/hermes').read())"`.
+- Biết trước: mem0 chỉ cộng dồn (giữ cả giá trị cũ lẫn mới, model tự chọn cái mới) và vẫn lưu
+  ít rác từ câu hỏi kiến thức chung.
 
 ## 4c. Canh lỗi (`watch`)
 
@@ -202,6 +236,8 @@ Cần Docker Engine + Compose và user thuộc nhóm `docker`. Dữ liệu ở `
 | `web` | `pa-web` (Caddy + bản web release) | 8700 |
 | `watch` | `pa-python` | — |
 | `searxng` | `searxng/searxng` (máy tìm kiếm cho tool tra cứu web, JSON) | — (chỉ `http://searxng:8080` trong mạng compose) |
+| `qdrant` | `qdrant/qdrant` (vector store của mem0) | — (chỉ `http://qdrant:6333` trong mạng compose) |
+| `ollama` | `ollama/ollama` (embedding bge-m3 cho mem0, CPU) | — (chỉ `http://ollama:11434`) |
 | `research` | `pa-research` (MCP server tra cứu web, `mcp_servers/research/`; chung network namespace với `agent`) | 8720 (chỉ trong namespace của `agent`, không publish) |
 | `tunnel` | `ngrok/ngrok` | — |
 

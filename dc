@@ -19,6 +19,9 @@ fi
 export PA_MODEL PA_MMPROJ="${PA_MMPROJ:-}"
 export PA_WATCH_DIR="${PA_WATCH_DIR:-$HOME/.local/share/personal-assistant/watch}"
 mkdir -p "$PA_WATCH_DIR"
+# Dữ liệu mem0 (qdrant, model embedding của ollama); nằm ngoài ~/.hermes nên backup.sh chụp riêng.
+export PA_MEM0_DIR="${PA_MEM0_DIR:-$HOME/.local/share/personal-assistant/mem0}"
+mkdir -p "$PA_MEM0_DIR"/qdrant/{storage,snapshots} "$PA_MEM0_DIR/ollama"
 
 ENV_FILES=(--env-file "$ROOT/versions.env")
 # NGROK_DOMAIN cho service tunnel (không có file này thì tunnel không dùng được, như trước).

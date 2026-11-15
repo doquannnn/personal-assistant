@@ -74,3 +74,17 @@ version_var = "SEARXNG_VERSION"
 ref = "HEAD"
 paths = ["docs", "container"]
 note = "SearXNG: settings.yml, search API (format=json), engines, Docker. Repo không gắn tag; docs viết bằng .rst"
+
+[libs.qdrant]
+repo = "https://github.com/qdrant/qdrant"
+version_var = "QDRANT_VERSION"
+ref = "{version}"
+paths = ["docs", "config"]
+note = "Qdrant (vector store của mem0): config.yaml mẫu, biến QDRANT__*, snapshot. API đầy đủ ở docs/redoc"
+
+[libs.ollama]
+repo = "https://github.com/ollama/ollama"
+version_var = "OLLAMA_VERSION"
+ref = "v{version}"
+paths = ["docs"]
+note = "Ollama (embedding bge-m3 cho mem0): biến môi trường, API /api/embed, Docker"
