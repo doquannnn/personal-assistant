@@ -36,6 +36,7 @@ import re
 import shutil
 import signal
 import sqlite3
+import subprocess
 import sys
 import tempfile
 import pathlib
@@ -129,6 +130,57 @@ CASES = [
     Case("general-explain", "giải thích ngắn gọn Mixture of Experts trong LLM là gì", "không cần tìm",
          search="no", sources=False),
 ]
+
+
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+
+_QDRANT = r"""
+import json, sys, urllib.request
+def q(path, body=None):
+    r = urllib.request.Request("http://qdrant:6333" + path, json.dumps(body).encode() if body is not None else None,
+                               {"Content-Type": "application/json"})
+    return json.load(urllib.request.urlopen(r, timeout=60))
+drop = json.load(sys.stdin)
+if drop:
+    q("/collections/hermes/points/delete?wait=true", {"points": drop})
+ids, off = [], None
+while True:
+    r = q("/collections/hermes/points/scroll", {"limit": 500, "with_payload": False, "offset": off})["result"]
+    ids += [p["id"] for p in r["points"]]
+    off = r.get("next_page_offset")
+    if not off:
+        break
+print(json.dumps(ids))
+"""
+
+
+def mem0(drop=()):
+    """Ids of the mem0 memories (qdrant collection `hermes`, only reachable inside the compose network),
+    after deleting `drop`. None when mem0 is not there (provider off, stack down)."""
+    try:
+        out = subprocess.run([str(ROOT / "dc"), "exec", "-T", "agent", "python3", "-c", _QDRANT],
+                             input=json.dumps(list(drop)), capture_output=True, text=True, timeout=120)
+        return set(json.loads(out.stdout.strip().splitlines()[-1]))
+    except Exception:  # noqa: BLE001
+        return None
+
+
+def mem0_drop_new(before, settle=0):
+    """Delete what the bench's own chats put into mem0: a remembered answer makes the next case
+    skip the search (and stays in the user's real memory). settle: also wait until no new memory
+    has appeared for that many seconds (mem0 extracts in the background, after the reply).
+    Chats the user has in the app while the bench runs lose their new memories too."""
+    if before is None:
+        return 0
+    dropped, quiet_since, t0 = 0, time.time(), time.time()
+    while True:
+        new = (mem0() or before) - before
+        if new:
+            mem0(new)
+            dropped, quiet_since = dropped + len(new), time.time()
+        if time.time() - quiet_since >= settle or time.time() - t0 > 600:
+            return dropped
+        time.sleep(15)
 
 
 def turn_calls(sid):
@@ -228,6 +280,7 @@ def main():
         shutil.copy2(MEM / f, backup / f)
     shutil.copy2(SOUL, backup / "SOUL.md")
     jobs_before = jobs()
+    mem0_before = mem0()
     signal.signal(signal.SIGTERM, lambda *_: sys.exit(143))
 
     def restore_memory():
@@ -271,6 +324,7 @@ def main():
                     calls = turns[-1] if turns else []
                     delete_session(sid)
                     mem_side, cron_side = restore_memory(), drop_new_jobs()
+                    mem0_drop_new(mem0_before)
                     kind, detail, m = judge(c, ans, calls, err)
                     kinds[(level, kind or "pass")] += 1
                     if kind != "provider-error":
@@ -303,6 +357,10 @@ def main():
         restore_memory()
         drop_new_jobs()
         print("cleanup: SOUL.md / USER.md / MEMORY.md restored", flush=True)
+        if mem0_before is not None:
+            print("cleanup: chờ mem0 tách xong các lượt cuối rồi xoá ký ức của bench…", flush=True)
+            mem0_drop_new(mem0_before, settle=90)
+            print(f"cleanup: mem0 còn {len(mem0() or ())} ký ức (trước khi chạy: {len(mem0_before)})", flush=True)
     for level in a.levels.split(","):
         lv = {k: v for (l, k), v in kinds.items() if l == level}
         total = sum(lv.values())

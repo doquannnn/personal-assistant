@@ -89,6 +89,14 @@ có link). Mỗi cấu hình mới chạy 1 lượt: chênh lệch 1-2 câu gi�
     mem0 đưa lại dữ kiện từ các lượt bench trước ("Dựa trên thông tin có sẵn…": oppo-specs 14 s,
     macbook-advice, followup-pro). Trong 8 câu có gọi `search_web`, 7 đạt; câu hỏng là oppo-launch-date
     (trả ngày mở bán ở Việt Nam 28/10 thay vì ngày ra mắt). Các câu bảng và so sánh đều đạt chỉ với Brave.
+11. **mem0 và tra cứu.** Sau lượt ở mục 10, collection `hermes` của mem0 có 58 ký ức, 56 là của bench: nhân
+    vật giả từ `bench/memprov` (chạy trên stack chính) và kết quả tra cứu từ bench này ("User was provided
+    with detailed specifications for…"). Đã chụp snapshot rồi xoá 56 ký ức đó. Bench này giờ tự xoá ký ức
+    mem0 nó sinh ra (sau mỗi câu và lúc kết thúc, `mem0_drop_new`); chạy thử 4 câu: trước 2, sau 2.
+    Thử thêm một câu vào SOUL ("điều nhớ từ cuộc trò chuyện trước có thể đã cũ, vẫn gọi search_web"):
+    **không có tác dụng** (`runs/web-mem0-rule.jsonl`, 1/4): oppo-specs vẫn trả lời từ 2 ký ức còn lại mà
+    không tìm, macbook-advice không tìm dù không còn ký ức nào. Đã bỏ câu đó. Gốc vấn đề là mem0 lưu cả
+    nội dung trợ lý tra cứu được; chưa sửa (plugin không truyền `custom_instructions` của mem0 xuống).
 
 ## Chạy lại
 
