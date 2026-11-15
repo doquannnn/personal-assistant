@@ -102,30 +102,28 @@ class MockAssistantClient extends AssistantClient {
       await Future<void>.delayed(const Duration(milliseconds: 900));
     }
     if (search) {
-      final args = {'query': text.trim()};
-      yield ReplyToolStarted('web_search', args: args);
+      // Same tools and result text as the real agent (mcp_servers/research).
+      const searchTool = 'mcp_research_search_web', readTool = 'mcp_research_read_page';
+      final args = {'question': text.trim()};
+      yield ReplyToolStarted(searchTool, args: args);
       await Future<void>.delayed(const Duration(milliseconds: 1200));
-      yield const ReplyToolEnded('web_search');
-      const pages = ['https://nchmf.gov.vn/kttv/vi-VN/1/ha-noi-w28.html'];
-      yield const ReplyToolStarted('web_extract', args: {'urls': pages});
+      yield const ReplyToolEnded(searchTool);
+      const page = {'url': 'https://nchmf.gov.vn/kttv/vi-VN/1/ha-noi-w28.html'};
+      yield const ReplyToolStarted(readTool, args: page);
       await Future<void>.delayed(const Duration(milliseconds: 900));
-      yield const ReplyToolEnded('web_extract');
+      yield const ReplyToolEnded(readTool);
       yield ReplyTranscript([
         if (thinking != ThinkingLevel.off)
           ReplyStep.thinking('Người dùng hỏi thông tin thay đổi theo ngày, mình không có sẵn. '
               'Cần tìm trên web rồi tóm tắt ngắn gọn, kèm lời khuyên thực tế.'),
-        ReplyStep.tool('web_search', args: args)
-          ..applyResult({
-            'success': true,
-            'data': {
-              'web': [
-                {'title': 'Dự báo thời tiết Hà Nội', 'url': 'https://nchmf.gov.vn/kttv/vi-VN/1/ha-noi-w28.html'},
-                {'title': 'Thời tiết Hà Nội hôm nay', 'url': 'https://www.accuweather.com/vi/vn/hanoi/353412/weather-forecast/353412'},
-                {'title': 'Thời tiết - VnExpress', 'url': 'https://vnexpress.net/thoi-su/thoi-tiet'},
-              ],
-            },
-          }),
-        ReplyStep.tool('web_extract', args: const {'urls': pages})..applyResult('{"results": []}'),
+        ReplyStep.tool(searchTool, args: args)
+          ..applyResult('Web lookup for: ${text.trim()}\n(1 rounds, 3 pages read; stopped: done)\n\n'
+              'Hà Nội: 24°C, nhiều mây [1]\n\nSources:\n'
+              '[1] Dự báo thời tiết Hà Nội - https://nchmf.gov.vn/kttv/vi-VN/1/ha-noi-w28.html\n'
+              '[2] Thời tiết Hà Nội hôm nay - https://www.accuweather.com/vi/vn/hanoi/353412/weather-forecast/353412\n'
+              '[3] Thời tiết - VnExpress - https://vnexpress.net/thoi-su/thoi-tiet\n\n'
+              'Keep the [n] marks and end the answer with the list of sources you used.'),
+        ReplyStep.tool(readTool, args: page)..applyResult('Dự báo thời tiết\n${page['url']}\n\n...'),
       ]);
     }
     final reply = images.isNotEmpty

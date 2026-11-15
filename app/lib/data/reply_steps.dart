@@ -51,16 +51,21 @@ class ReplyStep {
   /// Pages a web tool returned (search hits, pages read).
   List<WebSource> sources = const [];
 
-  bool get isWeb => tool == 'web_search' || tool == 'web_extract';
+  /// A web search: Hermes' own `web_search`, or an MCP one such as
+  /// `mcp_research_search_web` (mcp_servers/research).
+  bool get isSearch => tool.endsWith('web_search') || tool.endsWith('search_web');
+
+  /// Reading given pages: `web_extract`, `mcp_research_read_page`.
+  bool get isRead => tool.endsWith('web_extract') || tool.endsWith('read_page');
+
+  bool get isWeb => isSearch || isRead;
 
   /// What the step is, in the app's language.
   String get label {
     if (kind == StepKind.thinking) return 'Suy nghĩ';
+    if (isSearch) return status == StepStatus.running ? 'Tìm trên web' : 'Đã tìm trên web';
+    if (isRead) return status == StepStatus.running ? 'Đọc trang web' : 'Đã đọc trang web';
     switch (tool) {
-      case 'web_search':
-        return 'Tìm trên web';
-      case 'web_extract':
-        return 'Đọc trang web';
       case 'session_search':
         return 'Tìm lại hội thoại cũ';
       case 'memory':
@@ -80,11 +85,11 @@ class ReplyStep {
   /// The argument worth showing next to [label] (search query, saved note).
   String? get detail {
     if (kind == StepKind.thinking) return null;
-    for (final key in const ['query', 'content', 'prompt', 'name', 'title']) {
+    if (isRead) return null; // the pages are listed as sources
+    for (final key in const ['query', 'question', 'content', 'prompt', 'name', 'title']) {
       final v = args[key];
       if (v is String && v.trim().isNotEmpty) return _oneLine(v);
     }
-    if (tool == 'web_extract') return null; // the pages are listed as sources
     final p = preview?.trim();
     return p == null || p.isEmpty ? null : _oneLine(p);
   }
@@ -96,7 +101,9 @@ class ReplyStep {
   void applyResult(Object? content) {
     status = StepStatus.done;
     Object? json;
+    var text = '';
     if (content is String) {
+      text = content;
       final t = content.trimLeft();
       if (t.startsWith('{') || t.startsWith('[')) {
         try {
@@ -107,6 +114,10 @@ class ReplyStep {
       json = content;
     }
     if (json is Map) {
+      // An MCP tool's text may come wrapped: {"result": "..."}.
+      for (final key in const ['result', 'content', 'text', 'output']) {
+        if (json[key] is String) text = json[key] as String;
+      }
       if (json['success'] == false || (json['error'] is String && json['results'] == null)) {
         status = StepStatus.failed;
       }
@@ -117,16 +128,31 @@ class ReplyStep {
         if (found.isNotEmpty) sources = found;
       }
     }
+    if (isWeb && sources.isEmpty) sources = _listedSources(text);
     if (sources.isEmpty) sources = _argSources();
   }
 
-  /// web_extract names its pages in the arguments, known before any result.
+  /// A page-reading tool names its pages in the arguments, known before any
+  /// result.
   List<WebSource> _argSources() {
-    final urls = args['urls'];
-    if (tool != 'web_extract' || urls is! List) return const [];
+    if (!isRead) return const [];
+    final urls = args['urls'] ?? [args['url']];
+    if (urls is! List) return const [];
     return [
       for (final u in urls)
         if (u is String && u.isNotEmpty) WebSource(url: u),
+    ];
+  }
+
+  /// The research MCP server ends its report with a source list, one per
+  /// line: `[1] Page title - https://...` (mcp_servers/research/loop.py).
+  static final _listed = RegExp(r'^\s*\[\d+\]\s+(.*?)\s+-\s+(https?://\S+)\s*$', multiLine: true);
+
+  static List<WebSource> _listedSources(String text) {
+    final seen = <String>{};
+    return [
+      for (final m in _listed.allMatches(text))
+        if (seen.add(m[2]!)) WebSource(url: m[2]!, title: m[1]!.trim()),
     ];
   }
 
