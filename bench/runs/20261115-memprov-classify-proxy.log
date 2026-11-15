@@ -1,0 +1,363 @@
+10:16:30 llm-proxy :8081 -> 127.0.0.1:8090 budgets={'low': 48, 'medium': 512} auto={'basic': 0, 'moderate': 128, 'complex': 1024} time=True dry=0.0
+10:16:35 side  effort=minimal -> auto:basic/off msgs=1 stream=False status=200 ttfb=2.40s total=2.40s
+10:17:31 agent effort=minimal -> auto:moderate/on/128 msgs=2 stream=True status=200 ttfb=15.35s total=17.12s out=content:0 reasoning:0 tools:1 finish=tool_calls ctx=gwk_1de1b6ea108ed19fab1a6589:4220
+10:17:34 agent effort=minimal -> auto:moderate/on/128 msgs=4 stream=True status=200 ttfb=0.71s total=2.09s out=content:74 reasoning:0 tools:0 finish=stop ctx=gwk_1de1b6ea108ed19fab1a6589:4273
+10:18:24 side  effort=none -> off msgs=2 stream=False status=200 ttfb=30.81s total=30.81s
+10:18:41 agent effort=minimal -> auto:basic/off msgs=2 stream=True status=200 ttfb=1.15s total=2.31s out=content:0 reasoning:0 tools:1 finish=tool_calls ctx=gwk_164b20bdc47f1e2c8d59cec9:4275
+10:18:44 agent effort=minimal -> auto:basic/off msgs=4 stream=True status=200 ttfb=1.06s total=2.27s out=content:0 reasoning:0 tools:1 finish=tool_calls ctx=gwk_164b20bdc47f1e2c8d59cec9:4437
+10:18:46 agent effort=minimal -> auto:basic/off msgs=6 stream=True status=200 ttfb=0.71s total=1.98s out=content:85 reasoning:0 tools:0 finish=stop ctx=gwk_164b20bdc47f1e2c8d59cec9:4492
+10:19:08 side  effort=none -> off msgs=2 stream=False status=200 ttfb=2.03s total=2.03s
+10:19:54 agent effort=minimal -> auto:basic/off msgs=2 stream=True status=200 ttfb=1.23s total=2.69s out=content:0 reasoning:0 tools:1 finish=tool_calls ctx=gwk_cf98050914944109572a1e23:4299
+10:19:55 agent effort=minimal -> auto:basic/off msgs=4 stream=True status=200 ttfb=0.71s total=0.95s out=content:11 reasoning:0 tools:0 finish=stop ctx=gwk_cf98050914944109572a1e23:4332
+10:20:17 side  effort=none -> off msgs=2 stream=False status=200 ttfb=2.31s total=2.31s
+10:21:30 agent effort=minimal -> auto:basic/off msgs=2 stream=True status=200 ttfb=1.25s total=34.61s out=content:2094 reasoning:0 tools:0 finish=stop ctx=gwk_02f6a7877d0438cb1f4ea847:5002
+10:21:59 side  effort=none -> off msgs=2 stream=False status=200 ttfb=9.30s total=9.30s
+10:22:37 agent effort=minimal -> auto:basic/off msgs=2 stream=True status=200 ttfb=1.51s total=2.35s out=content:0 reasoning:0 tools:1 finish=tool_calls ctx=gwk_5fd20290b33ad0d4898484f2:4366
+10:22:42 agent effort=minimal -> auto:basic/off msgs=4 stream=True status=200 ttfb=2.18s total=5.01s out=content:210 reasoning:0 tools:0 finish=stop ctx=gwk_5fd20290b33ad0d4898484f2:4925
+10:23:09 side  effort=none -> off msgs=2 stream=False status=200 ttfb=6.76s total=6.76s
+10:24:04 agent effort=minimal -> auto:moderate/on/128 msgs=2 stream=True status=200 ttfb=1.53s total=20.99s out=content:918 reasoning:485 tools:0 finish=stop ctx=gwk_5126b0800d428184aa835de4:4798
+10:24:34 side  effort=none -> off msgs=2 stream=False status=200 ttfb=9.77s total=9.77s
+10:25:31 agent effort=minimal -> auto:basic/off msgs=2 stream=True status=200 ttfb=1.63s total=21.93s out=content:1135 reasoning:0 tools:0 finish=stop ctx=gwk_4c6b02751cd2806e28919dc5:4835
+10:25:39 agent effort=minimal -> auto:basic/off msgs=4 stream=True status=200 ttfb=3.46s total=6.84s out=content:220 reasoning:0 tools:0 finish=stop ctx=gwk_4c6b02751cd2806e28919dc5:5182
+10:26:06 side  effort=none -> off msgs=2 stream=False status=200 ttfb=7.62s total=7.62s
+10:26:14 side  effort=none -> off msgs=2 stream=False status=200 ttfb=8.11s total=8.11s
+10:26:42 agent effort=minimal -> auto:basic/off msgs=2 stream=True status=200 ttfb=1.79s total=2.91s out=content:0 reasoning:0 tools:1 finish=tool_calls ctx=gwk_ac1b533138ddfc59d7b71df7:4471
+10:26:47 agent effort=minimal -> auto:basic/off msgs=4 stream=True status=200 ttfb=3.64s total=4.83s out=content:0 reasoning:0 tools:1 finish=tool_calls ctx=gwk_ac1b533138ddfc59d7b71df7:5390
+10:26:49 agent effort=minimal -> auto:basic/off msgs=6 stream=True status=200 ttfb=0.72s total=2.36s out=content:129 reasoning:0 tools:0 finish=stop ctx=gwk_ac1b533138ddfc59d7b71df7:5453
+10:27:14 side  effort=none -> off msgs=2 stream=False status=200 ttfb=4.93s total=4.93s
+10:27:56 agent effort=minimal -> auto:basic/off msgs=2 stream=True status=200 ttfb=1.82s total=6.24s out=content:324 reasoning:0 tools:0 finish=stop ctx=gwk_d0ecc67577463ffad14a5d1c:4557
+10:28:16 side  effort=none -> off msgs=2 stream=False status=503 ttfb=0.00s total=0.00s
+10:28:16 side  effort=none -> off msgs=2 stream=False status=503 ttfb=0.00s total=0.00s
+10:28:17 side  effort=none -> off msgs=2 stream=False status=503 ttfb=0.00s total=0.00s
+10:29:24 agent effort=minimal -> auto:basic/off msgs=2 stream=True status=200 ttfb=22.41s total=23.14s out=content:0 reasoning:0 tools:1 finish=tool_calls ctx=gwk_8096deaea3d04cac91a1d0e2:4491
+10:29:41 agent effort=minimal -> auto:basic/off msgs=4 stream=True status=200 ttfb=12.34s total=16.47s out=content:389 reasoning:0 tools:0 finish=stop ctx=gwk_8096deaea3d04cac91a1d0e2:5584
+10:31:44 side  effort=none -> off msgs=2 stream=False status=200 ttfb=103.08s total=103.08s
+10:32:33 side  effort=none -> off msgs=2 stream=False status=200 ttfb=51.66s total=51.66s
+10:33:02 agent effort=minimal -> auto:basic/off msgs=2 stream=True status=200 ttfb=14.59s total=15.32s out=content:0 reasoning:0 tools:1 finish=tool_calls ctx=gwk_1b3230938749657a2b00f3ab:4447
+10:33:42 agent effort=minimal -> auto:basic/off msgs=4 stream=True status=200 ttfb=39.22s total=40.49s out=content:0 reasoning:0 tools:1 finish=tool_calls ctx=gwk_1b3230938749657a2b00f3ab:5407
+10:33:58 agent effort=minimal -> auto:basic/off msgs=6 stream=True status=200 ttfb=14.94s total=15.67s out=content:39 reasoning:0 tools:0 finish=stop ctx=gwk_1b3230938749657a2b00f3ab:5451
+10:34:55 side  effort=none -> off msgs=2 stream=False status=200 ttfb=37.06s total=37.06s
+10:35:36 agent effort=minimal -> auto:basic/off msgs=2 stream=True status=200 ttfb=32.22s total=33.07s out=content:0 reasoning:0 tools:1 finish=tool_calls ctx=gwk_1ce36e06c0b0c64c5a4e55e0:4440
+10:36:07 agent effort=minimal -> auto:basic/off msgs=4 stream=True status=200 ttfb=29.00s total=30.83s out=content:157 reasoning:0 tools:0 finish=stop ctx=gwk_1ce36e06c0b0c64c5a4e55e0:5454
+10:36:34 side  effort=none -> off msgs=2 stream=False status=200 ttfb=6.56s total=6.56s
+10:38:13 agent effort=minimal -> auto:moderate/on/128 msgs=2 stream=True status=200 ttfb=38.18s total=60.39s out=content:1145 reasoning:567 tools:0 finish=stop ctx=gwk_dc9f03ea6a1362cb5809503f:4908
+10:39:08 side  effort=none -> off msgs=2 stream=False status=200 ttfb=34.83s total=34.83s
+10:39:54 agent effort=minimal -> auto:basic/off msgs=2 stream=True status=200 ttfb=32.57s total=34.09s out=content:0 reasoning:0 tools:1 finish=tool_calls ctx=gwk_eb9a26628b3ba21985cdaa75:4423
+10:39:58 agent effort=minimal -> auto:basic/off msgs=4 stream=True status=200 ttfb=2.82s total=4.07s out=content:51 reasoning:0 tools:0 finish=stop ctx=gwk_eb9a26628b3ba21985cdaa75:4478
+10:41:38 side  effort=none -> off msgs=2 stream=False status=200 ttfb=79.74s total=79.74s
+10:42:33 agent effort=minimal -> auto:basic/off msgs=2 stream=True status=200 ttfb=33.34s total=34.51s out=content:0 reasoning:0 tools:1 finish=tool_calls ctx=gwk_d223ea0b5b87fe0dfd2f7293:4389
+10:42:38 agent effort=minimal -> auto:basic/off msgs=4 stream=True status=200 ttfb=3.60s total=4.86s out=content:103 reasoning:0 tools:0 finish=stop ctx=gwk_d223ea0b5b87fe0dfd2f7293:4445
+10:45:10 side  effort=none -> off msgs=2 stream=False status=200 ttfb=132.12s total=132.12s
+10:45:14 side  effort=none -> off msgs=2 stream=False status=200 ttfb=35.17s total=35.17s
+10:46:24 agent effort=minimal -> auto:basic/off msgs=2 stream=True status=200 ttfb=41.66s total=45.25s out=content:261 reasoning:0 tools:0 finish=stop ctx=gwk_cf7589fe0e0d96f12965cb0a:4475
+10:47:24 side  effort=none -> off msgs=2 stream=False status=200 ttfb=39.57s total=39.57s
+10:47:53 agent effort=minimal -> auto:basic/off msgs=2 stream=True status=200 ttfb=21.51s total=24.04s out=content:0 reasoning:0 tools:1 finish=tool_calls ctx=gwk_1e599087179ce3b33f425f1d:4454
+10:47:59 agent effort=minimal -> auto:basic/off msgs=4 stream=True status=200 ttfb=3.56s total=6.10s out=content:0 reasoning:0 tools:1 finish=tool_calls ctx=gwk_1e599087179ce3b33f425f1d:4592
+10:48:22 agent effort=minimal -> auto:basic/off msgs=6 stream=True status=200 ttfb=10.67s total=22.79s out=content:0 reasoning:0 tools:1 finish=tool_calls ctx=gwk_1e599087179ce3b33f425f1d:4983
+10:48:58 agent effort=minimal -> auto:basic/off msgs=8 stream=True status=200 ttfb=35.25s total=36.03s out=content:60 reasoning:0 tools:0 finish=stop ctx=gwk_1e599087179ce3b33f425f1d:5193
+10:49:51 side  effort=none -> off msgs=2 stream=False status=200 ttfb=32.71s total=32.71s
+10:50:27 agent effort=minimal -> auto:basic/off msgs=2 stream=True status=200 ttfb=22.56s total=23.59s out=content:0 reasoning:0 tools:1 finish=tool_calls ctx=gwk_52b19d325ff6ba517ef1a5ae:4409
+10:50:41 agent effort=minimal -> auto:basic/off msgs=4 stream=True status=200 ttfb=10.51s total=13.71s out=content:286 reasoning:0 tools:0 finish=stop ctx=gwk_52b19d325ff6ba517ef1a5ae:4509
+10:51:42 side  effort=none -> off msgs=2 stream=False status=200 ttfb=40.40s total=40.40s
+10:53:06 agent effort=minimal -> auto:basic/off msgs=2 stream=True status=200 ttfb=70.10s total=79.25s out=content:720 reasoning:0 tools:0 finish=stop ctx=gwk_429d78f2ac91ec7d96436e47:4594
+10:53:44 side  effort=none -> off msgs=2 stream=False status=200 ttfb=18.46s total=18.46s
+10:54:40 agent effort=minimal -> auto:basic/off msgs=2 stream=True status=200 ttfb=27.94s total=29.06s out=content:0 reasoning:0 tools:1 finish=tool_calls ctx=gwk_ad00af4ec27078afc44fc555:4399
+10:54:42 agent effort=minimal -> auto:basic/off msgs=4 stream=True status=200 ttfb=0.69s total=2.17s out=content:103 reasoning:0 tools:0 finish=stop ctx=gwk_ad00af4ec27078afc44fc555:4461
+10:55:48 side  effort=none -> off msgs=2 stream=False status=200 ttfb=45.31s total=45.31s
+10:56:38 agent effort=minimal -> auto:basic/off msgs=2 stream=True status=200 ttfb=17.53s total=20.20s out=content:0 reasoning:0 tools:2 finish=tool_calls ctx=gwk_c61867fa2920f16bd910a317:4448
+10:56:48 agent effort=minimal -> auto:basic/off msgs=5 stream=True status=200 ttfb=6.39s total=9.61s out=content:229 reasoning:0 tools:0 finish=stop ctx=gwk_c61867fa2920f16bd910a317:4648
+10:57:15 side  effort=none -> off msgs=2 stream=False status=200 ttfb=7.79s total=7.79s
+10:58:13 agent effort=minimal -> auto:moderate/on/128 msgs=2 stream=True status=200 ttfb=1.74s total=20.06s out=content:971 reasoning:566 tools:0 finish=stop ctx=gwk_61fb02941d2d8f438934c736:4839
+10:58:51 side  effort=none -> off msgs=2 stream=False status=200 ttfb=17.53s total=17.53s
+10:59:46 agent effort=minimal -> auto:basic/off msgs=2 stream=True status=200 ttfb=27.01s total=27.86s out=content:0 reasoning:0 tools:1 finish=tool_calls ctx=gwk_bf527eca3e33730f82cd3225:4446
+10:59:56 agent effort=minimal -> auto:basic/off msgs=4 stream=True status=200 ttfb=6.41s total=10.02s out=content:0 reasoning:0 tools:1 finish=tool_calls ctx=gwk_bf527eca3e33730f82cd3225:5400
+11:00:42 agent effort=minimal -> auto:basic/off msgs=6 stream=True status=200 ttfb=43.55s total=46.02s out=content:183 reasoning:0 tools:0 finish=stop ctx=gwk_bf527eca3e33730f82cd3225:5514
+11:01:36 side  effort=none -> off msgs=2 stream=False status=200 ttfb=33.10s total=33.10s
+11:02:22 agent effort=minimal -> auto:basic/off msgs=2 stream=True status=200 ttfb=30.99s total=34.54s out=content:0 reasoning:0 tools:1 finish=tool_calls ctx=gwk_5f2c7c50603e70a7c9916072:4486
+11:03:03 agent effort=minimal -> auto:basic/off msgs=4 stream=True status=200 ttfb=38.19s total=40.79s out=content:0 reasoning:0 tools:1 finish=tool_calls ctx=gwk_5f2c7c50603e70a7c9916072:4617
+11:03:51 agent effort=minimal -> auto:basic/off msgs=6 stream=True status=200 ttfb=46.81s total=47.67s out=content:0 reasoning:0 tools:1 finish=tool_calls ctx=gwk_5f2c7c50603e70a7c9916072:4713
+11:04:01 agent effort=minimal -> auto:basic/off msgs=8 stream=True status=200 ttfb=5.75s total=10.14s out=content:0 reasoning:0 tools:1 finish=tool_calls ctx=gwk_5f2c7c50603e70a7c9916072:5721
+11:04:15 agent effort=minimal -> auto:basic/off msgs=10 stream=True status=200 ttfb=13.30s total=14.36s out=content:76 reasoning:0 tools:0 finish=stop ctx=gwk_5f2c7c50603e70a7c9916072:5937
+11:05:17 side  effort=none -> off msgs=2 stream=False status=200 ttfb=41.44s total=41.44s
+11:06:30 agent effort=minimal -> auto:basic/off msgs=2 stream=True status=200 ttfb=26.81s total=44.34s out=content:1311 reasoning:0 tools:0 finish=stop ctx=gwk_121f1a26f2bcc295d51b9dc0:4784
+11:06:59 side  effort=none -> off msgs=2 stream=False status=200 ttfb=8.75s total=8.75s
+11:08:37 agent effort=minimal -> auto:basic/off msgs=2 stream=True status=200 ttfb=1.46s total=1.87s out=content:30 reasoning:0 tools:0 finish=stop ctx=gwk_090056fd6bfaf832fe35d9df:4360
+11:08:49 agent effort=minimal -> auto:basic/off msgs=2 stream=True status=200 ttfb=1.40s total=11.12s out=content:725 reasoning:0 tools:0 finish=stop ctx=gwk_178b28f01cf8c2a2335d3a11:4638
+11:08:51 agent effort=minimal -> auto:basic/off msgs=2 stream=True status=200 ttfb=1.27s total=1.85s out=content:33 reasoning:0 tools:0 finish=stop ctx=gwk_95396014d3228a9778301d2b:4379
+11:08:54 agent effort=minimal -> auto:basic/off msgs=2 stream=True status=200 ttfb=1.37s total=2.55s out=content:85 reasoning:0 tools:0 finish=stop ctx=gwk_bf83d1c31f7604102ad7feab:4448
+11:08:56 agent effort=minimal -> auto:basic/off msgs=2 stream=True status=200 ttfb=1.43s total=2.02s out=content:35 reasoning:0 tools:0 finish=stop ctx=gwk_c8390c15dc6ceaf66990a773:4454
+11:08:58 agent effort=minimal -> auto:basic/off msgs=2 stream=True status=200 ttfb=1.33s total=2.01s out=content:38 reasoning:0 tools:0 finish=stop ctx=gwk_fac8acf4b60830b7daa237e4:4413
+11:09:00 agent effort=minimal -> auto:basic/off msgs=2 stream=True status=200 ttfb=1.38s total=2.15s out=content:47 reasoning:0 tools:0 finish=stop ctx=gwk_61f9d379f58b40e4b81c565a:4438
+11:09:03 agent effort=minimal -> auto:basic/off msgs=2 stream=True status=200 ttfb=1.38s total=2.02s out=content:43 reasoning:0 tools:0 finish=stop ctx=gwk_7f5c85ec508c828e26aa2642:4438
+11:09:06 agent effort=minimal -> auto:basic/off msgs=2 stream=True status=200 ttfb=1.26s total=3.21s out=content:134 reasoning:0 tools:0 finish=stop ctx=gwk_60a9a96c0b5acb4b03fc31ad:4425
+11:09:09 agent effort=minimal -> auto:basic/off msgs=2 stream=True status=200 ttfb=1.22s total=2.79s out=content:92 reasoning:0 tools:0 finish=stop ctx=gwk_23c748c41aed11cecf940804:4413
+11:09:12 agent effort=minimal -> auto:basic/off msgs=2 stream=True status=200 ttfb=1.35s total=2.88s out=content:84 reasoning:0 tools:0 finish=stop ctx=gwk_50ca299c2add7e871322a520:4435
+11:09:14 agent effort=minimal -> auto:basic/off msgs=2 stream=True status=200 ttfb=1.30s total=1.66s out=content:31 reasoning:0 tools:0 finish=stop ctx=gwk_54f97a3196fdd97e4c601f4b:4407
+11:09:17 agent effort=minimal -> auto:basic/off msgs=2 stream=True status=200 ttfb=1.25s total=2.70s out=content:94 reasoning:0 tools:0 finish=stop ctx=gwk_8d98b1aef9cb4ca7ff30b54b:4417
+11:09:27 agent effort=minimal -> auto:basic/off msgs=2 stream=True status=200 ttfb=1.24s total=9.69s out=content:558 reasoning:0 tools:0 finish=stop ctx=gwk_e7608297ddb3c828fa9d9d7f:4555
+11:09:30 agent effort=minimal -> auto:basic/off msgs=2 stream=True status=200 ttfb=1.43s total=2.29s out=content:0 reasoning:0 tools:1 finish=tool_calls ctx=gwk_6519670f75f3ec78fe57d9ac:4458
+11:09:36 agent effort=minimal -> auto:basic/off msgs=4 stream=True status=200 ttfb=3.29s total=6.33s out=content:179 reasoning:0 tools:0 finish=stop ctx=gwk_6519670f75f3ec78fe57d9ac:5399
+11:09:38 agent effort=minimal -> auto:basic/off msgs=2 stream=True status=200 ttfb=1.21s total=2.03s out=content:0 reasoning:0 tools:1 finish=tool_calls ctx=gwk_f77bfa221125f0f500470173:4369
+11:09:43 agent effort=minimal -> auto:basic/off msgs=4 stream=True status=200 ttfb=3.47s total=4.75s out=content:99 reasoning:0 tools:0 finish=stop ctx=gwk_f77bfa221125f0f500470173:5293
+11:09:47 agent effort=minimal -> auto:basic/off msgs=2 stream=True status=200 ttfb=1.37s total=3.44s out=content:159 reasoning:0 tools:0 finish=stop ctx=gwk_c1eb8c1324fe87cc202bf437:4452
+11:09:49 agent effort=minimal -> auto:basic/off msgs=2 stream=True status=200 ttfb=1.26s total=1.98s out=content:0 reasoning:0 tools:1 finish=tool_calls ctx=gwk_e7162f65365165561b5e83bc:4388
+11:09:55 agent effort=minimal -> auto:basic/off msgs=4 stream=True status=200 ttfb=3.31s total=6.52s out=content:237 reasoning:0 tools:0 finish=stop ctx=gwk_e7162f65365165561b5e83bc:5321
+11:10:19 side  effort=none -> off msgs=2 stream=False status=200 ttfb=4.10s total=4.10s
+11:10:22 side  effort=none -> off msgs=2 stream=False status=200 ttfb=6.26s total=6.26s
+11:10:39 side  effort=none -> off msgs=2 stream=False status=200 ttfb=23.40s total=23.40s
+11:10:41 side  effort=none -> off msgs=2 stream=False status=200 ttfb=25.52s total=25.52s
+11:10:43 side  effort=none -> off msgs=2 stream=False status=200 ttfb=27.64s total=27.64s
+11:10:45 side  effort=none -> off msgs=2 stream=False status=200 ttfb=29.67s total=29.67s
+11:10:47 side  effort=none -> off msgs=2 stream=False status=200 ttfb=31.90s total=31.90s
+11:10:59 side  effort=none -> off msgs=2 stream=False status=200 ttfb=43.74s total=43.74s
+11:11:01 side  effort=none -> off msgs=2 stream=False status=200 ttfb=45.96s total=45.96s
+11:11:03 side  effort=none -> off msgs=2 stream=False status=200 ttfb=48.05s total=48.05s
+11:11:17 side  effort=none -> off msgs=2 stream=False status=200 ttfb=61.66s total=61.66s
+11:11:19 side  effort=none -> off msgs=2 stream=False status=200 ttfb=63.86s total=63.86s
+11:11:22 side  effort=none -> off msgs=2 stream=False status=200 ttfb=65.07s total=65.07s
+11:11:24 side  effort=none -> off msgs=2 stream=False status=200 ttfb=67.37s total=67.37s
+11:11:26 side  effort=none -> off msgs=2 stream=False status=200 ttfb=69.49s total=69.49s
+11:11:31 side  effort=none -> off msgs=2 stream=False status=200 ttfb=74.15s total=74.15s
+11:11:38 side  effort=none -> off msgs=2 stream=False status=200 ttfb=81.73s total=81.73s
+11:11:47 side  effort=none -> off msgs=2 stream=False status=200 ttfb=91.01s total=91.01s
+11:11:50 side  effort=none -> off msgs=2 stream=False status=200 ttfb=71.70s total=71.70s
+11:11:59 side  effort=none -> off msgs=2 stream=False status=200 ttfb=69.37s total=69.37s
+11:12:03 side  effort=none -> off msgs=2 stream=False status=200 ttfb=69.32s total=69.32s
+11:12:06 side  effort=none -> off msgs=2 stream=False status=200 ttfb=69.23s total=69.23s
+11:12:08 side  effort=none -> off msgs=2 stream=False status=200 ttfb=66.83s total=66.83s
+11:12:10 side  effort=none -> off msgs=2 stream=False status=200 ttfb=66.65s total=66.65s
+11:12:26 side  effort=none -> off msgs=2 stream=False status=200 ttfb=76.26s total=76.26s
+11:12:28 side  effort=none -> off msgs=2 stream=False status=200 ttfb=75.45s total=75.45s
+11:12:36 side  effort=none -> off msgs=2 stream=False status=200 ttfb=59.13s total=59.13s
+11:13:29 agent effort=minimal -> auto:moderate/on/128 msgs=2 stream=True status=200 ttfb=13.98s total=22.13s out=content:0 reasoning:416 tools:1 finish=tool_calls ctx=gwk_e3538a27c25064cc91d85dfd:4364
+11:13:31 agent effort=minimal -> auto:moderate/on/128 msgs=4 stream=True status=200 ttfb=0.69s total=2.37s out=content:97 reasoning:0 tools:0 finish=stop ctx=gwk_e3538a27c25064cc91d85dfd:4429
+11:13:53 side  effort=none -> off msgs=2 stream=False status=200 ttfb=1.84s total=1.84s
+11:14:39 agent effort=minimal -> auto:basic/off msgs=2 stream=True status=200 ttfb=1.18s total=2.03s out=content:0 reasoning:0 tools:1 finish=tool_calls ctx=gwk_0367d389807b5790298ec376:4272
+11:14:41 agent effort=minimal -> auto:basic/off msgs=4 stream=True status=200 ttfb=0.87s total=2.04s out=content:0 reasoning:0 tools:1 finish=tool_calls ctx=gwk_0367d389807b5790298ec376:4402
+11:14:43 agent effort=minimal -> auto:basic/off msgs=6 stream=True status=200 ttfb=0.69s total=1.55s out=content:53 reasoning:0 tools:0 finish=stop ctx=gwk_0367d389807b5790298ec376:4449
+11:15:04 side  effort=none -> off msgs=2 stream=False status=200 ttfb=1.98s total=1.98s
+11:15:45 agent effort=minimal -> auto:basic/off msgs=2 stream=True status=200 ttfb=1.22s total=2.48s out=content:0 reasoning:0 tools:1 finish=tool_calls ctx=gwk_45b09a51d7dbdf54140323e6:4298
+11:15:46 agent effort=minimal -> auto:basic/off msgs=4 stream=True status=200 ttfb=0.69s total=0.92s out=content:11 reasoning:0 tools:0 finish=stop ctx=gwk_45b09a51d7dbdf54140323e6:4331
+11:16:08 side  effort=none -> off msgs=2 stream=False status=200 ttfb=2.10s total=2.10s
+11:17:19 agent effort=minimal -> auto:basic/off msgs=2 stream=True status=200 ttfb=1.30s total=31.98s out=content:2057 reasoning:0 tools:0 finish=stop ctx=gwk_26c839fadafdcdd6f3cf3e30:4959
+11:17:52 side  effort=none -> off msgs=2 stream=False status=200 ttfb=13.03s total=13.03s
+11:18:26 agent effort=minimal -> auto:basic/off msgs=2 stream=True status=200 ttfb=1.63s total=2.36s out=content:0 reasoning:0 tools:1 finish=tool_calls ctx=gwk_405731292f9e60daa2bc9ce8:4429
+11:18:32 agent effort=minimal -> auto:basic/off msgs=4 stream=True status=200 ttfb=2.45s total=5.22s out=content:199 reasoning:0 tools:0 finish=stop ctx=gwk_405731292f9e60daa2bc9ce8:5051
+11:18:58 side  effort=none -> off msgs=2 stream=False status=200 ttfb=6.80s total=6.80s
+11:20:02 agent effort=minimal -> auto:moderate/on/128 msgs=2 stream=True status=200 ttfb=1.74s total=24.51s out=content:1148 reasoning:544 tools:0 finish=stop ctx=gwk_2d81126c747fa12586f0742a:4949
+11:20:31 side  effort=none -> off msgs=2 stream=False status=200 ttfb=9.80s total=9.80s
+11:21:31 agent effort=minimal -> auto:basic/off msgs=2 stream=True status=200 ttfb=1.90s total=24.39s out=content:1277 reasoning:0 tools:0 finish=stop ctx=gwk_979558dbc1246964ed33027f:4984
+11:21:46 agent effort=minimal -> auto:basic/off msgs=4 stream=True status=200 ttfb=4.99s total=13.88s out=content:596 reasoning:0 tools:0 finish=stop ctx=gwk_979558dbc1246964ed33027f:5523
+11:22:15 side  effort=none -> off msgs=2 stream=False status=200 ttfb=8.96s total=8.96s
+11:22:24 side  effort=none -> off msgs=2 stream=False status=200 ttfb=8.69s total=8.69s
+11:22:49 agent effort=minimal -> auto:basic/off msgs=2 stream=True status=200 ttfb=2.05s total=2.92s out=content:0 reasoning:0 tools:1 finish=tool_calls ctx=gwk_518869c570c42eaca2162879:4563
+11:22:54 agent effort=minimal -> auto:basic/off msgs=4 stream=True status=200 ttfb=3.78s total=4.93s out=content:75 reasoning:0 tools:0 finish=stop ctx=gwk_518869c570c42eaca2162879:5573
+11:23:21 side  effort=none -> off msgs=2 stream=False status=200 ttfb=7.36s total=7.36s
+11:23:59 agent effort=minimal -> auto:basic/off msgs=2 stream=True status=200 ttfb=2.00s total=4.92s out=content:238 reasoning:0 tools:0 finish=stop ctx=gwk_9af46a6ab518565b5a389df0:4596
+11:24:27 side  effort=none -> off msgs=2 stream=False status=200 ttfb=7.30s total=7.30s
+11:25:07 agent effort=minimal -> auto:basic/off msgs=2 stream=True status=200 ttfb=1.95s total=2.71s out=content:0 reasoning:0 tools:1 finish=tool_calls ctx=gwk_db7963447da2fbff69d160f7:4538
+11:25:14 agent effort=minimal -> auto:basic/off msgs=4 stream=True status=200 ttfb=3.58s total=6.70s out=content:233 reasoning:0 tools:0 finish=stop ctx=gwk_db7963447da2fbff69d160f7:5557
+11:25:42 side  effort=none -> off msgs=2 stream=False status=200 ttfb=8.32s total=8.32s
+11:26:23 agent effort=minimal -> auto:basic/off msgs=2 stream=True status=200 ttfb=1.83s total=3.08s out=content:0 reasoning:0 tools:1 finish=tool_calls ctx=gwk_442f1efe5eea3131239d3aed:4503
+11:26:24 agent effort=minimal -> auto:basic/off msgs=4 stream=True status=200 ttfb=0.72s total=1.41s out=content:32 reasoning:0 tools:0 finish=stop ctx=gwk_442f1efe5eea3131239d3aed:4546
+11:26:51 side  effort=none -> off msgs=2 stream=False status=200 ttfb=6.46s total=6.46s
+11:27:27 agent effort=minimal -> auto:basic/off msgs=2 stream=True status=200 ttfb=1.67s total=2.53s out=content:0 reasoning:0 tools:1 finish=tool_calls ctx=gwk_e28a8e6de97b2bc760f1c805:4462
+11:27:35 agent effort=minimal -> auto:basic/off msgs=4 stream=True status=200 ttfb=3.51s total=8.08s out=content:367 reasoning:0 tools:0 finish=stop ctx=gwk_e28a8e6de97b2bc760f1c805:5494
+11:28:02 side  effort=none -> off msgs=2 stream=False status=200 ttfb=6.71s total=6.71s
+11:29:07 agent effort=minimal -> auto:moderate/on/128 msgs=2 stream=True status=200 ttfb=1.79s total=26.51s out=content:1415 reasoning:533 tools:0 finish=stop ctx=gwk_a3fcffede3e30f61c30a830a:5011
+11:29:37 side  effort=none -> off msgs=2 stream=False status=200 ttfb=9.55s total=9.55s
+11:30:16 agent effort=minimal -> auto:basic/off msgs=2 stream=True status=200 ttfb=1.71s total=3.36s out=content:0 reasoning:0 tools:1 finish=tool_calls ctx=gwk_78b39613102d2f5bdf5ae7ff:4494
+11:30:17 agent effort=minimal -> auto:basic/off msgs=4 stream=True status=200 ttfb=0.71s total=0.94s out=content:11 reasoning:0 tools:0 finish=stop ctx=gwk_78b39613102d2f5bdf5ae7ff:4527
+11:30:41 side  effort=none -> off msgs=2 stream=False status=200 ttfb=4.19s total=4.19s
+11:31:23 agent effort=minimal -> auto:basic/off msgs=2 stream=True status=200 ttfb=1.84s total=3.05s out=content:0 reasoning:0 tools:1 finish=tool_calls ctx=gwk_47942c4a14f02a8555a559aa:4502
+11:32:49 agent effort=minimal -> auto:basic/off msgs=4 stream=True status=200 ttfb=85.75s total=86.61s out=content:62 reasoning:0 tools:0 finish=stop ctx=gwk_47942c4a14f02a8555a559aa:4549
+11:34:55 side  effort=none -> off msgs=2 stream=False status=200 ttfb=105.75s total=105.75s
+11:35:55 side  effort=none -> off msgs=2 stream=False status=200 ttfb=64.62s total=64.62s
+11:36:37 agent effort=minimal -> auto:basic/off msgs=2 stream=True status=200 ttfb=14.69s total=17.47s out=content:216 reasoning:0 tools:0 finish=stop ctx=gwk_05811e5fbe33f04d2d4fd8db:4477
+11:37:01 side  effort=none -> off msgs=2 stream=False status=200 ttfb=4.05s total=4.05s
+11:38:38 agent effort=minimal -> auto:basic/off msgs=2 stream=True status=200 ttfb=52.87s total=55.60s out=content:0 reasoning:0 tools:1 finish=tool_calls ctx=gwk_c23525625750874c1f73d08f:4481
+11:39:28 agent effort=minimal -> auto:basic/off msgs=4 stream=True status=200 ttfb=46.76s total=49.33s out=content:0 reasoning:0 tools:1 finish=tool_calls ctx=gwk_c23525625750874c1f73d08f:4619
+11:39:58 agent effort=minimal -> auto:basic/off msgs=6 stream=True status=200 ttfb=29.46s total=30.30s out=content:0 reasoning:0 tools:1 finish=tool_calls ctx=gwk_c23525625750874c1f73d08f:4766
+11:41:02 agent effort=minimal -> auto:basic/off msgs=8 stream=True status=200 ttfb=61.51s total=64.19s out=content:0 reasoning:0 tools:1 finish=tool_calls ctx=gwk_c23525625750874c1f73d08f:5754
+11:41:30 agent effort=minimal -> auto:basic/off msgs=10 stream=True status=200 ttfb=24.98s total=27.55s out=content:0 reasoning:0 tools:1 finish=tool_calls ctx=gwk_c23525625750874c1f73d08f:5939
+11:42:01 agent effort=minimal -> auto:basic/off msgs=12 stream=True status=200 ttfb=30.38s total=31.18s out=content:60 reasoning:0 tools:0 finish=stop ctx=gwk_c23525625750874c1f73d08f:6068
+11:43:53 side  effort=none -> off msgs=2 stream=False status=200 ttfb=92.12s total=92.12s
+11:44:46 agent effort=minimal -> auto:basic/off msgs=2 stream=True status=200 ttfb=40.96s total=44.60s out=content:305 reasoning:0 tools:0 finish=stop ctx=gwk_7fb61f66a6a85c51ff869100:4499
+11:45:34 side  effort=none -> off msgs=2 stream=False status=200 ttfb=27.97s total=27.97s
+11:46:03 agent effort=minimal -> auto:basic/off msgs=2 stream=True status=200 ttfb=1.62s total=11.38s out=content:763 reasoning:0 tools:0 finish=stop ctx=gwk_9b401f5a1425c07300d3d69c:4657
+11:46:47 side  effort=none -> off msgs=2 stream=False status=200 ttfb=24.05s total=24.05s
+11:47:34 agent effort=minimal -> auto:basic/off msgs=2 stream=True status=200 ttfb=23.73s total=25.62s out=content:0 reasoning:0 tools:1 finish=tool_calls ctx=gwk_65e9f6a42bb051dfd5f8d058:4483
+11:48:02 agent effort=minimal -> auto:basic/off msgs=4 stream=True status=200 ttfb=26.11s total=28.53s out=content:166 reasoning:0 tools:0 finish=stop ctx=gwk_65e9f6a42bb051dfd5f8d058:4563
+11:48:57 side  effort=none -> off msgs=2 stream=False status=200 ttfb=34.46s total=34.46s
+11:49:13 agent effort=minimal -> auto:basic/off msgs=2 stream=True status=200 ttfb=1.82s total=5.11s out=content:0 reasoning:0 tools:1 finish=tool_calls ctx=gwk_51f27751bc36fc69b49218c3:4522
+11:49:15 agent effort=minimal -> auto:basic/off msgs=4 stream=True status=200 ttfb=1.01s total=1.90s out=content:0 reasoning:0 tools:1 finish=tool_calls ctx=gwk_51f27751bc36fc69b49218c3:4636
+11:49:21 agent effort=minimal -> auto:basic/off msgs=6 stream=True status=200 ttfb=3.84s total=6.43s out=content:0 reasoning:0 tools:1 finish=tool_calls ctx=gwk_51f27751bc36fc69b49218c3:5666
+11:49:25 agent effort=minimal -> auto:basic/off msgs=8 stream=True status=200 ttfb=0.83s total=3.61s out=content:135 reasoning:0 tools:0 finish=stop ctx=gwk_51f27751bc36fc69b49218c3:5752
+11:49:49 side  effort=none -> off msgs=2 stream=False status=200 ttfb=4.47s total=4.47s
+11:50:47 agent effort=minimal -> auto:moderate/on/128 msgs=2 stream=True status=200 ttfb=1.86s total=16.67s out=content:647 reasoning:574 tools:0 finish=stop ctx=gwk_49562b7a59d526e5d28a0ea0:4798
+11:51:27 side  effort=none -> off msgs=2 stream=False status=200 ttfb=20.32s total=20.32s
+11:51:55 agent effort=minimal -> auto:basic/off msgs=2 stream=True status=200 ttfb=1.85s total=2.74s out=content:0 reasoning:0 tools:1 finish=tool_calls ctx=gwk_49721ccfcf4ad3ff26be2581:4457
+11:52:01 agent effort=minimal -> auto:basic/off msgs=4 stream=True status=200 ttfb=3.71s total=5.84s out=content:153 reasoning:0 tools:0 finish=stop ctx=gwk_49721ccfcf4ad3ff26be2581:5346
+11:52:29 side  effort=none -> off msgs=2 stream=False status=200 ttfb=8.28s total=8.28s
+11:53:11 agent effort=minimal -> auto:basic/off msgs=2 stream=True status=200 ttfb=9.39s total=10.27s out=content:0 reasoning:0 tools:1 finish=tool_calls ctx=gwk_7638271a2e4bba110e96eb78:4476
+11:53:20 agent effort=minimal -> auto:basic/off msgs=4 stream=True status=200 ttfb=3.48s total=8.81s out=content:0 reasoning:0 tools:1 finish=tool_calls ctx=gwk_7638271a2e4bba110e96eb78:5486
+11:54:02 agent effort=minimal -> auto:basic/off msgs=6 stream=True status=200 ttfb=36.67s total=41.96s out=content:0 reasoning:0 tools:1 finish=tool_calls ctx=gwk_7638271a2e4bba110e96eb78:5687
+11:54:54 agent effort=minimal -> auto:basic/off msgs=8 stream=True status=200 ttfb=48.29s total=51.14s out=content:0 reasoning:0 tools:1 finish=tool_calls ctx=gwk_7638271a2e4bba110e96eb78:5884
+11:55:34 agent effort=minimal -> auto:basic/off msgs=10 stream=True status=200 ttfb=38.71s total=39.92s out=content:79 reasoning:0 tools:0 finish=stop ctx=gwk_7638271a2e4bba110e96eb78:6103
+11:56:27 side  effort=none -> off msgs=2 stream=False status=200 ttfb=33.61s total=33.61s
+11:58:01 agent effort=minimal -> auto:basic/off msgs=2 stream=True status=200 ttfb=62.94s total=82.29s out=content:1454 reasoning:0 tools:0 finish=stop ctx=gwk_e9a4e85a823f4d8bd31592d7:4906
+11:58:49 side  effort=none -> off msgs=2 stream=False status=200 ttfb=27.39s total=27.39s
+12:00:09 agent effort=minimal -> auto:basic/off msgs=2 stream=True status=200 ttfb=1.50s total=1.92s out=content:30 reasoning:0 tools:0 finish=stop ctx=gwk_759d21f20ce949deb6b126f5:4393
+12:00:17 agent effort=minimal -> auto:basic/off msgs=2 stream=True status=200 ttfb=1.56s total=8.59s out=content:505 reasoning:0 tools:0 finish=stop ctx=gwk_2d9458ea612b7ec511c200f2:4640
+12:00:20 agent effort=minimal -> auto:basic/off msgs=2 stream=True status=200 ttfb=1.23s total=1.83s out=content:33 reasoning:0 tools:0 finish=stop ctx=gwk_90c418922ffb301853898300:4398
+12:00:23 agent effort=minimal -> auto:basic/off msgs=2 stream=True status=200 ttfb=1.41s total=2.66s out=content:84 reasoning:0 tools:0 finish=stop ctx=gwk_2fd9b092b8571e45f338a180:4469
+12:00:25 agent effort=minimal -> auto:basic/off msgs=2 stream=True status=200 ttfb=1.49s total=2.46s out=content:0 reasoning:0 tools:1 finish=tool_calls ctx=gwk_95c73decddedf83943c2d360:4474
+12:00:30 agent effort=minimal -> auto:basic/off msgs=4 stream=True status=200 ttfb=3.46s total=4.08s out=content:35 reasoning:0 tools:0 finish=stop ctx=gwk_95c73decddedf83943c2d360:5402
+12:00:32 agent effort=minimal -> auto:basic/off msgs=2 stream=True status=200 ttfb=1.52s total=2.03s out=content:31 reasoning:0 tools:0 finish=stop ctx=gwk_8d3b84c524615c42195b2d13:4487
+12:00:34 agent effort=minimal -> auto:basic/off msgs=2 stream=True status=200 ttfb=1.55s total=2.34s out=content:47 reasoning:0 tools:0 finish=stop ctx=gwk_1a0f265c7d0115b1be07bdd9:4487
+12:00:37 agent effort=minimal -> auto:basic/off msgs=2 stream=True status=200 ttfb=1.47s total=2.07s out=content:38 reasoning:0 tools:0 finish=stop ctx=gwk_bcb120ec4e3015d6088744db:4470
+12:00:40 agent effort=minimal -> auto:basic/off msgs=2 stream=True status=200 ttfb=1.31s total=2.33s out=content:0 reasoning:0 tools:1 finish=tool_calls ctx=gwk_880079df1e5387aab7ab5c75:4440
+12:00:45 agent effort=minimal -> auto:basic/off msgs=4 stream=True status=200 ttfb=3.31s total=4.89s out=content:112 reasoning:0 tools:0 finish=stop ctx=gwk_880079df1e5387aab7ab5c75:5334
+12:00:49 agent effort=minimal -> auto:basic/off msgs=2 stream=True status=200 ttfb=1.46s total=3.86s out=content:145 reasoning:0 tools:0 finish=stop ctx=gwk_ca35fe3a8a42e15f3b9292db:4503
+12:00:53 agent effort=minimal -> auto:basic/off msgs=2 stream=True status=200 ttfb=1.51s total=3.68s out=content:103 reasoning:0 tools:0 finish=stop ctx=gwk_48c8169eb780c9f284642aa8:4521
+12:00:55 agent effort=minimal -> auto:basic/off msgs=2 stream=True status=200 ttfb=1.28s total=2.43s out=content:0 reasoning:0 tools:1 finish=tool_calls ctx=gwk_36a964efcfe5bb32d747bd6f:4421
+12:00:59 agent effort=minimal -> auto:basic/off msgs=4 stream=True status=200 ttfb=3.17s total=3.55s out=content:31 reasoning:0 tools:0 finish=stop ctx=gwk_36a964efcfe5bb32d747bd6f:5246
+12:01:02 agent effort=minimal -> auto:basic/off msgs=2 stream=True status=200 ttfb=1.53s total=2.68s out=content:82 reasoning:0 tools:0 finish=stop ctx=gwk_edcfee2aaff9331780f3f898:4478
+12:01:13 agent effort=minimal -> auto:basic/off msgs=2 stream=True status=200 ttfb=1.47s total=10.99s out=content:636 reasoning:0 tools:0 finish=stop ctx=gwk_5f32bfdd589e001cf514ab82:4644
+12:01:16 agent effort=minimal -> auto:basic/off msgs=2 stream=True status=200 ttfb=1.47s total=2.21s out=content:0 reasoning:0 tools:1 finish=tool_calls ctx=gwk_7667b37418528bb3cada4ba9:4457
+12:01:26 agent effort=minimal -> auto:basic/off msgs=4 stream=True status=200 ttfb=3.39s total=10.02s out=content:427 reasoning:0 tools:0 finish=stop ctx=gwk_7667b37418528bb3cada4ba9:5486
+12:01:29 agent effort=minimal -> auto:basic/off msgs=2 stream=True status=200 ttfb=1.43s total=2.72s out=content:0 reasoning:0 tools:1 finish=tool_calls ctx=gwk_995821de3ca3ef036f696355:4428
+12:01:56 agent effort=minimal -> auto:basic/off msgs=4 stream=True status=200 ttfb=25.45s total=26.75s out=content:105 reasoning:0 tools:0 finish=stop ctx=gwk_995821de3ca3ef036f696355:5325
+12:02:07 agent effort=minimal -> auto:basic/off msgs=2 stream=True status=200 ttfb=9.98s total=10.81s out=content:0 reasoning:0 tools:1 finish=tool_calls ctx=gwk_a9955447107dee5c29ceb681:4462
+12:02:12 agent effort=minimal -> auto:basic/off msgs=4 stream=True status=200 ttfb=3.53s total=5.25s out=content:143 reasoning:0 tools:0 finish=stop ctx=gwk_a9955447107dee5c29ceb681:5395
+12:02:15 agent effort=minimal -> auto:basic/off msgs=2 stream=True status=200 ttfb=1.67s total=2.46s out=content:0 reasoning:0 tools:1 finish=tool_calls ctx=gwk_2a63ad0ee78e1ca3c458f15d:4470
+12:02:21 agent effort=minimal -> auto:basic/off msgs=4 stream=True status=200 ttfb=3.73s total=5.69s out=content:135 reasoning:0 tools:0 finish=stop ctx=gwk_2a63ad0ee78e1ca3c458f15d:5487
+12:03:38 side  effort=none -> off msgs=2 stream=False status=200 ttfb=57.03s total=57.03s
+12:03:40 side  effort=none -> off msgs=2 stream=False status=200 ttfb=59.20s total=59.20s
+12:03:49 side  effort=none -> off msgs=2 stream=False status=200 ttfb=68.18s total=68.18s
+12:03:52 side  effort=none -> off msgs=2 stream=False status=200 ttfb=71.09s total=71.09s
+12:03:54 side  effort=none -> off msgs=2 stream=False status=200 ttfb=73.21s total=73.21s
+12:03:56 side  effort=none -> off msgs=2 stream=False status=200 ttfb=75.61s total=75.61s
+12:03:59 side  effort=none -> off msgs=2 stream=False status=200 ttfb=78.16s total=78.16s
+12:04:01 side  effort=none -> off msgs=2 stream=False status=200 ttfb=80.37s total=80.37s
+12:04:10 side  effort=none -> off msgs=2 stream=False status=200 ttfb=89.11s total=89.11s
+12:04:12 side  effort=none -> off msgs=2 stream=False status=200 ttfb=90.16s total=90.16s
+12:04:14 side  effort=none -> off msgs=2 stream=False status=200 ttfb=92.36s total=92.36s
+12:04:16 side  effort=none -> off msgs=2 stream=False status=200 ttfb=94.52s total=94.52s
+12:04:19 side  effort=none -> off msgs=2 stream=False status=200 ttfb=96.91s total=96.91s
+12:04:21 side  effort=none -> off msgs=2 stream=False status=200 ttfb=99.16s total=99.16s
+12:04:23 side  effort=none -> off msgs=2 stream=False status=200 ttfb=101.35s total=101.35s
+12:04:26 side  effort=none -> off msgs=2 stream=False status=200 ttfb=103.65s total=103.65s
+12:04:28 side  effort=none -> off msgs=2 stream=False status=200 ttfb=105.77s total=105.77s
+12:04:30 side  effort=none -> off msgs=2 stream=False status=200 ttfb=107.31s total=107.31s
+12:04:32 side  effort=none -> off msgs=2 stream=False status=200 ttfb=109.44s total=109.44s
+12:04:35 side  effort=none -> off msgs=2 stream=False status=200 ttfb=111.67s total=111.67s
+12:04:37 side  effort=none -> off msgs=2 stream=False status=200 ttfb=113.84s total=113.84s
+12:04:39 side  effort=none -> off msgs=2 stream=False status=200 ttfb=116.01s total=116.01s
+12:04:41 side  effort=none -> off msgs=2 stream=False status=200 ttfb=118.23s total=118.23s
+12:04:48 side  effort=none -> off msgs=2 stream=False status=200 ttfb=124.87s total=124.87s
+12:04:50 side  effort=none -> off msgs=2 stream=False status=200 ttfb=126.96s total=126.96s
+12:05:01 side  effort=none -> off msgs=2 stream=False status=200 ttfb=137.07s total=137.07s
+12:05:03 side  effort=none -> off msgs=2 stream=False status=200 ttfb=137.85s total=137.85s
+12:05:05 side  effort=none -> off msgs=2 stream=False status=200 ttfb=135.90s total=135.90s
+12:05:08 side  effort=none -> off msgs=2 stream=False status=200 ttfb=134.37s total=134.37s
+12:05:10 side  effort=none -> off msgs=2 stream=False status=200 ttfb=129.98s total=129.98s
+12:05:12 side  effort=none -> off msgs=2 stream=False status=200 ttfb=129.37s total=129.37s
+12:06:00 side  effort=none -> off msgs=2 stream=False status=200 ttfb=165.77s total=165.77s
+12:06:02 side  effort=none -> off msgs=2 stream=False status=200 ttfb=125.62s total=125.62s
+12:06:04 side  effort=none -> off msgs=2 stream=False status=200 ttfb=114.16s total=114.16s
+12:06:07 side  effort=none -> off msgs=2 stream=False status=200 ttfb=113.80s total=113.80s
+12:06:09 side  effort=none -> off msgs=2 stream=False status=200 ttfb=97.85s total=97.85s
+12:06:11 side  effort=none -> off msgs=2 stream=False status=200 ttfb=92.72s total=92.72s
+12:06:22 side  effort=none -> off msgs=2 stream=False status=200 ttfb=97.16s total=97.16s
+12:06:24 side  effort=none -> off msgs=2 stream=False status=200 ttfb=98.12s total=98.12s
+12:06:26 side  effort=none -> off msgs=2 stream=False status=200 ttfb=96.08s total=96.08s
+12:06:29 side  effort=none -> off msgs=2 stream=False status=200 ttfb=94.67s total=94.67s
+12:06:31 side  effort=none -> off msgs=2 stream=False status=200 ttfb=90.42s total=90.42s
+12:06:33 side  effort=none -> off msgs=2 stream=False status=200 ttfb=89.75s total=89.75s
+12:06:40 side  effort=none -> off msgs=2 stream=False status=200 ttfb=84.91s total=84.91s
+12:07:45 agent effort=minimal -> auto:moderate/on/128 msgs=2 stream=True status=200 ttfb=99.20s total=104.62s out=content:0 reasoning:314 tools:1 finish=tool_calls ctx=gwk_35033100284c1d360013762e:4299
+12:07:51 agent effort=minimal -> auto:moderate/on/128 msgs=4 stream=True status=200 ttfb=3.37s total=5.26s out=content:63 reasoning:69 tools:0 finish=stop ctx=gwk_35033100284c1d360013762e:4369
+12:09:02 side  effort=none -> off msgs=2 stream=False status=200 ttfb=51.19s total=51.19s
+12:09:40 agent effort=minimal -> auto:basic/off msgs=2 stream=True status=200 ttfb=17.56s total=19.08s out=content:0 reasoning:0 tools:1 finish=tool_calls ctx=gwk_73626f799c87d40a197ee7e1:4291
+12:10:35 agent effort=minimal -> auto:basic/off msgs=4 stream=True status=200 ttfb=52.01s total=54.44s out=content:175 reasoning:0 tools:0 finish=stop ctx=gwk_73626f799c87d40a197ee7e1:4372
+12:10:38 agent effort=minimal -> auto:basic/off msgs=6 stream=True status=200 ttfb=1.97s total=3.49s out=content:0 reasoning:0 tools:1 finish=tool_calls ctx=gwk_73626f799c87d40a197ee7e1:4539
+12:11:02 agent effort=minimal -> auto:basic/off msgs=8 stream=True status=200 ttfb=0.70s total=23.45s out=content:1709 reasoning:0 tools:0 finish=stop ctx=gwk_73626f799c87d40a197ee7e1:5060
+12:12:11 side  effort=none -> off msgs=2 stream=False status=200 ttfb=48.66s total=48.66s
+12:12:55 side  effort=none -> off msgs=2 stream=False status=200 ttfb=44.07s total=44.07s
+12:13:57 agent effort=minimal -> auto:basic/off msgs=2 stream=True status=200 ttfb=45.72s total=55.17s out=content:620 reasoning:0 tools:0 finish=stop ctx=gwk_d022085ce95e250f166d2369:4655
+12:14:26 side  effort=none -> off msgs=2 stream=False status=200 ttfb=8.72s total=8.72s
+12:16:04 agent effort=minimal -> auto:basic/off msgs=2 stream=True status=200 ttfb=40.66s total=61.40s out=content:1447 reasoning:0 tools:0 finish=stop ctx=gwk_1a6996b50b9c7b0d5875f986:4934
+12:17:15 side  effort=none -> off msgs=2 stream=False status=200 ttfb=50.66s total=50.66s
+12:17:49 agent effort=minimal -> auto:basic/off msgs=2 stream=True status=200 ttfb=7.46s total=9.12s out=content:0 reasoning:0 tools:1 finish=tool_calls ctx=gwk_849ca2eeb593225ea99a4965:4533
+12:18:44 agent effort=minimal -> auto:basic/off msgs=4 stream=True status=200 ttfb=51.02s total=55.02s out=content:333 reasoning:0 tools:0 finish=stop ctx=gwk_849ca2eeb593225ea99a4965:4648
+12:21:15 side  effort=none -> off msgs=2 stream=False status=200 ttfb=131.03s total=131.03s
+12:21:41 side  effort=none -> off msgs=2 stream=False status=200 ttfb=56.34s total=56.34s
+12:22:06 agent effort=minimal -> auto:basic/off msgs=2 stream=True status=200 ttfb=15.91s total=16.84s out=content:0 reasoning:0 tools:1 finish=tool_calls ctx=gwk_0f7d9185190119dc04489b2e:4466
+12:22:57 agent effort=minimal -> auto:basic/off msgs=4 stream=True status=200 ttfb=50.46s total=50.88s out=content:47 reasoning:0 tools:0 finish=stop ctx=gwk_0f7d9185190119dc04489b2e:4503
+12:24:22 side  effort=none -> off msgs=2 stream=False status=200 ttfb=64.44s total=64.44s
+12:25:09 agent effort=minimal -> auto:basic/off msgs=2 stream=True status=200 ttfb=39.73s total=41.85s out=content:0 reasoning:0 tools:1 finish=tool_calls ctx=gwk_dc4755023d9548b2f5b136a2:4501
+12:25:37 agent effort=minimal -> auto:basic/off msgs=4 stream=True status=200 ttfb=26.56s total=27.90s out=content:64 reasoning:0 tools:0 finish=stop ctx=gwk_dc4755023d9548b2f5b136a2:4613
+12:26:04 side  effort=none -> off msgs=2 stream=False status=200 ttfb=7.20s total=7.20s
+12:27:03 agent effort=minimal -> auto:basic/off msgs=2 stream=True status=200 ttfb=18.91s total=20.84s out=content:0 reasoning:0 tools:1 finish=tool_calls ctx=gwk_1a592af96f8a1943495ae89c:4529
+12:27:26 agent effort=minimal -> auto:basic/off msgs=4 stream=True status=200 ttfb=21.53s total=22.75s out=content:0 reasoning:0 tools:1 finish=tool_calls ctx=gwk_1a592af96f8a1943495ae89c:4582
+12:27:37 agent effort=minimal -> auto:basic/off msgs=6 stream=True status=200 ttfb=10.62s total=10.81s out=content:10 reasoning:0 tools:0 finish=stop ctx=gwk_1a592af96f8a1943495ae89c:4614
+12:28:36 side  effort=none -> off msgs=2 stream=False status=200 ttfb=38.89s total=38.89s
+12:29:20 agent effort=minimal -> auto:basic/off msgs=2 stream=True status=200 ttfb=40.66s total=42.55s out=content:0 reasoning:0 tools:1 finish=tool_calls ctx=gwk_09034101a58c52c5ede01866:4560
+12:29:48 agent effort=minimal -> auto:basic/off msgs=4 stream=True status=200 ttfb=27.51s total=28.45s out=content:56 reasoning:0 tools:0 finish=stop ctx=gwk_09034101a58c52c5ede01866:4664
+12:30:40 side  effort=none -> off msgs=2 stream=False status=200 ttfb=31.69s total=31.69s
+12:31:52 agent effort=minimal -> auto:basic/off msgs=2 stream=True status=200 ttfb=56.51s total=62.91s out=content:379 reasoning:0 tools:0 finish=stop ctx=gwk_a929176a6b7b29a94e5173c0:4750
+12:32:44 side  effort=none -> off msgs=2 stream=False status=200 ttfb=32.59s total=32.59s
+12:33:18 agent effort=minimal -> auto:moderate/on/128 msgs=2 stream=True status=200 ttfb=7.51s total=20.53s out=content:510 reasoning:587 tools:0 finish=stop ctx=gwk_f4b998852759aea62254b8cd:4843
+12:33:54 side  effort=none -> off msgs=2 stream=False status=200 ttfb=16.12s total=16.12s
+12:34:57 agent effort=minimal -> auto:basic/off msgs=2 stream=True status=200 ttfb=26.68s total=33.98s out=content:529 reasoning:0 tools:0 finish=stop ctx=gwk_5ae0e6235a8edbfb8dde2f0d:4756
+12:35:31 side  effort=none -> off msgs=2 stream=False status=200 ttfb=13.81s total=13.81s
+12:36:47 agent effort=minimal -> auto:basic/off msgs=2 stream=True status=200 ttfb=42.00s total=44.44s out=content:163 reasoning:0 tools:0 finish=stop ctx=gwk_93713153399043a1d50ce6e8:4583
+12:37:35 side  effort=none -> off msgs=2 stream=False status=200 ttfb=28.30s total=28.30s
+12:38:37 agent effort=minimal -> auto:basic/off msgs=2 stream=True status=200 ttfb=44.10s total=45.02s out=content:0 reasoning:0 tools:1 finish=tool_calls ctx=gwk_bc6b1780a66056edf4a7c935:4533
+12:39:12 agent effort=minimal -> auto:basic/off msgs=4 stream=True status=200 ttfb=31.09s total=34.07s out=content:0 reasoning:0 tools:1 finish=tool_calls ctx=gwk_bc6b1780a66056edf4a7c935:5450
+12:39:22 agent effort=minimal -> auto:basic/off msgs=6 stream=True status=200 ttfb=7.27s total=10.23s out=content:0 reasoning:0 tools:1 finish=tool_calls ctx=gwk_bc6b1780a66056edf4a7c935:5603
+12:39:33 agent effort=minimal -> auto:basic/off msgs=8 stream=True status=200 ttfb=9.94s total=10.87s out=content:0 reasoning:0 tools:1 finish=tool_calls ctx=gwk_bc6b1780a66056edf4a7c935:5759
+12:39:37 agent effort=minimal -> auto:basic/off msgs=10 stream=True status=200 ttfb=3.36s total=4.34s out=content:73 reasoning:0 tools:0 finish=stop ctx=gwk_bc6b1780a66056edf4a7c935:6633
+12:41:06 side  effort=none -> off msgs=2 stream=False status=200 ttfb=68.40s total=68.40s
+12:42:10 agent effort=minimal -> auto:basic/off msgs=2 stream=True status=200 ttfb=61.13s total=62.24s out=content:0 reasoning:0 tools:1 finish=tool_calls ctx=gwk_5f899b5438a312811c2f3f61:4583
+12:42:43 agent effort=minimal -> auto:basic/off msgs=4 stream=True status=200 ttfb=29.37s total=33.45s out=content:0 reasoning:0 tools:1 finish=tool_calls ctx=gwk_5f899b5438a312811c2f3f61:5564
+12:42:51 agent effort=minimal -> auto:basic/off msgs=6 stream=True status=200 ttfb=3.55s total=7.62s out=content:0 reasoning:0 tools:1 finish=tool_calls ctx=gwk_5f899b5438a312811c2f3f61:5746
+12:43:00 agent effort=minimal -> auto:basic/off msgs=8 stream=True status=200 ttfb=8.36s total=9.48s out=content:0 reasoning:0 tools:1 finish=tool_calls ctx=gwk_5f899b5438a312811c2f3f61:5911
+12:43:12 agent effort=minimal -> auto:basic/off msgs=10 stream=True status=200 ttfb=9.80s total=11.09s out=content:92 reasoning:0 tools:0 finish=stop ctx=gwk_5f899b5438a312811c2f3f61:6831
+12:44:09 side  effort=none -> off msgs=2 stream=False status=200 ttfb=36.99s total=36.99s
+12:45:27 agent effort=minimal -> auto:basic/off msgs=2 stream=True status=200 ttfb=14.72s total=15.28s out=content:30 reasoning:0 tools:0 finish=stop ctx=gwk_5737c59b25fe44619f17a173:4544
+12:45:29 agent effort=minimal -> auto:basic/off msgs=2 stream=True status=200 ttfb=1.36s total=1.69s out=content:18 reasoning:0 tools:0 finish=stop ctx=gwk_bf11444c1a7a4af7dae735e1:4492
+12:45:31 agent effort=minimal -> auto:basic/off msgs=2 stream=True status=200 ttfb=1.42s total=1.90s out=content:29 reasoning:0 tools:0 finish=stop ctx=gwk_45b5bc10cdbd05198fdeade6:4527
+12:45:34 agent effort=minimal -> auto:basic/off msgs=2 stream=True status=200 ttfb=1.34s total=2.26s out=content:0 reasoning:0 tools:1 finish=tool_calls ctx=gwk_bf86a6a94ce9a0717b981fdf:4524
+12:45:38 agent effort=minimal -> auto:basic/off msgs=4 stream=True status=200 ttfb=3.73s total=4.45s out=content:45 reasoning:0 tools:0 finish=stop ctx=gwk_bf86a6a94ce9a0717b981fdf:5471
+12:45:40 agent effort=minimal -> auto:basic/off msgs=2 stream=True status=200 ttfb=1.42s total=1.75s out=content:22 reasoning:0 tools:0 finish=stop ctx=gwk_2b251617addd8ea00964fd50:4504
+12:45:42 agent effort=minimal -> auto:basic/off msgs=2 stream=True status=200 ttfb=1.36s total=1.60s out=content:22 reasoning:0 tools:0 finish=stop ctx=gwk_d2f08626497c017a51843b7d:4468
+12:45:44 agent effort=minimal -> auto:basic/off msgs=2 stream=True status=200 ttfb=1.27s total=2.29s out=content:39 reasoning:0 tools:0 finish=stop ctx=gwk_c1c92fc689db05ac276eab1c:4502
+12:45:47 agent effort=minimal -> auto:basic/off msgs=2 stream=True status=200 ttfb=1.38s total=1.90s out=content:34 reasoning:0 tools:0 finish=stop ctx=gwk_460f6d011a82a24d24849493:4516
+12:45:49 agent effort=minimal -> auto:basic/off msgs=2 stream=True status=200 ttfb=1.39s total=2.10s out=content:42 reasoning:0 tools:0 finish=stop ctx=gwk_144fd540fe8072dba6df276d:4506
+12:45:52 agent effort=minimal -> auto:basic/off msgs=2 stream=True status=200 ttfb=1.31s total=2.52s out=content:88 reasoning:0 tools:0 finish=stop ctx=gwk_b30efd93fce310beb1d905d2:4512
+12:45:54 agent effort=minimal -> auto:basic/off msgs=2 stream=True status=200 ttfb=1.54s total=2.51s out=content:0 reasoning:0 tools:1 finish=tool_calls ctx=gwk_8fb24e44d240fbe4cb10b2f0:4595
+12:46:00 agent effort=minimal -> auto:basic/off msgs=4 stream=True status=200 ttfb=3.63s total=5.67s out=content:161 reasoning:0 tools:0 finish=stop ctx=gwk_8fb24e44d240fbe4cb10b2f0:5584
+12:46:14 agent effort=minimal -> auto:moderate/on/128 msgs=2 stream=True status=200 ttfb=1.83s total=13.94s out=content:364 reasoning:503 tools:0 finish=stop ctx=gwk_7c5b717d6eec2d1c604bb19a:4909
+12:46:19 agent effort=minimal -> auto:basic/off msgs=2 stream=True status=200 ttfb=1.39s total=4.43s out=content:186 reasoning:0 tools:0 finish=stop ctx=gwk_075cd29902888e9e018c63c9:4560
+12:46:22 agent effort=minimal -> auto:basic/off msgs=2 stream=True status=200 ttfb=1.47s total=3.08s out=content:123 reasoning:0 tools:0 finish=stop ctx=gwk_847fa575b98a8f0ca8024b2f:4571
+12:46:25 agent effort=minimal -> auto:basic/off msgs=2 stream=True status=200 ttfb=1.32s total=2.52s out=content:98 reasoning:0 tools:0 finish=stop ctx=gwk_3e97fa68186ef2a2d1d1c24d:4524
+12:46:39 agent effort=minimal -> auto:moderate/on/128 msgs=2 stream=True status=200 ttfb=1.40s total=13.66s out=content:459 reasoning:574 tools:0 finish=stop ctx=gwk_87109132b9cf5f3582524c1d:4781
+12:47:03 side  effort=none -> off msgs=2 stream=False status=200 ttfb=3.92s total=3.92s
+12:47:05 side  effort=none -> off msgs=2 stream=False status=200 ttfb=6.10s total=6.10s
+12:47:07 side  effort=none -> off msgs=2 stream=False status=200 ttfb=8.24s total=8.24s
+12:47:09 side  effort=none -> off msgs=2 stream=False status=200 ttfb=10.26s total=10.26s
+12:47:11 side  effort=none -> off msgs=2 stream=False status=200 ttfb=12.25s total=12.25s
+12:47:14 side  effort=none -> off msgs=2 stream=False status=200 ttfb=14.61s total=14.61s
+12:47:23 side  effort=none -> off msgs=2 stream=False status=200 ttfb=24.54s total=24.54s
+12:47:26 side  effort=none -> off msgs=2 stream=False status=200 ttfb=26.97s total=26.97s
+12:47:28 side  effort=none -> off msgs=2 stream=False status=200 ttfb=29.01s total=29.01s
+12:47:30 side  effort=none -> off msgs=2 stream=False status=200 ttfb=31.01s total=31.01s
+12:47:32 side  effort=none -> off msgs=2 stream=False status=200 ttfb=33.31s total=33.31s
+12:47:34 side  effort=none -> off msgs=2 stream=False status=200 ttfb=35.44s total=35.44s
+12:47:36 side  effort=none -> off msgs=2 stream=False status=200 ttfb=36.45s total=36.45s
+12:47:38 side  effort=none -> off msgs=2 stream=False status=200 ttfb=38.47s total=38.47s
+12:47:41 side  effort=none -> off msgs=2 stream=False status=200 ttfb=40.72s total=40.72s
+12:47:46 side  effort=none -> off msgs=2 stream=False status=200 ttfb=45.70s total=45.70s
+12:48:17 side  effort=none -> off msgs=2 stream=False status=200 ttfb=49.56s total=49.56s

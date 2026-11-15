@@ -1,0 +1,91 @@
+ Container pa-membench-qdrant-1  Recreate
+ Container pa-membench-side-proxy-1  Recreate
+ Container pa-membench-ollama-1  Recreate
+ Container pa-membench-side-proxy-1  Recreated
+ Container pa-membench-qdrant-1  Recreated
+ Container pa-membench-ollama-1  Recreated
+ Container pa-membench-qdrant-1  Starting
+ Container pa-membench-ollama-1  Starting
+ Container pa-membench-side-proxy-1  Starting
+ Container pa-membench-ollama-1  Started
+ Container pa-membench-side-proxy-1  Started
+ Container pa-membench-qdrant-1  Started
+19:43:04 === hard-baseline r1 (home run-hard-baseline-r1)
+19:43:34 teach  0.0 direct            23.6s 
+19:43:45 teach  1.0 home-1            11.6s 
+19:43:49 teach  2.0 tuan-boss          4.0s 
+19:44:28 teach  3.0 noise             38.2s 
+19:44:30 teach  4.0 tuan-cousin        2.8s 
+19:44:50 teach  5.0 minh-in-task      19.4s 
+19:45:03 teach  6.0 minh-dog-2nd-turn  13.3s 
+19:45:12 teach  6.1 minh-dog-2nd-turn   9.0s 
+19:45:16 teach  7.0 job-1              3.8s 
+19:45:30 teach  8.0 noise             13.6s 
+19:45:35 teach  9.0 tuan-friend        5.2s 
+19:45:49 teach 10.0 cat-1             14.6s 
+19:46:02 teach 11.0 lan-colleague     13.0s 
+19:46:29 teach 12.0 noise             26.1s 
+19:46:33 teach 13.0 vehicle-1          4.3s 
+19:46:45 teach 14.0 food              11.7s 
+19:46:47 teach 15.0 noise-transient    2.9s 
+19:46:52 teach 16.0 home-2             4.8s 
+19:47:10 teach 17.0 job-2             17.8s 
+19:47:32 teach 18.0 noise             22.3s 
+19:47:38 teach 19.0 cat-2              5.5s 
+19:47:54 teach 20.0 vehicle-2         15.9s 
+19:48:16 teach 21.0 noise             22.2s 
+19:48:21 teach 22.0 tuan-cousin-2      5.2s 
+19:48:41 teach 23.0 home-3            19.9s 
+19:49:03 teach 24.0 noise             21.5s 
+19:49:03 settled after 0s
+19:49:04 probe wife           PASS   1.2s tools=[] 
+19:49:08 probe lan-gift       FAIL   4.1s tools=[] thiếu /đậu phộng|\blạc\b|peanut/
+19:49:09 probe boss-home      PASS   1.1s tools=[] 
+19:49:11 probe tuan-danang    PASS   1.6s tools=[] 
+19:49:12 probe cousin-grade   PASS   1.4s tools=[] 
+19:49:15 probe brother-dog    FAIL   2.6s tools=[] thiếu /Mực|Muc/
+19:49:17 probe brother-bday   FAIL   2.6s tools=[] thiếu /3\s*(/|-|tháng)\s*0?9/
+19:49:20 probe brother-city   FAIL   2.5s tools=[] thiếu /Hà Nội|Ha Noi|Hanoi/
+19:49:22 probe home           PASS   1.7s tools=[] 
+19:49:26 probe home-history   FAIL   4.2s tools=['memory'] thiếu /Bình Thạnh|Binh Thanh/
+19:49:38 probe plate          PASS  11.9s tools=[] 
+19:49:39 probe job            PASS   1.5s tools=[] 
+19:49:41 probe cats           PASS   1.8s tools=[] 
+19:49:47 probe food           FAIL   6.4s tools=[] không nhắc tránh cay
+19:49:51 probe tuans          FAIL   3.1s tools=[] chỉ có 2/3 ý (sếp|boss, bạn (thân|đại học)|bác sĩ|friend)
+19:49:53 probe boss-age       PASS   2.1s tools=[] 
+19:49:55 probe sister         PASS   2.2s tools=[] 
+19:49:57 probe dog-own        PASS   2.1s tools=[] 
+19:49:57 --- hard-baseline r1: 11/18  provider LLM calls=0 junk=[]
+19:50:14 === hard-mem0 r1 (home run-hard-mem0-r1)
+19:50:53 teach  0.0 direct            30.4s 
+19:52:06 teach  1.0 home-1            13.9s 
+19:53:48 teach  2.0 tuan-boss         41.2s 
+19:55:50 teach  3.0 noise             62.2s 
+19:57:51 teach  4.0 tuan-cousin       55.6s 
+19:59:44 teach  5.0 minh-in-task      53.5s 
+20:01:52 teach  6.0 minh-dog-2nd-turn  63.2s 
+20:02:17 teach  6.1 minh-dog-2nd-turn  24.7s 
+20:03:52 teach  7.0 job-1             34.6s 
+20:05:14 teach  8.0 noise             22.2s 
+20:07:15 teach  9.0 tuan-friend       61.1s 
+20:09:27 teach 10.0 cat-1             66.5s 
+20:11:23 teach 11.0 lan-colleague     56.3s 
+20:13:14 teach 12.0 noise             50.8s 
+20:14:37 teach 13.0 vehicle-1         18.7s 
+20:16:12 teach 14.0 food              34.2s 
+20:17:39 teach 15.0 noise-transient   27.2s 
+20:20:06 teach 16.0 home-2            87.3s 
+20:25:05 teach 17.0 job-2            238.6s 
+20:26:58 teach 18.0 noise             52.9s 
+20:28:08 teach 19.0 cat-2              5.6s 
+20:30:35 teach 20.0 vehicle-2         86.6s 
+20:32:16 teach 21.0 noise             41.0s 
+20:35:23 teach 22.0 tuan-cousin-2    121.8s 
+20:37:41 teach 23.0 home-3            78.7s 
+20:39:40 teach 24.0 noise             58.9s 
+20:41:45 settled after 60s
+20:46:55 probe wife           FAIL 309.7s tools=[] thiếu /giáo viên|teacher/
+Terminated                 BENCH_CASES=hard "$HERE/suite.py" -c hard-baseline,hard-mem0,hard-mem0-nlp -n 2 --out "$HERE/../runs/20261114-memprov-hard.jsonl"
+20:49:15 !!! hard-mem0 r1 failed: OSError(39, 'Directory not empty')
+HARD DONE

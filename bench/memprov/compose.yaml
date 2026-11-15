@@ -1,0 +1,120 @@
+# Bench only: self-hosted memory providers for Hermes, beside the live stack (not part of it).
+#   bench/memprov/run.sh   sets everything up and runs the suite on every config.
+#
+# All services use the host network and listen on 127.0.0.1 only, so the bench Hermes reaches the
+# live llm-proxy (127.0.0.1:8080) with the very same config.yaml as the app, and nothing is
+# reachable from outside the machine.
+#
+#   bench Hermes :8651 ──chat──> llm-proxy :8080 ──> llama-server (one GPU slot, shared with the app)
+#        │ memory provider plugin
+#        ├─ mem0 (in-process) ──> qdrant :6333, ollama :11434 (bge-m3), side-proxy :8095/mem0
+#        └─ supermemory SDK ──> supermemory :6767 ──> ollama (bge-m3), side-proxy :8095/sm
+#   side-proxy: turns thinking off for the providers' LLM calls and logs their cost.
+name: pa-membench
+
+x-common: &common
+  network_mode: host
+  restart: "no"
+  logging:
+    driver: json-file
+    options: {max-size: 20m, max-file: "2"}
+
+services:
+  ollama:
+    <<: *common
+    image: ollama/ollama:0.40.16
+    environment:
+      OLLAMA_HOST: 127.0.0.1:11434
+      OLLAMA_KEEP_ALIVE: 24h
+    volumes:
+      - ${BENCH_DATA}/ollama:/root/.ollama
+
+  qdrant:
+    <<: *common
+    image: qdrant/qdrant:v1.20.1
+    user: "${PA_UID}:${PA_GID}"
+    environment:
+      QDRANT__SERVICE__HOST: 127.0.0.1
+      QDRANT__TELEMETRY_DISABLED: "true"
+    volumes:
+      - ${BENCH_DATA}/qdrant/storage:/qdrant/storage
+      - ${BENCH_DATA}/qdrant/snapshots:/qdrant/snapshots
+    working_dir: /qdrant
+
+  supermemory:
+    <<: *common
+    image: supermemory/supermemory:0.0.9
+    init: true
+    user: "${PA_UID}:${PA_GID}"
+    environment:
+      SUPERMEMORY_HOST: 127.0.0.1
+      SUPERMEMORY_DISABLE_TELEMETRY: "1"
+      SUPERMEMORY_VERBOSE: "1"
+      HOME: /data
+      # Memory extraction: Gemma through the side-proxy (thinking off, calls logged).
+      OPENAI_BASE_URL: http://127.0.0.1:8095/sm/v1
+      OPENAI_API_KEY: local
+      OPENAI_MODEL: local-model
+      # Same multilingual embedder as mem0, so the comparison is about the pipelines, not the vectors.
+      SUPERMEMORY_EMBEDDING_PROVIDER: openai-compatible
+      SUPERMEMORY_EMBEDDING_BASE_URL: http://127.0.0.1:11434/v1
+      SUPERMEMORY_EMBEDDING_API_KEY: ollama
+      SUPERMEMORY_EMBEDDING_MODEL: bge-m3
+      SUPERMEMORY_EMBEDDING_DIMENSIONS: "1024"
+    volumes:
+      - ${BENCH_DATA}/supermemory:/data
+
+  side-proxy:
+    <<: *common
+    image: pa-python:py${PYTHON_VERSION}-uv${UV_VERSION}
+    init: true
+    user: "${PA_UID}:${PA_GID}"
+    command: ["python", "-u", "/bench/side-proxy.py"]
+    environment:
+      SIDE_LOG: /out/side-calls.jsonl
+      SIDE_IDLE: ${SIDE_IDLE:-0}
+      # 127.0.0.1:8081 = llm-proxy-alt below (a patched llm-proxy.py under test)
+      SIDE_UPSTREAM: ${SIDE_UPSTREAM:-127.0.0.1:8080}
+    volumes:
+      - ./side-proxy.py:/bench/side-proxy.py:ro
+      - ${BENCH_DATA}:/out
+
+  # A second llm-proxy on :8081 running another llm-proxy.py (ALT_PROXY) against the same
+  # llama-server, so a proxy change is measured without touching the live stack.
+  llm-proxy-alt:
+    <<: *common
+    image: pa-python:py${PYTHON_VERSION}-uv${UV_VERSION}
+    init: true
+    profiles: [alt-proxy]
+    user: "${PA_UID}:${PA_GID}"
+    command: ["python", "-u", "/bench/llm-proxy.py"]
+    environment:
+      PA_PROXY_HOST: 127.0.0.1
+      PA_PROXY_PORT: "8081"
+      PA_UPSTREAM: 127.0.0.1:8090
+    volumes:
+      - ${ALT_PROXY:-../../infra/llm-proxy.py}:/bench/llm-proxy.py:ro
+      - /etc/localtime:/etc/localtime:ro
+
+  # One bench Hermes at a time; BENCH_CFG picks its home (baseline / mem0 / supermemory ...).
+  hermes:
+    <<: *common
+    image: pa-hermes-membench:${HERMES_VERSION}
+    build:
+      context: .
+      dockerfile: hermes-bench.Dockerfile
+      args:
+        HERMES_VERSION: ${HERMES_VERSION}
+        UV_VERSION: ${UV_VERSION}
+    command: ["gateway", "run"]
+    environment:
+      HERMES_UID: ${PA_UID}
+      HERMES_GID: ${PA_GID}
+      HERMES_HOME: /bench/home
+      HERMES_WRITE_SAFE_ROOT: /bench/home:/opt/data
+      API_SERVER_HOST: 127.0.0.1
+      MEM0_TELEMETRY: "false"
+    volumes:
+      - ${BENCH_DATA}/homes/${BENCH_CFG:-baseline}:/bench/home
+      - ${BENCH_DATA}/homes/${BENCH_CFG:-baseline}:/opt/data
+      - /etc/localtime:/etc/localtime:ro
