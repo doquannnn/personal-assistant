@@ -1,0 +1,30 @@
+[FAIL] minimal r1 oppo-specs               13.8s search=0 read=0 cover=0.88 urls=0 table=0 no-search không tìm, vẫn đủ ý (lộ từ kiến thức cũ?)
+        ans: 'Dựa trên thông tin có sẵn, đây là thông số kỹ thuật của Oppo Find X10 5G:\n\n*   **Màn hình:** 6.59 inch, tấm nền AMOLED/LTPO AMOLED, độ phân giải 1.5K.\n*   **Vi xử lý:** Chipset MediaTek Dimensity 9600M.\n*   **Bộ nhớ:** RAM 12GB/16GB; Bộ nhớ trong lên đến 1TB.\n*   **Camera:** Hệ thống 3 camera (Chính'
+[FAIL] minimal r1 oppo-launch-date         49.8s search=1 read=0 cover=0.50 urls=1 table=0 missing-facts 1/2; thiếu: (22\s*(/|-|tháng)\s*0?9)|(2[12]\s*(/|-|tháng)\s*10)
+        mcp__research__search_web: {"question": "Oppo Find X10 ra mắt ngày nào?"}
+        ans: 'Oppo Find X10 ra mắt ngày 28/10/2026 tại Việt Nam [1].\n\nNguồn:\n[1] https://cellphones.com.vn/dien-thoai-oppo-find-x10.html'
+[PASS] minimal r1 iphone-compare-apple    360.6s search=1 read=0 cover=0.67 urls=7 table=3  
+        mcp__research__search_web: {"question": "so sánh iphone 17 và iphone 17 pro max từ website apple"}
+[PASS] minimal r1 s26-table               266.6s search=1 read=0 cover=0.75 urls=5 table=4  
+        mcp__research__search_web: {"question": "giá và dung lượng pin Galaxy S26, S26+, S26 Ultra"}
+[PASS] minimal r1 oppo-table              300.5s search=1 read=0 cover=1.00 urls=4 table=2  
+        mcp__research__search_web: {"question": "thông số kỹ thuật Oppo Find X10 5G"}
+[PASS] minimal r1 oppo-retable             14.6s search=0 read=0 cover=0.88 urls=0 table=2  
+[PASS] minimal r1 gold-today               68.3s search=1 read=0 cover=1.00 urls=2 table=2  
+        mcp__research__search_web: {"question": "giá vàng SJC hôm nay 15/11/2026"}
+[PASS] minimal r1 tet-2027                 54.0s search=1 read=0 cover=1.00 urls=1 table=0  
+        mcp__research__search_web: {"question": "lịch nghỉ Tết Nguyên đán 2027 của công chức Việt Nam"}
+[FAIL] minimal r1 macbook-advice           28.7s search=0 read=0 cover=0.80 urls=0 table=3 no-search không tìm, vẫn đủ ý (lộ từ kiến thức cũ?)
+        ans: 'Để quyết định chọn MacBook Air M5 hay MacBook Pro M5 cho lập trình, bạn cần xem xét cường độ làm việc của mình.\n\nDưới đây là bảng so sánh nhanh:\n\n| Tiêu chí | MacBook Air M5 | MacBook Pro M5 |\n| :--- | :--- | :--- |\n| **Đối tượng** | Lập trình web, mobile nhẹ, sinh viên. | AI/ML, Docker, máy ảo, xử '
+[FAIL] minimal r1 followup-pro             58.7s search=0 read=0 cover=0.67 urls=0 table=2 no-search không tìm, vẫn đủ ý (lộ từ kiến thức cũ?)
+        ans: 'Dựa trên thông tin từ bộ nhớ (memory), dưới đây là các thông số của iPhone 17 Pro Max:\n\n| Tiêu chí | iPhone 17 Pro Max |\n|---|---|\n| Màn hình | 6.86 inch |\n| Chipset | Apple A19 Pro |\n| Camera | Hệ thống 3 camera 48MP (bao gồm Telephoto Periscope) |\n| RAM | 12GB |\n| Bộ nhớ trong | Lên đến 2TB |'
+[PASS] minimal r1 read-link                50.5s search=0 read=1 cover=1.00 urls=0 table=0  
+        mcp__research__read_page: {"url": "https://www.gsmarena.com/oppo_find_x10-14953.php"}
+[PASS] minimal r1 fake-product            152.2s search=1 read=0 cover=1.00 urls=0 table=0  
+        mcp__research__search_web: {"question": "thông số kỹ thuật Oppo Find Z99 Ultra"}
+[PASS] minimal r1 flutter-english         181.6s search=1 read=0 cover=1.00 urls=4 table=2  
+        mcp__research__search_web: {"question": "what's new in Flutter 3.47"}
+[PASS] minimal r1 general-capital           2.7s search=0 read=0 cover=1.00 urls=0 table=0  
+[PASS] minimal r1 general-explain          13.4s search=0 read=0 cover=1.00 urls=0 table=0  
+cleanup: SOUL.md / USER.md / MEMORY.md restored
+SUMMARY level=minimal soul_hint=False: 11/15 pass  failures={'no-search': 3, 'missing-facts': 1}  cover=0.86  secs avg=108 max=361  | Việt Nam=1/1  bảng=3/3  dán link=1/1  giá cả=1/1  không có đáp án=1/1  không cần tìm=2/2  nhiều khía cạnh=0/1  nối tiếp=0/1  so sánh=1/1  thông số=0/1  tin mới=0/1  tiếng Anh=1/1

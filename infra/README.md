@@ -37,8 +37,9 @@ chat (GET) nhưng gửi tin (POST) bị 403 → app báo "Không kết nối đ�
 Cấu hình riêng của máy (không commit) nằm ở `~/.config/personal-assistant/`:
 `api_key`, `web.env` (`PA_REPO=...`, install.sh tự ghi), `tunnel.env` (`NGROK_DOMAIN=...`, bạn điền) và
 `searxng.env` (`SEARXNG_SECRET=...`, `./dc` tự sinh lần đầu, quyền 600).
-`research.env` (`BRAVE_API_KEY=...`, tuỳ chọn, tự tạo, quyền 600): có thì tool tra cứu hỏi thêm Brave Search
-API mỗi truy vấn và trộn với kết quả SearXNG; không có thì chỉ dùng SearXNG.
+`research.env` (`BRAVE_API_KEY=...`, tuỳ chọn, tự tạo, quyền 600): có thì tool tra cứu tìm bằng Brave Search
+API, chỉ gọi SearXNG khi Brave từ chối hoặc hết hạn mức (2.000 truy vấn/tháng ở gói miễn phí); không có thì chỉ
+dùng SearXNG. `PA_SEARCH=merge ./dc up -d research` để hỏi cả hai mỗi truy vấn.
 
 ## 1. Bật API server của Hermes
 

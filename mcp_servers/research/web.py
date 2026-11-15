@@ -25,6 +25,7 @@ SEARCH_GAP = float(os.environ.get("PA_SEARCH_GAP", "1.5"))
 BRAVE = "https://api.search.brave.com/res/v1/web/search"
 BRAVE_KEY = os.environ.get("BRAVE_API_KEY", "")                # empty = SearXNG only
 BRAVE_PAUSE = 600
+MERGE = os.environ.get("PA_SEARCH", "fallback") == "merge"      # default: SearXNG only when Brave cannot answer
 MAX_BYTES, FETCH_TIMEOUT, CACHE_TTL, CACHE_MAX = 3_000_000, 10, 86400, 200
 _cache = {}  # url -> (time, page)
 _parse_lock = threading.Lock()
@@ -74,7 +75,9 @@ def merge(first, second, limit):
 
 
 def search(query, limit=8):
-    """SearXNG plus, when BRAVE_API_KEY is set, the Brave API; results alternate, Brave first.
+    """Brave API when BRAVE_API_KEY is set; SearXNG when there is no key or Brave refuses (bad key,
+    quota: then it is skipped for BRAVE_PAUSE seconds) or cannot be reached. PA_SEARCH=merge asks
+    both every time and alternates the results, Brave first.
     One query at a time, SEARCH_GAP seconds apart: bursts get the engines to block SearXNG
     (and Brave's free plan allows one request a second). Raises SearchUnavailable only when
     every source refused."""
@@ -84,7 +87,8 @@ def search(query, limit=8):
             time.sleep(wait)
         keyed, free, errors = [], [], []
         try:
-            if BRAVE_KEY and time.time() >= _brave_off[0]:
+            asked = bool(BRAVE_KEY) and time.time() >= _brave_off[0]
+            if asked:
                 try:
                     keyed = brave(query, limit)
                 except urllib.error.HTTPError as e:
@@ -93,10 +97,11 @@ def search(query, limit=8):
                     errors.append(f"brave: HTTP {e.code}")
                 except (OSError, ValueError) as e:
                     errors.append(f"brave: {e}")
-            try:
-                free = searxng(query, limit)
-            except (SearchUnavailable, OSError, ValueError) as e:
-                errors.append(f"searxng: {e}")
+            if MERGE or not asked or errors:  # "fallback": SearXNG only when Brave could not answer
+                try:
+                    free = searxng(query, limit)
+                except (SearchUnavailable, OSError, ValueError) as e:
+                    errors.append(f"searxng: {e}")
         finally:
             _last_search[0] = time.time()
     if errors:

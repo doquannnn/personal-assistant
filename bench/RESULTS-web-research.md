@@ -83,6 +83,12 @@ có link). Mỗi cấu hình mới chạy 1 lượt: chênh lệch 1-2 câu gi�
    - Chạy lại ba câu đó, mỗi câu 2 lượt (`runs/web-final-fix.jsonl`): 5/6. gold-today 2/2, read-link 2/2,
      iphone-compare-apple 1/2 (lượt hỏng dừng sau 2 vòng, thiếu kích thước màn hình và bộ nhớ).
    - Thời gian tăng: câu thông số và so sánh mất 3-6 phút. Chưa chạy lại cả 15 câu với bản cuối cùng.
+10. **Chỉ Brave, không SearXNG (`PA_SEARCH=fallback`, `runs/web-brave-only.jsonl`): 11/15**, cover 0,86, TB
+    108 s. Log xác nhận SearXNG không bị gọi lần nào; tốn khoảng 90 truy vấn Brave. Không so thẳng được với
+    12/15 ở trên: lượt này chạy sau khi `main` bật mem0 (#46), và 3 trong 4 câu hỏng là agent **không tìm** vì
+    mem0 đưa lại dữ kiện từ các lượt bench trước ("Dựa trên thông tin có sẵn…": oppo-specs 14 s,
+    macbook-advice, followup-pro). Trong 8 câu có gọi `search_web`, 7 đạt; câu hỏng là oppo-launch-date
+    (trả ngày mở bán ở Việt Nam 28/10 thay vì ngày ra mắt). Các câu bảng và so sánh đều đạt chỉ với Brave.
 
 ## Chạy lại
 

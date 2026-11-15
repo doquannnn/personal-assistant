@@ -272,6 +272,7 @@ services:
     environment:
       PA_SEARXNG: http://searxng:8080
       PA_LLM: http://127.0.0.1:8080
+      PA_SEARCH: ${PA_SEARCH:-fallback}   # merge = hỏi cả Brave lẫn SearXNG mỗi truy vấn
       BRAVE_API_KEY: ${BRAVE_API_KEY:-}   # ~/.config/personal-assistant/research.env; rỗng = chỉ SearXNG
     restart: unless-stopped
     logging: *logging
