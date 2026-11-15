@@ -9,6 +9,7 @@
 # Làm gì, trong ~/.hermes (dữ liệu của bạn, nên chỉ thêm, không ghi đè thứ đã có):
 #   1. `hermes plugins install mem0` (bản phải là HERMES_MEM0_PLUGIN trong versions.env)
 #   2. vá sync_turn bằng infra/mem0-patch-queue.py: hàng đợi, không bỏ lượt nào
+#   2b. nâng timeout client LLM của plugin 120 s -> 900 s (request /bg chờ chat rảnh)
 #   3. thêm `ollama`, `qdrant-client` vào pyproject của plugin (Hermes dựng venv của plugin từ đó)
 #   4. mem0.json nếu chưa có: LLM = llm-proxy /bg (tắt suy nghĩ, chờ chat rảnh), embedding =
 #      ollama bge-m3, vector store = qdrant
@@ -42,6 +43,11 @@ case "$(python3 "$ROOT/infra/mem0-patch-queue.py" "$P/__init__.py" 2>&1)" in
   "already patched") ;;
   *) warn "mem0: không vá được sync_turn — lượt nào đến khi lượt trước còn tách sự thật sẽ bị bỏ" ;;
 esac
+
+# Client LLM của plugin chờ 120 s: request /bg có thể bị llm-proxy giữ tới PA_BG_MAX_WAIT (300 s)
+# rồi còn chờ lượt (một slot) — hết giờ là mất luôn lượt đó. Nâng lên 900 s (không cần dựng lại venv).
+sed -i 's|base_url=self.config.openai_base_url\(.*\), timeout=120.0)|base_url=self.config.openai_base_url\1, timeout=900.0)|' "$P/_openai_llm.py"
+grep -q 'timeout=900.0)' "$P/_openai_llm.py" || warn "mem0: không nâng được timeout của client LLM (_openai_llm.py khác bản 1.3.0)"
 
 python3 - "$P/pyproject.toml" <<'PY' && changed=1 || true
 import pathlib, sys

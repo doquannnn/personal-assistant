@@ -40,7 +40,7 @@ after a restart.
 
 Background lane (memory provider): requests under /bg/... (Mem0's fact extraction) get thinking
 off and are held until no foreground chat request is in flight and the last one ended
-PA_BG_IDLE seconds ago (20; at most PA_BG_MAX_WAIT, 300 s), then sent as /... . One llama slot:
+PA_BG_IDLE seconds ago (20; at most PA_BG_MAX_WAIT, 300 s), one at a time, then sent as /... . One llama slot:
 an extraction run in the middle of a conversation queues the user behind an ~8K-token prompt
 and evicts the conversation's prompt cache (bench/RESULTS.md, "Bộ khó").
 
@@ -405,6 +405,10 @@ class Foreground:
 
 
 FG = Foreground()
+# One background request at a time: every Hermes session has its own Mem0 worker, and releasing
+# them together after a quiet spell queued 20+ extractions on the single llama slot (each then
+# waited minutes and hit the client's timeout).
+BG_LOCK = threading.Lock()
 
 
 def log(msg):
@@ -476,8 +480,11 @@ class Handler(BaseHTTPRequestHandler):
             headers["Content-Length"] = str(len(raw))
         foreground = note is not None and not background
         if background and note:
-            note += f" held={FG.wait_idle():.0f}s"
-            t0 = time.time()
+            with BG_LOCK:
+                FG.wait_idle()
+                note += f" held={time.time() - t0:.0f}s"  # lock + quiet wait
+                t0 = time.time()
+                return self._forward(raw, headers, t0, note, watch, trace, session)
         if foreground:
             FG.enter()
         try:
