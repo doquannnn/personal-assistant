@@ -126,7 +126,9 @@ lại những sự thật liên quan và chèn vào tin nhắn trong `<memory-co
   plugin (Hermes dựng venv của plugin từ đó), ghi `~/.hermes/mem0.json` nếu chưa có, đặt
   `memory.provider: mem0` nếu đang trống, tải `MEM0_EMBED_MODEL` vào `ollama`. Chạy lại không đổi gì.
 - LLM của mem0 gọi `http://127.0.0.1:8080/bg/v1`: llm-proxy tắt suy nghĩ và giữ request tới khi
-  không còn chat nào chạy và chat cuối xong ≥ `PA_BG_IDLE` (20 s; tối đa `PA_BG_MAX_WAIT`, 300 s).
+  không còn chat nào chạy và chat cuối xong ≥ `PA_BG_IDLE` (20 s; tối đa `PA_BG_MAX_WAIT`, 300 s),
+  mỗi lần chỉ một request (mỗi hội thoại có worker mem0 riêng). `mem0.sh` nâng timeout client
+  LLM của plugin từ 120 s lên 900 s, không thì request bị giữ lâu hết giờ và mất lượt.
   Một slot llama: tách sự thật giữa cuộc chat sẽ bắt người dùng chờ và đẩy prompt cache ra.
   Log: dòng `bg    effort=none -> off … held=…s` trong `./dc logs llm-proxy`.
 - `classify()` của AUTO bỏ qua khối `<memory-context>`, không thì mọi câu thành "complex" (~19 s).
