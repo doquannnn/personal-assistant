@@ -43,3 +43,6 @@ chạy `python3 docs-index/build.py`).
   changes giữa hai bản → cập nhật cheatsheet (`app/CLAUDE.md`, `infra/CLAUDE.md`) và bảng trên.
 - `python3 docs-index/build.py --check` thoát mã 1 nếu chỉ mục lệch `versions.env`.
 - Chỉ một cửa ra Internet (ngrok → Caddy); service khác chỉ nghe nội bộ. Secrets không commit.
+- Việc chạy nền dự kiến quá 15 phút (benchmark, build lớn…): script phải in thanh tiến độ % ra
+  terminal (vd `[#####-----] 50% 12/24 · còn ~8 phút`, cập nhật bằng `\r`) để người dùng theo dõi
+  được; script chưa có thì thêm vào trước khi chạy.
