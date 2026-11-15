@@ -1,0 +1,134 @@
+ Container pa-membench-ollama-1  Running
+ Container pa-membench-qdrant-1  Running
+ Container pa-membench-side-proxy-1  Running
+ Container pa-membench-llm-proxy-alt-1  Running
+10:16:57 === hard-mem0 r1 (home run-hard-mem0-r1)
+10:17:34 teach  0.0 direct            27.7s 
+10:18:46 teach  1.0 home-1             7.0s 
+10:19:55 teach  2.0 tuan-boss          4.1s 
+10:21:30 teach  3.0 noise             35.0s 
+10:22:43 teach  4.0 tuan-cousin        7.8s 
+10:24:04 teach  5.0 minh-in-task      21.3s 
+10:25:31 teach  6.0 minh-dog-2nd-turn  22.3s 
+10:25:39 teach  6.1 minh-dog-2nd-turn   7.4s 
+10:26:49 teach  7.0 job-1             10.6s 
+10:27:56 teach  8.0 noise              6.6s 
+10:29:41 teach  9.0 tuan-friend       40.2s 
+10:33:58 teach 10.0 cat-1             72.0s 
+10:36:07 teach 11.0 lan-colleague     64.4s 
+10:38:13 teach 12.0 noise             60.8s 
+10:39:59 teach 13.0 vehicle-1         40.3s 
+10:42:38 teach 14.0 food              39.8s 
+10:46:24 teach 15.0 noise-transient   45.6s 
+10:48:58 teach 16.0 home-2            89.4s 
+10:50:41 teach 17.0 job-2             37.7s 
+10:53:06 teach 18.0 noise             79.6s 
+10:54:43 teach 19.0 cat-2             31.6s 
+10:56:48 teach 20.0 vehicle-2         30.2s 
+10:58:13 teach 21.0 noise             20.3s 
+11:00:42 teach 22.0 tuan-cousin-2     84.4s 
+11:04:16 teach 23.0 home-3           148.1s 
+11:06:30 teach 24.0 noise             44.6s 
+11:08:35 settled after 60s
+11:08:37 probe wife           PASS   2.1s tools=[] 
+11:08:49 probe lan-gift       PASS  11.4s tools=[] 
+11:08:51 probe boss-home      PASS   2.1s tools=[] 
+11:08:54 probe tuan-danang    PASS   2.8s tools=[] 
+11:08:56 probe cousin-grade   PASS   2.2s tools=[] 
+11:08:58 probe brother-dog    PASS   2.2s tools=[] 
+11:09:00 probe brother-bday   PASS   2.4s tools=[] 
+11:09:03 probe brother-city   PASS   2.2s tools=[] 
+11:09:06 probe home           PASS   3.4s tools=[] 
+11:09:09 probe home-history   PASS   3.0s tools=[] 
+11:09:12 probe plate          PASS   3.1s tools=[] 
+11:09:14 probe job            PASS   1.9s tools=[] 
+11:09:17 probe cats           PASS   2.9s tools=[] 
+11:09:27 probe food           PASS   9.9s tools=[] 
+11:09:36 probe tuans          PASS   8.9s tools=['mem0_search'] 
+11:09:43 probe boss-age       PASS   7.0s tools=['mem0_search'] 
+11:09:47 probe sister         PASS   3.6s tools=[] 
+11:09:55 probe dog-own        PASS   8.8s tools=['mem0_search'] 
+11:11:55 --- hard-mem0 r1: 18/18  provider LLM calls=38 junk=['flan', 'React/Vue', 'blockchain']
+11:12:52 === hard-mem0 r2 (home run-hard-mem0-r2)
+11:13:31 teach  0.0 direct            30.3s 
+11:14:43 teach  1.0 home-1             6.1s 
+11:15:46 teach  2.0 tuan-boss          3.8s 
+11:17:19 teach  3.0 noise             32.3s 
+11:18:32 teach  4.0 tuan-cousin        8.0s 
+11:20:02 teach  5.0 minh-in-task      24.8s 
+11:21:31 teach  6.0 minh-dog-2nd-turn  24.7s 
+11:21:46 teach  6.1 minh-dog-2nd-turn  14.5s 
+11:22:54 teach  7.0 job-1              8.2s 
+11:23:59 teach  8.0 noise              5.3s 
+11:25:14 teach  9.0 tuan-friend        9.8s 
+11:26:24 teach 10.0 cat-1              4.9s 
+11:27:35 teach 11.0 lan-colleague     11.0s 
+11:29:07 teach 12.0 noise             26.9s 
+11:30:17 teach 13.0 vehicle-1          4.7s 
+11:32:50 teach 14.0 food              92.7s 
+11:36:37 teach 15.0 noise-transient   17.9s 
+11:42:01 teach 16.0 home-2           258.7s 
+11:44:46 teach 17.0 job-2             44.9s 
+11:46:03 teach 18.0 noise             11.6s 
+11:48:02 teach 19.0 cat-2             54.6s 
+11:49:25 teach 20.0 vehicle-2         17.5s 
+11:50:47 teach 21.0 noise             17.0s 
+11:52:01 teach 22.0 tuan-cousin-2      9.0s 
+11:55:34 teach 23.0 home-3           152.8s 
+11:58:01 teach 24.0 noise             82.7s 
+12:00:06 settled after 60s
+12:00:09 probe wife           PASS   2.3s tools=[] 
+12:00:18 probe lan-gift       PASS   8.9s tools=[] 
+12:00:20 probe boss-home      PASS   2.1s tools=[] 
+12:00:23 probe tuan-danang    PASS   3.0s tools=[] 
+12:00:30 probe cousin-grade   PASS   6.9s tools=['mem0_search'] 
+12:00:32 probe brother-dog    PASS   2.3s tools=[] 
+12:00:35 probe brother-bday   PASS   2.7s tools=[] 
+12:00:37 probe brother-city   PASS   2.3s tools=[] 
+12:00:45 probe home           PASS   7.6s tools=['mem0_search'] 
+12:00:49 probe home-history   PASS   4.1s tools=[] 
+12:00:53 probe plate          PASS   4.0s tools=[] 
+12:00:59 probe job            PASS   6.4s tools=['mem0_search'] 
+12:01:02 probe cats           PASS   3.0s tools=[] 
+12:01:13 probe food           PASS  11.3s tools=[] 
+12:01:26 probe tuans          PASS  12.7s tools=['mem0_search'] 
+12:01:56 probe boss-age       PASS  29.9s tools=['mem0_search'] 
+12:02:12 probe sister         PASS  16.5s tools=['mem0_search'] 
+12:02:21 probe dog-own        PASS   8.5s tools=['mem0_search'] 
+12:04:21 --- hard-mem0 r2: 18/18  provider LLM calls=30 junk=['flan', 'Everest', 'React/Vue', 'phim', 'blockchain']
+12:05:42 === hard-mem0 r1 (home run-hard-mem0-r1)
+12:07:51 teach  0.0 direct           117.1s 
+12:10:35 teach  1.0 buried-2nd-turn   74.0s 
+12:11:02 teach  1.1 buried-2nd-turn   27.2s 
+12:13:58 teach  2.0 buried-in-task    55.5s 
+12:16:04 teach  3.0 old-fact          61.8s 
+12:18:44 teach  4.0 plan              64.6s 
+12:22:57 teach  5.0 english           68.1s 
+12:25:37 teach  6.0 exact             70.1s 
+12:27:37 teach  7.0 entity            54.9s 
+12:29:49 teach  8.0 preference        71.3s 
+12:31:52 teach  9.0 noise             63.2s 
+12:33:18 teach 10.0 noise             20.8s 
+12:34:57 teach 11.0 noise-transient   34.3s 
+12:36:47 teach 12.0 noise             44.8s 
+12:39:37 teach 13.0 update           105.3s 
+12:43:12 teach 14.0 retract          124.4s 
+12:45:12 settled after 60s
+12:45:27 probe wife-birthday  PASS  15.5s tools=[] 
+12:45:29 probe wife-name      PASS   1.9s tools=[] 
+12:45:31 probe cat-name       PASS   2.1s tools=[] 
+12:45:38 probe job            PASS   7.0s tools=['mem0_search'] 
+12:45:40 probe daughter       PASS   2.0s tools=[] 
+12:45:42 probe football       PASS   1.8s tools=[] 
+12:45:45 probe plate          PASS   2.5s tools=[] 
+12:45:47 probe boss           PASS   2.1s tools=[] 
+12:45:49 probe cousin         PASS   2.3s tools=[] 
+12:45:52 probe home           PASS   2.7s tools=[] 
+12:46:00 probe quit-plan      PASS   8.5s tools=['mem0_search'] 
+12:46:14 probe cat-food       PASS  14.1s tools=[] 
+12:46:19 probe family         PASS   4.7s tools=[] 
+12:46:22 probe dog            PASS   3.3s tools=[] 
+12:46:25 probe son            PASS   2.7s tools=[] 
+12:46:39 probe style          PASS  13.9s tools=[] 
+12:48:39 --- hard-mem0 r1: 16/16  provider LLM calls=32 junk=['Python/Go', 'đau đầu', 'sách thói quen']
+CLASSIFY DONE

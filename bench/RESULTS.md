@@ -679,3 +679,28 @@ Hai câu đã chấm lại tay:
   3. **Sửa `classify()` của `llm-proxy`** để chỉ đánh giá phần chữ người dùng gõ, bỏ khối ký ức được
      chèn vào. Đây là việc còn lại để câu hỏi về lại khoảng 2–3 s.
   4. Chặn lưu kiến thức do trợ lý trả lời (chưa thử).
+
+## Sửa `classify()` của llm-proxy: bỏ qua khối ký ức (2026-11-15)
+
+Nguyên nhân chậm còn lại ở mục trên: Hermes chèn ký ức nhớ lại vào cuối tin nhắn người dùng trong
+`<memory-context>…</memory-context>`, khối này dài hơn 400 ký tự nên AUTO coi mọi câu là `complex`
+(suy nghĩ 1024 token). Bản sửa (nhánh `llm-proxy-skip-memory`) cắt khối đó và dòng giờ trước khi
+phân loại. Đo bằng một llm-proxy thứ hai chạy bản sửa ở :8081 (`llm-proxy-alt`, `hard-fix.sh`),
+stack chính không đổi; vẫn hàng đợi mem0 + hoãn LLM khi rảnh (`SIDE_IDLE=20`).
+
+| mem0, hoãn LLM | Đúng | Trung vị | p90 | Chờ chữ đầu (trung vị) |
+|---|---:|---:|---:|---:|
+| Bộ khó, trước (2 lượt) | 36/36 | 19.5s | 43.4s | 18.3s |
+| Bộ khó, **sau** (2 lượt) | **36/36** | **3.2s** | 11.3s | 1.7s |
+| Bộ chính, trước | 16/16 | 13.5s | 27.8s | 12.8s |
+| Bộ chính, **sau** | **16/16** | **2.7s** | 13.9s | 1.6s |
+| *Bộ nhớ có sẵn (bộ khó), để so* | *20/36* | *2.2s* | *4.2s* | *0.7s* |
+
+- Proxy ghi 185 lượt `auto:basic/off`, 15 lượt `auto:moderate/on/128`, không còn lượt `complex` nào.
+- Điểm không giảm: suy nghĩ 1024 token không giúp gì cho câu hỏi tra cứu ký ức.
+- Đuôi chậm (10–30s) là lượt agent tự gọi thêm `mem0_search` (thêm một vòng model) và vài câu
+  dài như gợi ý món ăn / giải thích Kubernetes.
+- Log: `runs/20261115-memprov-classify-{hard,main}.jsonl`, `-proxy.log`, `.log`.
+
+**Kết luận:** với bản sửa này, mem0 vừa đúng nhất (36/36) vừa nhanh gần bằng bộ nhớ có sẵn
+(3.2s so với 2.2s). Bản sửa cũng không ảnh hưởng gì khi chưa bật provider (không có khối ký ức).

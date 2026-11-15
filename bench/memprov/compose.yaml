@@ -73,9 +73,28 @@ services:
     environment:
       SIDE_LOG: /out/side-calls.jsonl
       SIDE_IDLE: ${SIDE_IDLE:-0}
+      # 127.0.0.1:8081 = llm-proxy-alt below (a patched llm-proxy.py under test)
+      SIDE_UPSTREAM: ${SIDE_UPSTREAM:-127.0.0.1:8080}
     volumes:
       - ./side-proxy.py:/bench/side-proxy.py:ro
       - ${BENCH_DATA}:/out
+
+  # A second llm-proxy on :8081 running another llm-proxy.py (ALT_PROXY) against the same
+  # llama-server, so a proxy change is measured without touching the live stack.
+  llm-proxy-alt:
+    <<: *common
+    image: pa-python:py${PYTHON_VERSION}-uv${UV_VERSION}
+    init: true
+    profiles: [alt-proxy]
+    user: "${PA_UID}:${PA_GID}"
+    command: ["python", "-u", "/bench/llm-proxy.py"]
+    environment:
+      PA_PROXY_HOST: 127.0.0.1
+      PA_PROXY_PORT: "8081"
+      PA_UPSTREAM: 127.0.0.1:8090
+    volumes:
+      - ${ALT_PROXY:-../../infra/llm-proxy.py}:/bench/llm-proxy.py:ro
+      - /etc/localtime:/etc/localtime:ro
 
   # One bench Hermes at a time; BENCH_CFG picks its home (baseline / mem0 / supermemory ...).
   hermes:
