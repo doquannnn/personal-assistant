@@ -1,0 +1,47 @@
+# SearXNG cho tool tra cứu web (mcp_servers/research/). Chỉ nghe trong mạng compose:
+# service khác gọi http://searxng:8080/search?q=...&format=json — không publish cổng nào.
+# Mọi khoá không ghi ở đây lấy theo mặc định của image (searx/settings.yml của đúng bản ghim).
+# Tham chiếu: docs-index/raw/searxng@*/docs/admin/settings/
+use_default_settings:
+  engines:
+    # Bỏ các engine không nạp được ở instance này (log khởi động sạch):
+    #  - wikipedia, wikidata, openstreetmap bắt buộc có general.contact_url (địa chỉ liên hệ thật,
+    #    gửi kèm User-Agent tới Wikimedia/OSM). Muốn dùng: đặt contact_url (hoặc biến
+    #    SEARXNG_CONTACT_URL ngoài repo) rồi xoá chúng khỏi danh sách này.
+    #  - ahmia, torch là engine mạng Tor (.onion), cần proxy Tor.
+    remove:
+      - wikipedia
+      - wikidata
+      - openstreetmap
+      - ahmia
+      - torch
+
+server:
+  # secret_key KHÔNG ghi ở đây: lấy từ biến môi trường SEARXNG_SECRET
+  # (./dc sinh một lần vào ~/.config/personal-assistant/searxng.env).
+  # Limiter chặn truy cập bằng chương trình và cần Valkey; instance này không ra Internet.
+  limiter: false
+  public_instance: false
+  # Không proxy ảnh qua SearXNG: API JSON chỉ cần URL.
+  image_proxy: false
+
+search:
+  # Thiếu json thì /search?format=json trả 403. html giữ lại để xem thử bằng trình duyệt/curl.
+  formats:
+    - html
+    - json
+  # Rỗng = tắt gợi ý (mặc định gọi duckduckgo mỗi lần gõ).
+  autocomplete: ""
+  favicon_resolver: ""
+
+# Mặc định của bản ghim chỉ bật 3 engine tìm web (duckduckgo, google cse, brave). Một lượt bench
+# (~100 truy vấn/giờ) làm cả ba cùng chặn ("too many requests", CAPTCHA) và mọi tra cứu trả rỗng
+# (bench/RESULTS-web-research.md). Bật thêm engine để còn kết quả khi vài cái bị chặn.
+engines:
+  - name: bing
+    disabled: false
+  - name: google
+    disabled: false
+  - name: qwant
+    disabled: false
+# yahoo (lỗi chứng chỉ SSL) và yep (HTTP error) không dùng được từ máy này (thử 2026-11-15).

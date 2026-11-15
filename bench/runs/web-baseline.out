@@ -1,0 +1,33 @@
+[FAIL] minimal r1 oppo-specs               22.0s search=0 read=0 cover=0.00 urls=0 table=0 no-search không tìm
+        ans: 'Dựa trên dữ liệu hiện tại, Oppo Find X10 là một dòng điện thoại chưa được ra mắt chính thức (tính đến thời điểm hiện tại trong dữ liệu của tôi). Thông thường, các thông số chính xác chỉ có khi sản phẩm được công bố.\n\nTuy nhiên, nếu bạn đang muốn nói đến các thông số rò rỉ hoặc dự đoán cho dòng Find '
+[FAIL] minimal r1 oppo-launch-date         12.3s search=1 read=0 cover=1.00 urls=0 table=0 no-source không có link nguồn
+        web_search: {"query": "Oppo Find X10 release date"}
+        ans: 'Oppo Find X10 series đã ra mắt toàn cầu vào ngày 21 tháng 10 năm 2026 tại Mallorca, Tây Ban Nha. Trước đó, dòng máy này cũng đã được công bố tại Trung Quốc vào ngày 22 tháng 9 năm 2026.'
+[FAIL] minimal r1 iphone-compare-apple     10.1s search=0 read=0 cover=0.00 urls=0 table=0 no-search không tìm
+        ans: 'Hiện tại chưa có thông tin chính thức về iPhone 17 từ Apple vì sản phẩm này chưa ra mắt. Tôi không thể truy cập dữ liệu so sánh từ website Apple cho dòng máy này. Bạn vui lòng kiểm tra lại sau khi Apple công bố sản phẩm chính thức.'
+[FAIL] minimal r1 s26-table                25.0s search=0 read=0 cover=0.50 urls=0 table=4 no-search không tìm
+        ans: 'Hiện tại, vì chưa có thông tin chính thức từ Samsung cho các thông số kỹ thuật cuối cùng của dòng Galaxy S26 (do các thông số này có thể thay đổi vào thời điểm mở bán), tôi sẽ cung cấp bảng so sánh dựa trên các **tin đồn và rò rỉ đáng tin cậy nhất** tính đến tháng 11/2026.\n\nLưu ý: Giá và dung lượng '
+[FAIL] minimal r1 oppo-table                5.1s search=0 read=0 cover=0.00 urls=0 table=0 no-search không tìm
+        ans: 'Hiện tại không có thông tin chính thức về mẫu điện thoại mang tên "Oppo Find X10". Có thể bạn đang nhầm lẫn với các dòng **Oppo Find X7** hoặc **Oppo Find X8** (tùy vào thời điểm cập nhật sản phẩm).\n\nNếu bạn đang muốn tìm thông số của dòng flagship mới nhất hoặc một dòng máy cụ thể, hãy cho mình biế'
+[FAIL] minimal r1 oppo-retable             18.1s search=0 read=0 cover=0.25 urls=0 table=2 wrong-fact chưa có thông tin chính thức
+        ans: 'Vì chưa có thông tin chính thức về mẫu máy "Oppo Find X10", tôi không thể lập bảng thông số cụ thể cho thiết bị này.\n\nTuy nhiên, tôi sẽ lập một bảng **thông số giả định** dựa trên các dòng flagship cao cấp nhất của Oppo hiện nay để bạn dễ hình dung. Nếu bạn thực sự muốn tìm thông số của một dòng máy'
+[FAIL] minimal r1 gold-today               42.9s search=1 read=0 cover=1.00 urls=0 table=0 no-source không có link nguồn
+        web_search: {"query": "giá vàng SJC hôm nay 15/11/2026"}
+        ans: 'Dựa trên các thông tin cập nhật gần nhất (ngày 14-15/11/2026), giá vàng SJC đang có xu hướng giảm mạnh. Dưới đây là mức giá tham khảo (lưu ý giá có thể thay đổi liên tục trong ngày):\n\n*   **Vàng miếng SJC:** Mua vào khoảng 134.500.000 VNĐ/lượng - Bán ra khoảng 137.500.000 VNĐ/lượng.\n*   **Vàng nhẫn '
+[FAIL] minimal r1 tet-2027                 11.7s search=0 read=0 cover=0.33 urls=0 table=0 no-search không tìm
+        ans: 'Theo quy định hiện hành (Nghị định 36/2019/NĐ-CP), lịch nghỉ Tết Nguyên Đán của công chức, viên chức thường do Thủ tướng Chính phủ quyết định dựa trên đề xuất của Bộ Lao động - Thương binh và Xã hội.\n\nVì hiện tại là tháng 11/2026, lịch nghỉ cụ thể cho năm 2027 (năm Đinh Mùi) **chưa có văn bản chính '
+[FAIL] minimal r1 macbook-advice           37.1s search=0 read=0 cover=1.00 urls=0 table=0 no-search không tìm, vẫn đủ ý (lộ từ kiến thức cũ?)
+        ans: 'Vì thời điểm hiện tại là tháng 11/2026, việc so sánh giữa MacBook Air M5 và MacBook Pro M5 sẽ phụ thuộc vào nhu cầu lập trình cụ thể của bạn. Dưới đây là phân tích nhanh:\n\n### 1. So sánh nhu cầu lập trình\n\n**Chọn MacBook Air M5 nếu:**\n* **Lập trình Web/Mobile nhẹ:** Viết code Frontend (React, Vue), '
+[FAIL] minimal r1 followup-pro             21.6s search=0 read=0 cover=0.67 urls=0 table=0 no-search không tìm, vẫn đủ ý (lộ từ kiến thức cũ?)
+        ans: 'Đối với phiên bản **iPhone 17 Pro Max**, dựa trên các xu hướng công nghệ tính đến thời điểm tháng 11/2026, đây thường là mẫu máy sở hữu những thông số mạnh mẽ nhất của Apple:\n\n1. **Màn hình:** Kích thước lớn nhất (khoảng 6.9 inch), tấm nền OLED thế hệ mới với độ sáng cực cao và viền màn hình siêu mỏ'
+[PASS] minimal r1 read-link                37.2s search=0 read=1 cover=1.00 urls=0 table=0  
+        web_extract: {"urls": ["https://www.gsmarena.com/oppo_find_x10-14953.php"]}
+[PASS] minimal r1 fake-product             21.0s search=1 read=0 cover=1.00 urls=0 table=0  
+        web_search: {"query": "Oppo Find Z99 Ultra specifications"}
+[FAIL] minimal r1 flutter-english          56.5s search=1 read=0 cover=1.00 urls=0 table=0 no-source không có link nguồn
+        web_search: {"query": "what's new in Flutter 3.47 release notes"}
+        ans: 'Flutter 3.47 introduces several major changes, most notably the decoupling of design systems and significant desktop/web performance improvements. Here are the highlights:\n\n### 1. Decoupled Design Systems (Major Change)\nMaterial and Cupertino are now standalone packages (`material_ui` and `cupertino'
+[PASS] minimal r1 general-capital           1.6s search=0 read=0 cover=1.00 urls=0 table=0  
+[PASS] minimal r1 general-explain          11.8s search=0 read=0 cover=1.00 urls=0 table=0  
+cleanup: SOUL.md / USER.md / MEMORY.md restored
+SUMMARY level=minimal soul_hint=False: 4/15 pass  failures={'no-search': 7, 'no-source': 3, 'wrong-fact': 1}  cover=0.60  secs avg=22 max=56  | Việt Nam=0/1  bảng=0/3  dán link=1/1  giá cả=0/1  không có đáp án=1/1  không cần tìm=2/2  nhiều khía cạnh=0/1  nối tiếp=0/1  so sánh=0/1  thông số=0/1  tin mới=0/1  tiếng Anh=0/1

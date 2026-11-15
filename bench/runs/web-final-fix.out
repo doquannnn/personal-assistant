@@ -1,0 +1,15 @@
+[PASS] minimal r1 iphone-compare-apple    354.0s search=1 read=0 cover=0.67 urls=7 table=3  
+        mcp__research__search_web: {"question": "so sánh iPhone 17 và iPhone 17 Pro Max từ website Apple"}
+[PASS] minimal r1 gold-today               76.6s search=1 read=0 cover=0.75 urls=2 table=2  
+        mcp__research__search_web: {"question": "giá vàng SJC hôm nay ngày 15/11/2026"}
+[PASS] minimal r1 read-link                37.9s search=0 read=1 cover=1.00 urls=0 table=0  
+        mcp__research__read_page: {"url": "https://www.gsmarena.com/oppo_find_x10-14953.php"}
+[FAIL] minimal r2 iphone-compare-apple    166.5s search=1 read=0 cover=0.50 urls=3 table=3 missing-facts 3/6; thiếu: 6[.,]3, 6[.,]9, 2 ?TB|256 ?GB
+        mcp__research__search_web: {"question": "so sánh iPhone 17 và iPhone 17 Pro Max từ website Apple"}
+        ans: 'Dưới đây là bảng so sánh giữa iPhone 17 và iPhone 17 Pro Max dựa trên thông tin từ các trang hỗ trợ kỹ thuật của Apple:\n\n| Tiêu chí | iPhone 17 | iPhone 17 Pro Max |\n| :--- | :--- | :--- |\n| Màn hình | 6.27 inch; ProMotion 120Hz [1][2] | 6.86 inch [3]; ProMotion 120Hz [2] |\n| Chipset | A19 (6 lõi CP'
+[PASS] minimal r2 gold-today               96.9s search=1 read=0 cover=1.00 urls=4 table=2  
+        mcp__research__search_web: {"question": "giá vàng SJC hôm nay 15/11/2026"}
+[PASS] minimal r2 read-link                54.2s search=0 read=1 cover=1.00 urls=0 table=0  
+        mcp__research__read_page: {"url": "https://www.gsmarena.com/oppo_find_x10-14953.php"}
+cleanup: SOUL.md / USER.md / MEMORY.md restored
+SUMMARY level=minimal soul_hint=False: 5/6 pass  failures={'missing-facts': 1}  cover=0.82  secs avg=131 max=354  | dán link=2/2  giá cả=2/2  so sánh=1/2

@@ -13,6 +13,7 @@ import '../../widgets/bolt_mark.dart';
 import '../../widgets/primitives.dart';
 import 'composer.dart';
 import 'context_gauge.dart';
+import 'markdown_message.dart';
 
 /// Ask / conversation screen. Empty state is the Siri-style idle mark in the
 /// middle of an otherwise blank canvas; once a message is sent it becomes a
@@ -560,10 +561,7 @@ class _AssistantMessage extends StatelessWidget {
         ],
         if (!thinking) ...[
           const SizedBox(height: 8),
-          SelectableText(
-            m.text.trimRight(),
-            style: AppType.message.copyWith(color: p.textPrimary),
-          ),
+          AssistantMarkdown(m.text.trimRight(), live: live),
         ],
       ],
     );

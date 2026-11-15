@@ -47,10 +47,16 @@ platform_toolsets:
   # Assistant tools only. todo/cronjob load via tool_search (Hermes' own lazy loading);
   # session_search is eager (see tools.tool_search.defer below). No skills toolset: its index of
   # ~40 bundled skills plus skill_* tools cost ~2.4K tokens on every chat.
-  api_server: [memory, web, session_search, todo, cronjob]
+  # mcp-research = our web lookup tools (mcp_servers/research); Hermes' own `web` toolset is off
+  # so the model cannot pick the one-shot web_search instead.
+  api_server: [memory, mcp-research, session_search, todo, cronjob]
 
 tools:
   tool_search:
+    # off: every tool eager. Hermes defers MCP tools behind tool_search whatever `defer` says, and the
+    # local model then skips the web lookup (bench/RESULTS-web-research.md). Costs ~2K prompt tokens.
+    # The defer list below only matters again if this is turned back on.
+    enabled: off
     # Hermes' default defer list (hermes_cli/config_defaults.py, v0.23.0) minus session_search.
     # An explicit list replaces the default wholesale, so it is copied in full. Behind tool_search
     # the local model almost never searched past chats (31/57, implicit questions 3/15); eager +
@@ -74,3 +80,10 @@ plugins:
 # whenever the prompt cache is lost (switching conversations / profiles).
 vision:
   replay_recent_images: 1
+
+mcp_servers:
+  research:
+    # Web lookup loop (compose service `research`, same network namespace as the agent).
+    # A lookup takes 1-4 minutes; the default tool timeout is 300 s.
+    url: http://127.0.0.1:8720/mcp
+    timeout: 900

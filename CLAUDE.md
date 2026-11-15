@@ -28,6 +28,7 @@ chạy `python3 docs-index/build.py`).
 | uv | 0.12.17 | `docs-index/raw/uv@*/docs/` |
 | Docker Engine / Compose | 29.1.3 / 2.40.3 | `docs-index/raw/docker-compose@*/` |
 | ngrok | 3.39.13 | `docs-index/raw/ngrok@*/` |
+| SearXNG | 2026.11.14-a7128d5d1 | `docs-index/raw/searxng@*/docs/admin/settings/`, `.../docs/dev/search_api.rst` |
 | Python | 3.14 | code của repo chỉ dùng stdlib; `pyproject.toml` + `uv.lock` |
 
 ## Luật
@@ -43,3 +44,6 @@ chạy `python3 docs-index/build.py`).
   changes giữa hai bản → cập nhật cheatsheet (`app/CLAUDE.md`, `infra/CLAUDE.md`) và bảng trên.
 - `python3 docs-index/build.py --check` thoát mã 1 nếu chỉ mục lệch `versions.env`.
 - Chỉ một cửa ra Internet (ngrok → Caddy); service khác chỉ nghe nội bộ. Secrets không commit.
+- Việc chạy nền dự kiến quá 15 phút (benchmark, build lớn…): script phải in thanh tiến độ % ra
+  terminal (vd `[#####-----] 50% 12/24 · còn ~8 phút`, cập nhật bằng `\r`) để người dùng theo dõi
+  được; script chưa có thì thêm vào trước khi chạy.

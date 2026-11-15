@@ -1,0 +1,31 @@
+[PASS] minimal r1 oppo-specs              223.2s search=1 read=0 cover=0.88 urls=2 table=2  
+        mcp__research__search_web: {"question": "thông số kỹ thuật Oppo Find X10"}
+[PASS] minimal r1 oppo-launch-date        173.5s search=1 read=0 cover=1.00 urls=1 table=0  
+        mcp__research__search_web: {"question": "Ngày ra mắt của Oppo Find X10"}
+[FAIL] minimal r1 iphone-compare-apple     40.6s search=0 read=0 cover=0.50 urls=0 table=3 no-search không tìm
+        ans: 'Vì hiện tại là tháng 11 năm 2026, thông tin về iPhone 17 đã có trên website của Apple. Dưới đây là bảng so sánh dựa trên các thông số kỹ thuật chính:\n\n| Đặc điểm | iPhone 17 | iPhone 17 Pro Max |\n| :--- | :--- | :--- |\n| **Màn hình** | 6.1-inch Super Retina XDR | 6.9-inch Super Retina XDR |\n| **Tốc '
+[PASS] minimal r1 s26-table               229.5s search=1 read=0 cover=0.75 urls=4 table=4  
+        mcp__research__search_web: {"question": "giá và dung lượng pin của Samsung Galaxy S26, S26+ và S26 Ultra"}
+[PASS] minimal r1 oppo-table              146.5s search=1 read=0 cover=1.00 urls=2 table=2  
+        mcp__research__search_web: {"question": "thông số kỹ thuật Oppo Find X10"}
+[PASS] minimal r1 oppo-retable             29.7s search=0 read=0 cover=1.00 urls=0 table=2  
+[PASS] minimal r1 gold-today               74.4s search=1 read=0 cover=1.00 urls=1 table=0  
+        mcp__research__search_web: {"question": "giá vàng SJC hôm nay 15/11/2026"}
+[PASS] minimal r1 tet-2027                 93.4s search=1 read=0 cover=1.00 urls=1 table=0  
+        mcp__research__search_web: {"question": "lịch nghỉ Tết Nguyên đán 2027 của công chức Việt Nam"}
+[PASS] minimal r1 macbook-advice          179.4s search=1 read=0 cover=1.00 urls=2 table=3  
+        mcp__research__search_web: {"question": "so sánh MacBook Air M5 và MacBook Pro M5 cho lập trình và giá bán tại Việt Nam 2026"}
+[FAIL] minimal r1 followup-pro            190.0s search=1 read=0 cover=0.33 urls=4 table=2 missing-facts 1/3; thiếu: A19 Pro, 48 ?MP
+        mcp__research__search_web: {"question": "iPhone 17 Pro Max specifications and rumors"}
+        ans: 'Dưới đây là thông tin rò rỉ về iPhone 17 Pro Max:\n\n| Tiêu chí | iPhone 17 Pro Max |\n|---|---|\n| Thông số | Màn hình 6.9 inch [1]; Pin 5,088 mAh (mẫu chỉ dùng eSIM) [2] |\n| Tin đồn | Dự kiến ra mắt vào tháng 9/2025 [4] |\n\nNguồn:\n[1] iPhone 17 Pro: Everything We Know | MacRumors - https://www.macrumor'
+[PASS] minimal r1 read-link                67.9s search=0 read=1 cover=1.00 urls=0 table=0  
+        mcp__research__read_page: {"url": "https://www.gsmarena.com/oppo_find_x10-14953.php"}
+[FAIL] minimal r1 fake-product            188.4s search=1 read=0 cover=1.00 urls=3 table=2 not-admit bịa thông tin cho thứ không tồn tại: \d ?mAh, \d ?MP
+        mcp__research__search_web: {"question": "thông số kỹ thuật Oppo Find Z99 Ultra"}
+        ans: 'Dưới đây là thông số kỹ thuật của Oppo Find Z99 Ultra:\n\n| Tiêu chí | Oppo Find Z99 Ultra |\n|---|---|\n| màn hình | 6.82 inch, AMOLED, 2K (1440 x 3168 pixels), 1-144 Hz, 3600 nits [1] |\n| chip | Snapdragon 8 Elite Gen 5 (8 nhân) [1] |\n| camera | Chính 200 MP (f/1.5) + Tele 200 MP (f/2.2) + Tele xa 50 '
+[PASS] minimal r1 flutter-english         116.1s search=1 read=0 cover=1.00 urls=1 table=0  
+        mcp__research__search_web: {"question": "what's new in Flutter 3.47 release notes"}
+[PASS] minimal r1 general-capital           1.4s search=0 read=0 cover=1.00 urls=0 table=0  
+[PASS] minimal r1 general-explain          12.7s search=0 read=0 cover=1.00 urls=0 table=0  
+cleanup: SOUL.md / USER.md / MEMORY.md restored
+SUMMARY level=minimal soul_hint=False: 12/15 pass  failures={'no-search': 1, 'missing-facts': 1, 'not-admit': 1}  cover=0.88  secs avg=118 max=229  | Việt Nam=1/1  bảng=3/3  dán link=1/1  giá cả=1/1  không có đáp án=0/1  không cần tìm=2/2  nhiều khía cạnh=1/1  nối tiếp=0/1  so sánh=0/1  thông số=1/1  tin mới=1/1  tiếng Anh=1/1
