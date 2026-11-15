@@ -89,7 +89,7 @@ class _ReplyActivityState extends State<ReplyActivity> {
                 for (final (i, s) in widget.steps.indexed)
                   Padding(
                     padding: EdgeInsets.only(top: i == 0 ? 0 : 10),
-                    child: _StepRow(s),
+                    child: s.isWeb ? _WebStep(s) : _StepRow(s),
                   ),
               ],
             ),
@@ -106,8 +106,6 @@ class _StepRow extends StatelessWidget {
   IconData get _icon {
     if (step.kind == StepKind.thinking) return Icons.lightbulb_outline_rounded;
     return switch (step.tool) {
-      'web_search' => Icons.search_rounded,
-      'web_extract' => Icons.language_rounded,
       'session_search' => Icons.history_rounded,
       'memory' => Icons.bookmark_border_rounded,
       'todo' => Icons.checklist_rounded,
@@ -127,14 +125,7 @@ class _StepRow extends StatelessWidget {
         Padding(
           padding: const EdgeInsets.only(top: 1),
           child: step.status == StepStatus.running
-              ? SizedBox(
-                  width: 16,
-                  height: 16,
-                  child: Padding(
-                    padding: const EdgeInsets.all(2),
-                    child: CircularProgressIndicator(strokeWidth: 1.6, color: p.accent),
-                  ),
-                )
+              ? const _Spinner()
               : Icon(_icon, size: 16, color: p.textFaint),
         ),
         const SizedBox(width: 8),
@@ -163,7 +154,6 @@ class _StepRow extends StatelessWidget {
                     style: AppType.small.copyWith(color: p.textMuted),
                   ),
                 ),
-              for (final s in step.sources) _SourceRow(s),
             ],
           ),
         ),
@@ -172,8 +162,121 @@ class _StepRow extends StatelessWidget {
   }
 }
 
-/// One website: title and host. A tap copies the link (the app has no
-/// link-opening plugin).
+class _Spinner extends StatelessWidget {
+  const _Spinner();
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+        width: 16,
+        height: 16,
+        child: Padding(
+          padding: const EdgeInsets.all(2),
+          child: CircularProgressIndicator(strokeWidth: 1.6, color: context.palette.accent),
+        ),
+      );
+}
+
+/// A web search or page read: an outlined line with what was looked up
+/// ("Đã tìm trên web" + the question), and under it a card listing the pages
+/// found. A tap on the line folds the card.
+class _WebStep extends StatefulWidget {
+  const _WebStep(this.step);
+  final ReplyStep step;
+
+  @override
+  State<_WebStep> createState() => _WebStepState();
+}
+
+class _WebStepState extends State<_WebStep> {
+  bool _open = true;
+
+  /// Wide screens: keep titles and hosts within reading distance.
+  static const _maxWidth = 720.0;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    final step = widget.step;
+    final running = step.status == StepStatus.running;
+    final detail = step.detail;
+    final sources = step.sources;
+    return ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: _maxWidth),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Semantics(
+            button: sources.isNotEmpty,
+            child: Pressable(
+              onTap: sources.isEmpty ? null : () => setState(() => _open = !_open),
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(color: p.hairline),
+                ),
+                child: Row(
+                  children: [
+                    if (running) ...[const _Spinner(), const SizedBox(width: 8)],
+                    Flexible(
+                      child: Text.rich(
+                        TextSpan(
+                          text: step.label,
+                          style: TextStyle(color: p.textMuted),
+                          children: [
+                            if (detail != null)
+                              TextSpan(text: '  $detail', style: TextStyle(color: p.textPrimary)),
+                            if (step.status == StepStatus.failed)
+                              TextSpan(text: '  · lỗi', style: TextStyle(color: p.textFaint)),
+                          ],
+                        ),
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppType.small,
+                      ),
+                    ),
+                    if (sources.isNotEmpty) ...[
+                      const SizedBox(width: 4),
+                      Icon(
+                        _open ? Icons.expand_more_rounded : Icons.chevron_right_rounded,
+                        size: 18,
+                        color: p.textFaint,
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ),
+          ),
+          if (_open && sources.isNotEmpty)
+            Container(
+              margin: const EdgeInsets.only(top: 6),
+              padding: const EdgeInsets.fromLTRB(6, 10, 6, 6),
+              decoration: BoxDecoration(
+                color: p.surface,
+                borderRadius: BorderRadius.circular(14),
+                boxShadow: p.ring,
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(8, 0, 8, 4),
+                    child: Text(step.isSearch ? 'Kết quả' : 'Trang đã đọc',
+                        style: AppType.small.copyWith(color: p.textMuted)),
+                  ),
+                  for (final s in sources) _SourceRow(s),
+                ],
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// One website: its icon, the page title and, on the right, the host. A tap
+/// copies the link (the app has no link-opening plugin).
 class _SourceRow extends StatelessWidget {
   const _SourceRow(this.source);
   final WebSource source;
@@ -195,22 +298,65 @@ class _SourceRow extends StatelessWidget {
                 content: Text('Đã chép đường dẫn'), behavior: SnackBarBehavior.floating));
         },
         child: Padding(
-          padding: const EdgeInsets.only(top: 6),
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 7),
           child: ExcludeSemantics(
-            child: Text.rich(
-              TextSpan(
-                text: title,
-                children: [
-                  if (source.title.isNotEmpty)
-                    TextSpan(text: '  ${source.host}', style: TextStyle(color: p.textFaint)),
-                ],
-              ),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: AppType.small.copyWith(color: p.textBody),
+            child: Row(
+              children: [
+                _SiteIcon(source),
+                const SizedBox(width: 10),
+                Expanded(
+                  flex: 5,
+                  child: Text(
+                    title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppType.small.copyWith(color: p.textPrimary),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  flex: 3,
+                  child: Text(
+                    source.host,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppType.small.copyWith(color: p.textFaint),
+                  ),
+                ),
+              ],
             ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// The site's own favicon, fetched straight from the site; a globe when it
+/// has none or it can't be loaded.
+class _SiteIcon extends StatelessWidget {
+  const _SiteIcon(this.source);
+  final WebSource source;
+
+  static const _size = 18.0;
+
+  @override
+  Widget build(BuildContext context) {
+    final globe = Icon(Icons.language_rounded, size: _size, color: context.palette.textFaint);
+    final uri = Uri.tryParse(source.url);
+    if (uri == null || !uri.hasAuthority || !uri.scheme.startsWith('http')) return globe;
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(4),
+      child: Image.network(
+        uri.replace(path: '/favicon.ico', query: null, fragment: null).toString(),
+        width: _size,
+        height: _size,
+        fit: BoxFit.contain,
+        gaplessPlayback: true,
+        // Other sites don't send CORS headers: let the browser draw the <img>.
+        webHtmlElementStrategy: WebHtmlElementStrategy.prefer,
+        errorBuilder: (_, _, _) => globe,
+        frameBuilder: (_, child, frame, sync) => frame == null && !sync ? globe : child,
       ),
     );
   }

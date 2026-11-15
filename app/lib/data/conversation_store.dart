@@ -183,7 +183,7 @@ class ConversationStore extends ChangeNotifier {
             reply.steps.add(ReplyStep.thinking(text));
           case ReplyToolStarted(:final tool, :final args, :final preview):
             final step = ReplyStep.tool(tool, args: args, preview: preview);
-            if (tool == 'web_extract') step.applyResult(null); // lists the pages
+            if (step.isRead) step.applyResult(null); // lists the pages
             step.status = StepStatus.running;
             reply.steps.add(step);
           case ReplyToolEnded(:final tool, :final failed):

@@ -116,7 +116,21 @@ void main() {
       ..applyResult('not json');
     expect(read.status, StepStatus.done);
     expect(read.sources.single.host, 'example.com');
-    expect(read.label, 'Đọc trang web');
+    expect(read.label, 'Đã đọc trang web');
+
+    // The research MCP server: plain text ending with a source list.
+    final research = ReplyStep.tool('mcp_research_search_web', args: const {'question': 'tin hôm nay'})
+      ..applyResult('Web lookup for: tin hôm nay\n\nVN: ... [1]\n\nSources:\n'
+          '[1] Tin nóng - VnExpress - https://vnexpress.net/tin-nong\n'
+          '[2] Tuổi Trẻ - https://tuoitre.vn/\n\nKeep the [n] marks.');
+    expect(research.isSearch, isTrue);
+    expect(research.label, 'Đã tìm trên web');
+    expect(research.detail, 'tin hôm nay');
+    expect(research.sources.map((s) => '${s.title}|${s.host}'),
+        ['Tin nóng - VnExpress|vnexpress.net', 'Tuổi Trẻ|tuoitre.vn']);
+    final page = ReplyStep.tool('mcp_research_read_page', args: const {'url': 'https://a.vn/x'})
+      ..applyResult('Tiêu đề\nhttps://a.vn/x\n\nnội dung');
+    expect(page.sources.single.url, 'https://a.vn/x');
 
     final mcp = ReplyStep.tool('mcp_calendar_list_events', preview: 'tuần này');
     expect(mcp.label, 'Dùng công cụ: calendar list events');
@@ -146,10 +160,13 @@ void main() {
     await tester.pump();
     expect(find.text('Đã suy nghĩ · 2 công cụ · 3 nguồn'), findsOneWidget);
     expect(find.textContaining('VnExpress'), findsNothing); // folded
+    expect(find.text('Kết quả'), findsNothing);
 
     await tester.tap(find.text('Đã suy nghĩ · 2 công cụ · 3 nguồn'));
     await tester.pump();
     expect(find.textContaining('Thời tiết - VnExpress'), findsOneWidget);
+    expect(find.text('Kết quả'), findsOneWidget);
+    expect(find.textContaining('Đã tìm trên web'), findsOneWidget);
     expect(find.textContaining('nchmf.gov.vn'), findsWidgets);
   });
 }
