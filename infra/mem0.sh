@@ -10,9 +10,13 @@
 #   1. `hermes plugins install mem0` (bản phải là HERMES_MEM0_PLUGIN trong versions.env)
 #   2. vá sync_turn bằng infra/mem0-patch-queue.py: hàng đợi, không bỏ lượt nào
 #   2b. nâng timeout client LLM của plugin 120 s -> 900 s (request /bg chờ chat rảnh)
+#   2c. vá _backend.py bằng infra/mem0-patch-instructions.py: đưa oss.custom_instructions xuống mem0
 #   3. thêm `ollama`, `qdrant-client` vào pyproject của plugin (Hermes dựng venv của plugin từ đó)
 #   4. mem0.json nếu chưa có: LLM = llm-proxy /bg (tắt suy nghĩ, chờ chat rảnh), embedding =
 #      ollama bge-m3, vector store = qdrant
+#   4b. oss.custom_instructions trong mem0.json = infra/mem0-instructions.txt (chỉ lưu sự thật về
+#      người dùng, không lưu thứ trợ lý tra cứu / giải thích). File rỗng = bỏ khoá. Đây là khoá duy
+#      nhất script ghi đè trong mem0.json: sửa luật thì sửa file trong repo, không sửa mem0.json.
 #   5. memory.provider: mem0 trong config.yaml nếu đang trống; `plugins enable mem0`
 #   6. kéo model embedding vào ollama nếu chưa có
 # Kết quả đo: bench/RESULTS.md (bộ khó 36/36, bộ nhớ có sẵn 20/36).
@@ -28,7 +32,8 @@ ver() { sed -n "s/^$1=//p" "$ROOT/versions.env"; }
 WANT="$(ver HERMES_MEM0_PLUGIN)"
 EMBED="$(ver MEM0_EMBED_MODEL)"
 hermes() { "$ROOT/dc" run --rm --no-deps -T agent "$@" 9>&-; }
-changed=0
+changed=0   # phải dựng lại venv của plugin (plugins enable)
+reload=0    # agent đang chạy phải khởi động lại mới nhận (mã plugin / mem0.json đổi)
 
 if [[ ! -f "$P/plugin.yaml" ]]; then
   say "mem0: cài plugin $WANT…"
@@ -48,6 +53,14 @@ esac
 # rồi còn chờ lượt (một slot) — hết giờ là mất luôn lượt đó. Nâng lên 900 s (không cần dựng lại venv).
 sed -i 's|base_url=self.config.openai_base_url\(.*\), timeout=120.0)|base_url=self.config.openai_base_url\1, timeout=900.0)|' "$P/_openai_llm.py"
 grep -q 'timeout=900.0)' "$P/_openai_llm.py" || warn "mem0: không nâng được timeout của client LLM (_openai_llm.py khác bản 1.3.0)"
+
+# Plugin dựng config mem0 chỉ từ vector_store / llm / embedder: khoá custom_instructions (luật tách
+# sự thật, mục 4b) không tới được mem0 nếu không vá.
+case "$(python3 "$ROOT/infra/mem0-patch-instructions.py" "$P/_backend.py" 2>&1)" in
+  patched*) reload=1 ;;
+  "already patched") ;;
+  *) warn "mem0: không vá được _backend.py — mem0 sẽ lưu cả dữ kiện trợ lý tra cứu (thông số, giá…)" ;;
+esac
 
 python3 - "$P/pyproject.toml" <<'PY' && changed=1 || true
 import pathlib, sys
@@ -82,6 +95,21 @@ EOF
   changed=1
 fi
 
+# Luật tách sự thật: mem0.json theo file trong repo (so nội dung, giống thì không ghi).
+python3 - "$H/mem0.json" "$ROOT/infra/mem0-instructions.txt" <<'PY' && reload=1 || true
+import json, pathlib, sys
+p = pathlib.Path(sys.argv[1]); cfg = json.loads(p.read_text())
+want = pathlib.Path(sys.argv[2]).read_text().strip()
+oss = cfg.setdefault("oss", {})
+if (oss.get("custom_instructions") or "") == want:
+    sys.exit(1)
+if want:
+    oss["custom_instructions"] = want
+else:
+    oss.pop("custom_instructions", None)
+p.write_text(json.dumps(cfg, indent=2, ensure_ascii=False) + "\n")
+PY
+
 # memory.provider: chỉ đặt khi đang trống (không đè provider khác bạn tự chọn).
 python3 - "$H/config.yaml" <<'PY' && changed=1 || true
 import pathlib, re, sys
@@ -112,3 +140,6 @@ if ! "$ROOT/dc" exec -T ollama ollama list 2>/dev/null | grep -q "^${EMBED}\b"; 
   "$ROOT/dc" exec -T ollama ollama pull "$EMBED" >/dev/null 9>&- || die "mem0: tải $EMBED lỗi"
 fi
 ok "mem0 sẵn sàng (plugin $HAVE, embedding $EMBED)"
+if (( changed || reload )) && [[ -n "$("$ROOT/dc" ps -q --status running agent 2>/dev/null)" ]]; then
+  warn "mem0: agent đang chạy bản cũ — nhận thay đổi bằng: ./dc restart agent"
+fi
