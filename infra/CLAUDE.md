@@ -129,9 +129,10 @@ Chỉ một profile Hermes (default, `~/.hermes`); không có bản dev/preview.
   `search.formats` → 403. `server.limiter: false` (bật thì chặn client chương trình, cần Valkey).
 - `secret_key` qua biến `SEARXNG_SECRET` (`settings_server.rst`); `./dc` sinh một lần vào
   `~/.config/personal-assistant/searxng.env`. Đừng ghi vào `settings.yml`.
-- Nguồn tìm thứ hai: Brave Search API khi có `BRAVE_API_KEY` (`~/.config/personal-assistant/research.env`,
-  `./dc` nạp nếu có). `web.search` trộn xen kẽ Brave trước, SearXNG sau; Brave trả 401/403/422/429 thì nghỉ
-  10 phút, vẫn dùng SearXNG. Chưa chạy thử với khoá hợp lệ: dạng JSON (`web.results[].url/title`) viết theo trí nhớ.
+- Nguồn tìm chính: Brave Search API khi có `BRAVE_API_KEY` (`~/.config/personal-assistant/research.env`,
+  `./dc` nạp nếu có). SearXNG là dự phòng: `web.search` chỉ gọi nó khi không có khoá, Brave trả
+  401/403/422/429 (rồi nghỉ Brave 10 phút) hoặc không kết nối được. `PA_SEARCH=merge` hỏi cả hai và trộn xen kẽ.
+  Đo ở `bench/RESULTS-web-research.md` mục 10. Container `searxng` vẫn luôn chạy.
 - Đã đo 2026-11-14 (`oppo find x10`): `google cse` + `brave` trả kết quả; `duckduckgo` bị CAPTCHA
   (nằm trong `unresponsive_engines`).
 - `settings.yml` bỏ (`use_default_settings.engines.remove`) `wikipedia`, `wikidata`, `openstreetmap`

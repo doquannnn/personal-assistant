@@ -64,7 +64,8 @@
      `agent`, `web`, `watch`, `searxng`, `research`, `qdrant`, `ollama`, `tunnel`; `./start.sh` bật, Ctrl+C tắt hết. Phiên bản ghim ở `versions.env`.
    - Tra cứu web: MCP server `research` (`mcp_servers/research/`) chạy vòng lặp tìm → đọc trang → rút
      dữ kiện có kiểm chứng → tìm tiếp phần còn thiếu, trả bảng kèm nguồn cho agent (tool `search_web`, `read_page`).
-   - Tìm kiếm web: service `searxng` (SearXNG, `infra/searxng/settings.yml`) trả JSON tại
+   - Tìm kiếm web: Brave Search API khi có `BRAVE_API_KEY`; dự phòng (không có khoá, Brave từ chối
+     hoặc hết hạn mức) là service `searxng` (SearXNG, `infra/searxng/settings.yml`) trả JSON tại
      `http://searxng:8080/search?format=json`, chỉ nghe trong mạng compose, không publish cổng.
    - Bộ nhớ dài hạn: plugin mem0 của Hermes (chế độ OSS, `infra/mem0.sh`) chạy kèm USER.md /
      MEMORY.md: vector ở `qdrant`, embedding bge-m3 ở `ollama`, tách sự thật bằng Gemma qua
