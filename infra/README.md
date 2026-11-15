@@ -176,7 +176,9 @@ Gỡ lỗi sâu hơn: `PA_PROXY_TRACE=<thư mục>` lưu nguyên request + strea
 
 Ngân sách chỉnh qua biến môi trường của `llm-proxy` (`PA_THINK_LOW`, `PA_THINK_MEDIUM`,
 `PA_THINK_AUTO_MODERATE`, `PA_THINK_AUTO_COMPLEX`). Bộ phân loại "câu khó" là heuristic
-trong `classify()` (từ khoá, phép tính, độ dài). Đo lại: `bench/latency.py`.
+trong `classify()` (từ khoá, phép tính, độ dài), chỉ tính phần người dùng gõ: khối
+`<memory-context>` mà Hermes chèn khi có provider bộ nhớ ngoài và dòng giờ bị bỏ qua. Đo lại:
+`bench/latency.py`.
 
 ## Vận hành
 

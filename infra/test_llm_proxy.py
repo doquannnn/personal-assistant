@@ -1,4 +1,4 @@
-"""Context gauge bookkeeping in llm-proxy.py (python3 -m unittest test_llm_proxy)."""
+"""Context gauge bookkeeping and AUTO classify in llm-proxy.py (python3 -m unittest test_llm_proxy)."""
 import importlib.util
 import pathlib
 import unittest
@@ -42,6 +42,24 @@ class Binding(unittest.TestCase):
         for i in range(5):
             self.log.record(f"s{i}", i)
         self.assertLessEqual(len(self.log.items), 3)
+
+
+class Classify(unittest.TestCase):
+    MEM = ("<memory-context>\n[System note: The following is recalled memory context, NOT new user input.]\n\n"
+           "## Mem0 Memory\n" + "\n".join(f"- Sự thật số {i} về người dùng, khá dài dòng." for i in range(20))
+           + "\n</memory-context>")
+
+    def test_recalled_memory_not_counted(self):
+        self.assertEqual(p.classify("Vợ mình tên gì?\n\n" + self.MEM), "basic")
+        self.assertEqual(p.classify("Vợ mình tên gì?\n\n" + self.MEM + "\n\n[Giờ hiện tại: 10:00 15/11/2026]"),
+                         "basic")
+
+    def test_question_itself_still_counts(self):
+        self.assertEqual(p.classify("Tại sao trời xanh? Giải thích chi tiết.\n\n" + self.MEM), "complex")
+        self.assertEqual(p.classify("Giải thích Kubernetes là gì.\n\n" + self.MEM), "moderate")
+
+    def test_unclosed_block_dropped(self):
+        self.assertEqual(p.classify("Chào bạn\n\n<memory-context>\n" + "x" * 900), "basic")
 
 
 if __name__ == "__main__":
