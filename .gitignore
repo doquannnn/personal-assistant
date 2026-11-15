@@ -5,3 +5,5 @@
 
 # Chỉ mục docs: build lại được bằng docs-index/build.py
 docs-index/raw/
+__pycache__/
+*.pyc
