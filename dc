@@ -23,5 +23,14 @@ mkdir -p "$PA_WATCH_DIR"
 ENV_FILES=(--env-file "$ROOT/versions.env")
 # NGROK_DOMAIN cho service tunnel (không có file này thì tunnel không dùng được, như trước).
 [[ -f "$PA_CONF_DIR/tunnel.env" ]] && ENV_FILES+=(--env-file "$PA_CONF_DIR/tunnel.env")
+# Khoá ký cookie của SearXNG: sinh một lần, nằm ngoài repo (settings.yml được commit không chứa).
+SEARXNG_ENV="$PA_CONF_DIR/searxng.env"
+if [[ ! -s "$SEARXNG_ENV" ]]; then
+  mkdir -p "$PA_CONF_DIR"
+  (umask 077; printf 'SEARXNG_SECRET=%s\n' "$(head -c 32 /dev/urandom | od -An -tx1 | tr -d ' \n')" > "$SEARXNG_ENV")
+fi
+ENV_FILES+=(--env-file "$SEARXNG_ENV")
+# BRAVE_API_KEY cho service research (tuỳ chọn: không có thì chỉ tìm qua SearXNG).
+[[ -f "$PA_CONF_DIR/research.env" ]] && ENV_FILES+=(--env-file "$PA_CONF_DIR/research.env")
 
 exec docker compose --project-directory "$ROOT" -f "$ROOT/compose.yaml" "${ENV_FILES[@]}" "$@"

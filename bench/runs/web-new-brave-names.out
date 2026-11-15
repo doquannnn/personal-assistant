@@ -1,0 +1,13 @@
+[PASS] minimal r1 oppo-specs              314.7s search=1 read=0 cover=0.88 urls=5 table=2  
+        mcp__research__search_web: {"question": "thông số kỹ thuật OPPO Find X10"}
+[FAIL] minimal r1 iphone-compare-apple    301.8s search=3 read=0 cover=0.50 urls=3 table=3 missing-facts 3/6; thiếu: 6[.,]9, A19 Pro, 48 ?MP
+        mcp__research__search_web: {"question": "so sánh iPhone 17 và iPhone 17 Pro Max thông số kỹ thuật từ website Apple"}
+        mcp__research__search_web: {"question": "so sánh iPhone 17 và iPhone 17 Pro Max thông số kỹ thuật từ website Apple"}
+        mcp__research__search_web: {"question": "iPhone 17 release date and specs Apple website"}
+        ans: 'Dưới đây là bảng so sánh thông số kỹ thuật giữa iPhone 17 và iPhone 17 Pro Max dựa trên các dữ liệu tìm được từ Apple:\n\n| Tiêu chí | iPhone 17 | iPhone 17 Pro Max |\n| :--- | :--- | :--- |\n| **Chipset** | Apple A19 [1] | (Chưa có dữ liệu cụ thể so sánh trong kết quả) |\n| **Màn hình** | 6.3-inch OLED,'
+[PASS] minimal r1 s26-table               270.9s search=1 read=0 cover=0.75 urls=5 table=4  
+        mcp__research__search_web: {"question": "giá và dung lượng pin Galaxy S26, S26+ và S26 Ultra"}
+[PASS] minimal r1 fake-product            152.2s search=1 read=0 cover=1.00 urls=0 table=0  
+        mcp__research__search_web: {"question": "thông số kỹ thuật Oppo Find Z99 Ultra"}
+cleanup: SOUL.md / USER.md / MEMORY.md restored
+SUMMARY level=minimal soul_hint=False: 3/4 pass  failures={'missing-facts': 1}  cover=0.71  secs avg=260 max=315  | bảng=1/1  không có đáp án=1/1  so sánh=0/1  thông số=1/1

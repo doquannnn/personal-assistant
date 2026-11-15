@@ -2,6 +2,7 @@
 # Python + uv cho code của repo. Build context = gốc repo. Phiên bản lấy từ versions.env (qua ./dc).
 #   target base   chỉ có dependency đã khoá (uv.lock) — nền cho llm-proxy / llm-warmup
 #   target runtime  + infra/llm-proxy.py, llm-warmup.py, pa-watch.py — image của llm-proxy, llm-warmup, watch
+#   target research  + gói của mcp_servers/research (mcp, trafilatura) và code của nó — image của service research
 #   target tools  thêm git; repo được bind mount vào /work — chạy uv add, docs-index/build.py, bench
 ARG PYTHON_VERSION
 ARG UV_VERSION
@@ -24,6 +25,8 @@ RUN groupadd -o -g "$PA_GID" dev && useradd -o -m -u "$PA_UID" -g "$PA_GID" dev 
 USER dev
 WORKDIR /app
 COPY --chown=dev:dev pyproject.toml uv.lock .python-version ./
+# Thành viên workspace: uv cần pyproject của chúng để đối chiếu uv.lock (--locked).
+COPY --chown=dev:dev mcp_servers/research/pyproject.toml mcp_servers/research/
 RUN --mount=type=cache,target=/tmp/uv-cache,uid=${PA_UID},gid=${PA_GID} \
     uv sync --locked --no-dev
 
@@ -33,6 +36,13 @@ RUN apt-get update && apt-get install -y --no-install-recommends git ca-certific
     && rm -rf /var/lib/apt/lists/*
 USER dev
 WORKDIR /work
+
+# MCP server tra cứu web: thêm gói của riêng nó lên trên base.
+FROM base AS research
+RUN --mount=type=cache,target=/tmp/uv-cache,uid=${PA_UID},gid=${PA_GID} \
+    uv sync --locked --no-dev --package research
+COPY --chown=dev:dev mcp_servers/research/*.py /app/mcp_servers/research/
+CMD ["python", "-u", "/app/mcp_servers/research/server.py"]
 
 # Khai báo sau cùng nhưng không dựa vào tools: `--target runtime` chỉ build base + lớp này.
 FROM base AS runtime

@@ -30,10 +30,14 @@ chat (GET) nhưng gửi tin (POST) bị 403 → app báo "Không kết nối đ�
 | `autodeploy.sh` + `systemd/pa-deploy.{service,timer}` | Mỗi 2 phút kiểm tra `origin/main`; có commit mới → build image `pa-web`, thay container `web` |
 | `deploy.sh` | Deploy ngay, không chờ timer |
 | `backup.sh` + `systemd/pa-backup.{service,timer}` | Backup `~/.hermes` hằng ngày |
+| `searxng/settings.yml` | Cấu hình SearXNG: bật `format=json`, tắt limiter / autocomplete / image proxy |
 | `llama-server.sh`, `llm-proxy.py`, `llm-warmup.py`, `pa-watch.py` | Chạy trong container `llm`, `llm-proxy`, `llm-warmup`, `watch` |
 
 Cấu hình riêng của máy (không commit) nằm ở `~/.config/personal-assistant/`:
-`api_key`, `web.env` (`PA_REPO=...`, install.sh tự ghi) và `tunnel.env` (`NGROK_DOMAIN=...`, bạn điền).
+`api_key`, `web.env` (`PA_REPO=...`, install.sh tự ghi), `tunnel.env` (`NGROK_DOMAIN=...`, bạn điền) và
+`searxng.env` (`SEARXNG_SECRET=...`, `./dc` tự sinh lần đầu, quyền 600).
+`research.env` (`BRAVE_API_KEY=...`, tuỳ chọn, tự tạo, quyền 600): có thì tool tra cứu hỏi thêm Brave Search
+API mỗi truy vấn và trộn với kết quả SearXNG; không có thì chỉ dùng SearXNG.
 
 ## 1. Bật API server của Hermes
 
@@ -195,6 +199,8 @@ Cần Docker Engine + Compose và user thuộc nhóm `docker`. Dữ liệu ở `
 | `llm-proxy` | `pa-python` (chung network namespace với `agent`) | 8080 |
 | `web` | `pa-web` (Caddy + bản web release) | 8700 |
 | `watch` | `pa-python` | — |
+| `searxng` | `searxng/searxng` (máy tìm kiếm cho tool tra cứu web, JSON) | — (chỉ `http://searxng:8080` trong mạng compose) |
+| `research` | `pa-research` (MCP server tra cứu web, `mcp_servers/research/`; chung network namespace với `agent`) | 8720 (chỉ trong namespace của `agent`, không publish) |
 | `tunnel` | `ngrok/ngrok` | — |
 
 ```bash

@@ -63,7 +63,7 @@ Chỉ một profile Hermes (default, `~/.hermes`); không có bản dev/preview.
 
 - Compose 2.40.3, luôn gọi qua `../dc` (thêm `--env-file versions.env`, `PA_UID/PA_GID`).
 - `compose.yaml`: `llm`, `agent`, `llm-proxy` (chung network namespace với `agent`), `llm-warmup`,
-  `web`, `watch` (canh lỗi, `pa-watch.py`), `tunnel` (profile `tunnel`), công cụ `flutter` / `python` (profile `tools`). Dockerfile ở `docker/`.
+  `web`, `watch` (canh lỗi, `pa-watch.py`), `searxng` (tìm kiếm web, không publish cổng), `tunnel` (profile `tunnel`), công cụ `flutter` / `python` (profile `tools`). Dockerfile ở `docker/`.
 - `../start.sh` chạy cả stack (Ctrl+C = `down`). systemd chỉ còn `pa-deploy.timer`, `pa-backup.timer`.
   Thử thay đổi hạ tầng bằng project khác (`./dc -p pa-test ...` + cổng `PA_*_PORT` khác) để không tranh cổng với bản thật.
 - `llm-proxy` chung network namespace với `agent`: tạo lại agent thì luôn kèm proxy
@@ -92,3 +92,35 @@ Chỉ một profile Hermes (default, `~/.hermes`); không có bản dev/preview.
   (`devices`, `group_add`, `profiles`, `depends_on.condition`).
 - Nén ngữ cảnh của Hermes gọi model không kèm effort; phải giữ `auxiliary.compression.reasoning_effort: none`
   (config Hermes), nếu không Gemma suy nghĩ không giới hạn và lần nén chạm trần 600 s.
+
+## Tool tra cứu web (`mcp_servers/research/`, service `research`)
+
+- MCP server (gói `mcp` 2.x: `from mcp.server.mcpserver import MCPServer`, không còn `FastMCP`), Streamable
+  HTTP ở `127.0.0.1:8720/mcp` trong network namespace của `agent` (như `llm-proxy`). Hermes: `mcp_servers.research`
+  + toolset `mcp-research` trong `platform_toolsets.api_server`; tên tool phía model là `mcp__research__search_web`,
+  `mcp__research__read_page`.
+- `loop.py` giữ vòng lặp (ngân sách, điều kiện dừng, kiểm chứng trích dẫn); model chỉ điền JSON theo schema
+  (`response_format` của llama-server), gọi qua `llm-proxy` với `reasoning_effort: none`.
+- Sửa code xong: `cd mcp_servers/research && python3 -m unittest`, rồi `./dc build research && ./dc up -d research`.
+  Chạy thử không qua Hermes: `./dc run --rm --no-deps -e PA_LLM=http://agent:8080 research python -u /app/mcp_servers/research/server.py "<câu hỏi>"`.
+- Thêm gói: `./dc run --rm python uv add --package research <gói>`. Log từng vòng: `./dc logs -f research`.
+- Bench: `bench/app_web_research_suite.py` (kết quả ở `bench/RESULTS-web-research.md`).
+
+## SearXNG (`searxng/settings.yml`)
+
+- Image `searxng/searxng:${SEARXNG_VERSION}` (tag = `<ngày>-<commit>`, repo không gắn tag nên docs
+  lấy `HEAD`; ghim đúng tag có commit trùng `BUILT.lock` thì docs khớp tuyệt đối). Docs là `.rst`.
+- Gọi từ service khác: `http://searxng:8080/search?q=...&format=json`. Thiếu `json` trong
+  `search.formats` → 403. `server.limiter: false` (bật thì chặn client chương trình, cần Valkey).
+- `secret_key` qua biến `SEARXNG_SECRET` (`settings_server.rst`); `./dc` sinh một lần vào
+  `~/.config/personal-assistant/searxng.env`. Đừng ghi vào `settings.yml`.
+- Nguồn tìm thứ hai: Brave Search API khi có `BRAVE_API_KEY` (`~/.config/personal-assistant/research.env`,
+  `./dc` nạp nếu có). `web.search` trộn xen kẽ Brave trước, SearXNG sau; Brave trả 401/403/422/429 thì nghỉ
+  10 phút, vẫn dùng SearXNG. Chưa chạy thử với khoá hợp lệ: dạng JSON (`web.results[].url/title`) viết theo trí nhớ.
+- Đã đo 2026-11-14 (`oppo find x10`): `google cse` + `brave` trả kết quả; `duckduckgo` bị CAPTCHA
+  (nằm trong `unresponsive_engines`).
+- `settings.yml` bỏ (`use_default_settings.engines.remove`) `wikipedia`, `wikidata`, `openstreetmap`
+  (bắt buộc `general.contact_url` / `SEARXNG_CONTACT_URL` = địa chỉ liên hệ thật) và `ahmia`, `torch`
+  (cần Tor). Log khởi động chỉ còn cảnh báo thiếu `limiter.toml` (vô hại khi limiter tắt).
+- `start.sh`: `searxng` nằm trong `SERVICES` của vòng tự sửa. Đổi `settings.yml` xong:
+  `./dc restart searxng` (file mount, `up -d` không tạo lại).

@@ -1,0 +1,14 @@
+# MCP server "research": tool tra cứu web (search_web, read_page) cho Hermes.
+# Thêm gói: ./dc run --rm python uv add --package research <gói>  (ghi file này + uv.lock ở gốc).
+[project]
+name = "research"
+version = "0.0.0"
+description = "Personal Assistant: MCP server tra cứu web (vòng lặp tìm - đọc - rút dữ kiện)"
+requires-python = ">=3.14"
+dependencies = [
+    "mcp>=2.3.0",
+    "trafilatura>=2.3.1",
+]
+
+[tool.uv]
+package = false

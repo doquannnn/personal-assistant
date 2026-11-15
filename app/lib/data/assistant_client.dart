@@ -152,6 +152,34 @@ class MockAssistantClient extends AssistantClient {
     if (t.contains('lịch') || t.contains('hôm nay')) {
       return 'Hôm nay bạn không có sự kiện nào trên lịch. Có 3 việc đến hạn: gửi báo cáo tuần, gọi cho mẹ và gia hạn tên miền.';
     }
+    if (t.contains('bảng') || t.contains('so sánh') || t.contains('markdown')) {
+      return _markdownSample;
+    }
     return 'Đây là phản hồi mẫu từ client giả lập. Khi kết nối tới Hermes Agent, câu trả lời sẽ được stream trực tiếp qua SSE từ máy chủ của bạn.';
   }
+
+  /// Exercises every Markdown element the chat renders, wide table included.
+  static const _markdownSample = '''
+## So sánh điện thoại
+
+Dưới đây là **ba mẫu** đáng cân nhắc, kèm *ghi chú ngắn* và nguồn [GSMArena](https://www.gsmarena.com).
+
+| Mẫu | Màn hình | Pin | Giá tham khảo | Ghi chú |
+|---|---|---|---|---|
+| Pixel 10 | 6,3" OLED 120Hz | 4.970 mAh | 19.990.000 ₫ | Camera tốt, cập nhật 7 năm |
+| Galaxy S26 | 6,2" AMOLED 120Hz | 4.300 mAh | 21.490.000 ₫ | Nhỏ gọn, màn hình sáng |
+| iPhone 17 | 6,3" OLED 120Hz | 3.692 mAh | 24.990.000 ₫ | Hiệu năng cao, giữ giá |
+
+### Nên chọn máy nào
+
+1. Ưu tiên **camera**: Pixel 10.
+2. Ưu tiên giữ giá: iPhone 17.
+
+- Kiểm tra bảo hành chính hãng.
+- Dùng lệnh `adb devices` để thử kết nối.
+
+```bash
+adb shell dumpsys battery | grep level
+```
+''';
 }

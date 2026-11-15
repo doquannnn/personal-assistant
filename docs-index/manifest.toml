@@ -4,7 +4,7 @@
 #   ref          "{version}" = checkout đúng tag đó (docs khớp tuyệt đối với bản đang dùng)
 #                "HEAD"      = repo docs không gắn tag: lấy nhánh mặc định lúc build,
 #                              commit SHA được ghi vào BUILT.lock
-#   paths        thư mục trong repo cần lấy (chỉ giữ .md/.mdx/.txt)
+#   paths        thư mục trong repo cần lấy (chỉ giữ .md/.mdx/.txt/.rst)
 #
 # Kết quả: docs-index/raw/<lib>@<version>/...  (gitignore, build lại được từ BUILT.lock)
 #
@@ -67,3 +67,10 @@ version_var = "NGROK_VERSION"
 ref = "HEAD"
 paths = ["gateway/agent"]
 note = "ngrok agent CLI + file cấu hình"
+
+[libs.searxng]
+repo = "https://github.com/searxng/searxng"
+version_var = "SEARXNG_VERSION"
+ref = "HEAD"
+paths = ["docs", "container"]
+note = "SearXNG: settings.yml, search API (format=json), engines, Docker. Repo không gắn tag; docs viết bằng .rst"

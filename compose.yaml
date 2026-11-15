@@ -1,10 +1,12 @@
 # Personal Assistant — Docker Compose. Luôn chạy qua ./dc (nạp versions.env, uid/gid, đường dẫn):
-#   ./dc build                 build mọi image          ./dc up -d      bật 5 service + warmup
+#   ./dc build                 build mọi image          ./dc up -d      bật 7 service + warmup
 #   ./dc --profile tunnel up   thêm ngrok               ./dc logs -f web
 #   ./dc run --rm flutter flutter pub add <gói>         ./dc run --rm python uv add <gói>
 #
 #   llm (:8090) ← llm-proxy (:8080) ← agent (:8642) ← web (:8700) ← tunnel (ngrok)
 #   watch (:8710, chỉ nội bộ): web gửi /_report tới; canary đi vào qua tunnel như iPhone.
+#   research (:8720, chung namespace với agent): MCP server tra cứu web, gọi searxng + llm-proxy.
+#   searxng (:8080, chỉ nội bộ): máy tìm kiếm cho tool tra cứu web, trả JSON; không publish cổng.
 #
 # Mọi cổng chỉ publish ra 127.0.0.1 của máy; cửa duy nhất ra Internet là tunnel → web.
 # Dữ liệu và secrets nằm ngoài image: ~/.hermes, ~/.config/personal-assistant, ~/.config/ngrok.
@@ -200,6 +202,41 @@ services:
       - ${PA_CONF_DIR}/api_key:/conf/api_key:ro
       - ${PA_WATCH_DIR}:/data
       - /etc/localtime:/etc/localtime:ro
+    restart: unless-stopped
+    logging: *logging
+
+  # --- SearXNG: máy tìm kiếm tổng hợp cho tool tra cứu web. Không publish cổng nào: service
+  #     khác trong mạng compose gọi http://searxng:8080/search?q=...&format=json. ---
+  searxng:
+    image: searxng/searxng:${SEARXNG_VERSION}
+    environment:
+      # Khoá ký cookie; ./dc sinh một lần vào ~/.config/personal-assistant/searxng.env.
+      SEARXNG_SECRET: ${SEARXNG_SECRET:?chạy qua ./dc}
+    volumes:
+      - ./infra/searxng/settings.yml:/etc/searxng/settings.yml:ro
+    restart: unless-stopped
+    logging: *logging
+
+  # --- MCP server tra cứu web (mcp_servers/research): vòng lặp tìm → đọc → rút dữ kiện.
+  #     Chung network namespace với agent như llm-proxy: Hermes gọi 127.0.0.1:8720/mcp, nó gọi
+  #     llm-proxy ở 127.0.0.1:8080 và searxng theo tên. Tạo lại agent thì nó được tạo lại theo. ---
+  research:
+    image: pa-research:py${PYTHON_VERSION}-uv${UV_VERSION}
+    build:
+      <<: *python-build
+      target: research
+    init: true
+    network_mode: service:agent
+    depends_on:
+      agent:
+        condition: service_started
+        restart: true
+      searxng:
+        condition: service_started
+    environment:
+      PA_SEARXNG: http://searxng:8080
+      PA_LLM: http://127.0.0.1:8080
+      BRAVE_API_KEY: ${BRAVE_API_KEY:-}   # ~/.config/personal-assistant/research.env; rỗng = chỉ SearXNG
     restart: unless-stopped
     logging: *logging
 

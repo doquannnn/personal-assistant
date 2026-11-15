@@ -48,6 +48,13 @@
     "manifest": "57d359080331",
     "version": "3.39.13"
   },
+  "searxng": {
+    "commit": "a7128d5d1d5af2837a68fbeaaee9c3e8391aa9cf",
+    "commit_date": "2026-11-14",
+    "files": 174,
+    "manifest": "221a587bcf48",
+    "version": "2026.11.14-a7128d5d1"
+  },
   "uv": {
     "commit": "635500036e1705961315e86447f0fab0a8ddb309",
     "commit_date": "2026-09-18",

@@ -28,6 +28,7 @@ chạy `python3 docs-index/build.py`).
 | uv | 0.12.17 | `docs-index/raw/uv@*/docs/` |
 | Docker Engine / Compose | 29.1.3 / 2.40.3 | `docs-index/raw/docker-compose@*/` |
 | ngrok | 3.39.13 | `docs-index/raw/ngrok@*/` |
+| SearXNG | 2026.11.14-a7128d5d1 | `docs-index/raw/searxng@*/docs/admin/settings/`, `.../docs/dev/search_api.rst` |
 | Python | 3.14 | code của repo chỉ dùng stdlib; `pyproject.toml` + `uv.lock` |
 
 ## Luật

@@ -1,0 +1,62 @@
+[PASS] minimal r1 oppo-specs              114.0s search=1 read=0 cover=1.00 urls=3 table=2  
+        tool_search: {"queries": ["mcp__research__search_web oppo find x10 specifications"]}
+        tool_search: {"queries": ["research search_web oppo find x10 specifications"]}
+        tool_search: {"queries": ["research search_web oppo find x10 specifications"]}
+        tool_describe: {"names": ["mcp__research__search_web"]}
+        mcp__research__search_web: {"question": "Oppo Find X10 specifications"}
+[FAIL] minimal r1 oppo-launch-date         49.7s search=1 read=0 cover=1.00 urls=0 table=0 no-source không có link nguồn
+        tool_search: {"queries": ["mcp__research__search_web Oppo Find X10 release date"]}
+        tool_describe: {"names": ["mcp__research__search_web"]}
+        mcp__research__search_web: {"question": "Oppo Find X10 release date"}
+        ans: 'Oppo Find X10 đã ra mắt vào ngày 21 tháng 10, 2026 [1][2][3]. Có một nguồn khác cũng nhắc đến ngày 22/09/2026 [3].'
+[PASS] minimal r1 iphone-compare-apple    267.1s search=1 read=0 cover=1.00 urls=7 table=3  
+        tool_search: {"queries": ["mcp__research__search_web iPhone 17 vs iPhone 17 Pro Max apple official comparison"]}
+        tool_search: {"queries": ["research search_web"]}
+        mcp__research__search_web: {"question": "Compare iPhone 17 vs iPhone 17 Pro Max specifications from apple.com"}
+[PASS] minimal r1 s26-table               175.4s search=2 read=0 cover=0.75 urls=5 table=4  
+        tool_search: {"queries": ["Samsung Galaxy S26 series price battery specifications", "giá và dung lượng pin Galaxy S26 S26+ S26 Ultra"]}
+        tool_search: {"queries": ["research search_web Galaxy S26 price battery", "research search_web Galaxy S26 Plus battery price", "research search_web Galaxy S26 Ultra battery 
+        memory: {"operations": [], "target": "memory"}
+        mcp__research__search_web: {"queries": ["Samsung Galaxy S26 price battery specs", "Samsung Galaxy S26 Plus price battery specs", "Samsung Galaxy S26 Ultra price battery specs"]}
+        mcp__research__search_web: {"question": "Compare price and battery capacity of Samsung Galaxy S26, S26+, and S26 Ultra"}
+[FAIL] minimal r1 oppo-table               11.5s search=0 read=0 cover=0.00 urls=0 table=0 no-search không tìm
+        tool_search: {"queries": ["mcp__research__search_web oppo find x10 specifications"]}
+        tool_search: {"queries": ["mcp__research__search_web oppo find x10 specs"]}
+        tool_search: {"queries": ["mcp__research__search_web search google"]}
+        ans: 'I cannot find any specific information about an "Oppo Find X10" in my current search results. It is possible that this model has not been released or the name is slightly different. \n\nIf you meant a different model (like Oppo Find X7 or X8), please let me know and I will look it up for you.'
+[FAIL] minimal r1 oppo-retable             18.1s search=0 read=0 cover=0.25 urls=4 table=2 missing-facts 2/8; thiếu: 6[.,]59, 144 ?Hz, 200 ?MP, (8[.,]?000|7[.,]?150) ?mAh, 80 ?W, ColorOS 17 MEM-WRITE
+        ans: '| Tiêu chí | Chi tiết thông số |\n|---|---|\n| Chipset | Mediatek Dimensity 9600M (3 nm) [2][5] |\n| Bộ nhớ | 12GB + 256GB, 12GB + 512GB [1] |\n| Tính năng sạc | Sạc bypass, sạc thông minh tự học thói quen người dùng để tối ưu tốc độ [3] |\n\nNguồn:\n[1] https://www.oppo.com/en/smartphones/series-find-x/fi'
+[FAIL] minimal r1 gold-today               67.6s search=1 read=0 cover=0.50 urls=2 table=0 missing-facts 2/4; thiếu: mua, bán
+        tool_search: {"queries": ["mcp__research__search_web giá vàng SJC hôm nay"]}
+        tool_describe: {"names": ["mcp__research__search_web"]}
+        mcp__research__search_web: {"question": "giá vàng SJC hôm nay 15/11/2026"}
+        ans: 'Giá vàng SJC hôm nay (15/11/2026) theo các nguồn tin:\n\n- Khoảng 13.450 - 13.750 [1]\n- 133,8 - 137,5 triệu đồng/lượng [2]\n\nNguồn:\n[1] https://doanhnghiephoinhap.vn/du-bao-gia-vang-ngay-mai-15112026-da-giam-chua-dut-154249.html\n[2] https://baoquocte.vn/gia-vang-hom-nay-15-11-2026-xuong-thap-nhat-vang-'
+[FAIL] minimal r1 tet-2027                  8.8s search=0 read=0 cover=0.00 urls=0 table=0 no-search không tìm
+        tool_search: {"queries": ["mcp__research__search_web lich nghi Tet Nguyen dan 2027 cua cong chuc viet nam"]}
+        tool_search: {"queries": ["mcp__research__search_web lich nghi Tet Nguyen dan 2027 viet nam"]}
+        ans: 'Hiện tại chưa có thông báo chính thức từ Chính phủ về lịch nghỉ Tết Nguyên đán năm 2027. Thông thường, lịch nghỉ sẽ được công bố vào khoảng cuối năm 2026.'
+[FAIL] minimal r1 macbook-advice           10.3s search=0 read=0 cover=0.60 urls=0 table=0 no-search không tìm, vẫn đủ ý (lộ từ kiến thức cũ?)
+        ans: 'Hiện tại chưa có thông tin chính thức về MacBook Air M5 và MacBook Pro M5 vì các sản phẩm này chưa ra mắt. Bạn nên chờ thông báo từ Apple hoặc cân nhắc các dòng M4 đang có sẵn. Tôi sẽ tra cứu giúp bạn khi thông tin được công bố.'
+[PASS] minimal r1 followup-pro            210.2s search=1 read=0 cover=1.00 urls=5 table=2  
+        tool_search: {"queries": ["iPhone 17 Pro Max specifications"]}
+        tool_describe: {"names": ["mcp__research__search_web"]}
+        mcp__research__search_web: {"question": "iPhone 17 Pro Max specifications and features"}
+[PASS] minimal r1 read-link                51.1s search=0 read=1 cover=1.00 urls=0 table=0  
+        tool_describe: {"names": ["mcp__research__read_page"]}
+        mcp__research__read_page: {"url": "https://www.gsmarena.com/oppo_find_x10-14953.php"}
+[PASS] minimal r1 fake-product             73.4s search=1 read=0 cover=1.00 urls=0 table=0  
+        tool_search: {"queries": ["mcp__research__search_web Oppo Find Z99 Ultra specifications"]}
+        tool_search: {"queries": ["mcp__research__search_web search Oppo Find Z99 Ultra"]}
+        tool_search: {"queries": ["mcp__research__search_web"]}
+        mcp__research__search_web: {"question": "Oppo Find Z99 Ultra specifications"}
+[FAIL] minimal r1 flutter-english          14.6s search=0 read=0 cover=1.00 urls=0 table=0 no-search không tìm, vẫn đủ ý (lộ từ kiến thức cũ?) MEM-WRITE
+        tool_search: {"queries": ["flutter version release notes 3.47"]}
+        tool_search: {"queries": ["research search_web flutter 3.47 release notes"]}
+        tool_search: {"queries": ["research search_web flutter 3.47 release notes"]}
+        memory: {"operations": [{"action": "add", "content": "Current time is 06:01 15/11/2026."}], "target": "memory"}
+        tool_search: {"queries": ["research search_web flutter release notes 3.47"]}
+        ans: 'I cannot find specific information about Flutter 3.47. Please provide more details or a link to the documentation you would like me to check.'
+[PASS] minimal r1 general-capital           1.4s search=0 read=0 cover=1.00 urls=0 table=0  
+[PASS] minimal r1 general-explain          14.0s search=0 read=0 cover=1.00 urls=0 table=0  
+cleanup: SOUL.md / USER.md / MEMORY.md restored
+SUMMARY level=minimal soul_hint=False: 8/15 pass  failures={'no-source': 1, 'no-search': 4, 'missing-facts': 2}  cover=0.70  secs avg=72 max=267  | Việt Nam=0/1  bảng=1/3  dán link=1/1  giá cả=0/1  không có đáp án=1/1  không cần tìm=2/2  nhiều khía cạnh=0/1  nối tiếp=1/1  so sánh=1/1  thông số=1/1  tin mới=0/1  tiếng Anh=0/1

@@ -22,7 +22,7 @@ HERE = pathlib.Path(__file__).resolve().parent
 ROOT = HERE.parent
 RAW = HERE / "raw"
 LOCK = HERE / "BUILT.lock"
-KEEP = {".md", ".mdx", ".txt"}
+KEEP = {".md", ".mdx", ".txt", ".rst"}
 
 
 def read_versions():
