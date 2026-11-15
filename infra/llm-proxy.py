@@ -38,11 +38,17 @@ GET /_ctx/<session id> -> {"used", "total"} (total = n_ctx from /props). pa-watc
 key and forwards it to the app. In memory only: unknown until the conversation's next turn
 after a restart.
 
+Background lane (memory provider): requests under /bg/... (Mem0's fact extraction) get thinking
+off and are held until no foreground chat request is in flight and the last one ended
+PA_BG_IDLE seconds ago (20; at most PA_BG_MAX_WAIT, 300 s), then sent as /... . One llama slot:
+an extraction run in the middle of a conversation queues the user behind an ~8K-token prompt
+and evicts the conversation's prompt cache (bench/RESULTS.md, "Bộ khó").
+
 Everything else passes through untouched (streaming included). One log line per chat
 request: effort seen, what was applied, time to first byte and total.
 
 Stdlib only. Env: PA_PROXY_HOST (127.0.0.1), PA_PROXY_PORT (8080), PA_UPSTREAM (127.0.0.1:8090), the budgets
-above, PA_DRY (0 = off), PA_INJECT_TIME (1), PA_PROXY_DUMP (debug: write last
+above, PA_DRY (0 = off), PA_INJECT_TIME (1), PA_BG_IDLE (20), PA_BG_MAX_WAIT (300), PA_PROXY_DUMP (debug: write last
 agent request body here), PA_PROXY_TRACE (debug: directory; every agent request body and
 its raw response stream are saved there as <time>_<n>_req.json / _resp.txt).
 """
@@ -89,6 +95,9 @@ AUTO = {"minimal", "auto"}
 HOP = {"connection", "keep-alive", "transfer-encoding", "content-length", "host"}
 TIME_TAG = "[Giờ hiện tại:"
 SESSION_HEADER = os.environ.get("PA_SESSION_HEADER", "X-PA-Session")
+BG_PREFIX = "/bg/"
+BG_IDLE = float(os.environ.get("PA_BG_IDLE", "20"))
+BG_MAX_WAIT = float(os.environ.get("PA_BG_MAX_WAIT", "300"))
 DEBUG_HEADERS = os.environ.get("PA_PROXY_DEBUG_HEADERS") == "1"  # names only, no values
 CTX_KEEP = 1000           # conversations remembered
 BIND_WINDOW = 30          # seconds after an agent call during which the app may claim it
@@ -360,6 +369,44 @@ class ContextLog:
 CTX = ContextLog()
 
 
+class Foreground:
+    """Counts foreground chat requests so background ones can wait for a quiet moment."""
+
+    def __init__(self, clock=time.time):
+        self.cv = threading.Condition()
+        self.inflight = 0
+        self.last_end = 0.0
+        self.clock = clock
+
+    def enter(self):
+        with self.cv:
+            self.inflight += 1
+
+    def leave(self):
+        with self.cv:
+            self.inflight -= 1
+            self.last_end = self.clock()
+            self.cv.notify_all()
+
+    def wait_idle(self, idle=BG_IDLE, max_wait=BG_MAX_WAIT) -> float:
+        """Block until idle; returns the seconds held (gives up after max_wait)."""
+        t0 = self.clock()
+        with self.cv:
+            while True:
+                now = self.clock()
+                quiet = now - self.last_end
+                if not self.inflight and quiet >= idle:
+                    break
+                left = max_wait - (now - t0)
+                if left <= 0:
+                    break
+                self.cv.wait(timeout=min(left, max(0.5, idle - quiet) if not self.inflight else left))
+        return self.clock() - t0
+
+
+FG = Foreground()
+
+
 def log(msg):
     sys.stdout.write(time.strftime("%H:%M:%S ") + msg + "\n")
     sys.stdout.flush()
@@ -386,6 +433,9 @@ class Handler(BaseHTTPRequestHandler):
         if self.command == "GET" and self.path.startswith("/_ctx/"):
             return self._ctx()
         t0 = time.time()
+        background = self.path.startswith(BG_PREFIX)
+        if background:
+            self.path = self.path[len(BG_PREFIX) - 1:]
         length = int(self.headers.get("Content-Length") or 0)
         raw = self.rfile.read(length) if length else None
         note = None
@@ -396,7 +446,7 @@ class Handler(BaseHTTPRequestHandler):
             try:
                 body = json.loads(raw)
                 agent_turn = bool(body.get("tools"))  # side tasks (titles...) carry no tools
-                effort = requested_effort(body)
+                effort = "none" if background else requested_effort(body)
                 applied = apply_effort(body, effort)
                 if agent_turn and INJECT_TIME:
                     inject_time(body)
@@ -417,13 +467,26 @@ class Handler(BaseHTTPRequestHandler):
                     trace = os.path.join(TRACE, time.strftime("%H%M%S_") + f"{_trace_n[0]:04d}")
                     with open(trace + "_req.json", "wb") as f:
                         f.write(raw)
-                note = (f"{'agent' if agent_turn else 'side '} effort={effort} -> {applied} "
+                note = (f"{'bg   ' if background else 'agent' if agent_turn else 'side '} effort={effort} -> {applied} "
                         f"msgs={len(body.get('messages') or [])} stream={bool(body.get('stream'))}")
             except ValueError:
                 pass
         headers = {k: v for k, v in self.headers.items() if k.lower() not in HOP}
         if raw is not None:
             headers["Content-Length"] = str(len(raw))
+        foreground = note is not None and not background
+        if background and note:
+            note += f" held={FG.wait_idle():.0f}s"
+            t0 = time.time()
+        if foreground:
+            FG.enter()
+        try:
+            self._forward(raw, headers, t0, note, watch, trace, session)
+        finally:
+            if foreground:
+                FG.leave()
+
+    def _forward(self, raw, headers, t0, note, watch, trace, session):
         conn = http.client.HTTPConnection(UP_HOST, int(UP_PORT), timeout=3600)
         try:
             conn.request(self.command, self.path, body=raw, headers=headers)

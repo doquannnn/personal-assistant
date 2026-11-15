@@ -63,7 +63,7 @@ Chỉ một profile Hermes (default, `~/.hermes`); không có bản dev/preview.
 
 - Compose 2.40.3, luôn gọi qua `../dc` (thêm `--env-file versions.env`, `PA_UID/PA_GID`).
 - `compose.yaml`: `llm`, `agent`, `llm-proxy` (chung network namespace với `agent`), `llm-warmup`,
-  `web`, `watch` (canh lỗi, `pa-watch.py`), `searxng` (tìm kiếm web, không publish cổng), `tunnel` (profile `tunnel`), công cụ `flutter` / `python` (profile `tools`). Dockerfile ở `docker/`.
+  `web`, `watch` (canh lỗi, `pa-watch.py`), `searxng` (tìm kiếm web, không publish cổng), `qdrant` + `ollama` (mem0, không publish cổng), `tunnel` (profile `tunnel`), công cụ `flutter` / `python` (profile `tools`). Dockerfile ở `docker/`.
 - `../start.sh` chạy cả stack (Ctrl+C = `down`). systemd chỉ còn `pa-deploy.timer`, `pa-backup.timer`.
   Thử thay đổi hạ tầng bằng project khác (`./dc -p pa-test ...` + cổng `PA_*_PORT` khác) để không tranh cổng với bản thật.
 - `llm-proxy` chung network namespace với `agent`: tạo lại agent thì luôn kèm proxy
@@ -105,6 +105,21 @@ Chỉ một profile Hermes (default, `~/.hermes`); không có bản dev/preview.
   Chạy thử không qua Hermes: `./dc run --rm --no-deps -e PA_LLM=http://agent:8080 research python -u /app/mcp_servers/research/server.py "<câu hỏi>"`.
 - Thêm gói: `./dc run --rm python uv add --package research <gói>`. Log từng vòng: `./dc logs -f research`.
 - Bench: `bench/app_web_research_suite.py` (kết quả ở `bench/RESULTS-web-research.md`).
+
+## mem0 (`mem0.sh`, `mem0-patch-queue.py`)
+
+- Plugin catalog `mem0` 1.3.0 (`HERMES_MEM0_PLUGIN`), chế độ OSS: `~/.hermes/mem0.json` (LLM
+  `http://127.0.0.1:8080/bg/v1`, embedder `ollama` `MEM0_EMBED_MODEL`, vector store `qdrant`
+  collection `hermes`, `user_id: pa-owner` chung cho app và Telegram). Docs: Hermes
+  `docs-index/raw/hermes@*/website/docs/` (memory providers), `qdrant@*`, `ollama@*`; mã plugin:
+  `~/.hermes/plugins/mem0/`.
+- Hermes chạy plugin trong venv riêng (`~/.hermes/installs/*/environments/*/venv`), dựng lại từ
+  `pyproject.toml` + `uv.lock` của plugin khi khởi động: cài tay vào venv sẽ mất, khai báo
+  phụ thuộc trong `pyproject.toml` rồi `plugins enable mem0`.
+- Nâng plugin: `plugins install` đè `__init__.py` → bản vá hàng đợi mất; `mem0.sh` vá lại, và
+  báo nếu `sync_turn` không còn đúng dạng bản 1.3.0 (khi đó sửa `mem0-patch-queue.py`).
+- llm-proxy `/bg/...`: tắt suy nghĩ + chờ chat rảnh (`PA_BG_IDLE`, `PA_BG_MAX_WAIT`); chat thường
+  (POST chat/completions không có tiền tố) mới tính là "đang chat".
 
 ## SearXNG (`searxng/settings.yml`)
 

@@ -66,6 +66,9 @@ tools:
             desktop_project, close_terminal, set_theme, read_terminal, read_window_below, focus_pane]
 
 memory:
+  # Long-term memory provider next to USER.md / MEMORY.md (both stay on). infra/mem0.sh sets this
+  # (and ~/.hermes/mem0.json) only when it is empty; '' turns mem0 off. See infra/README.md 4d.
+  provider: mem0
   # User profile (USER.md) is injected into every chat. Default 1375 chars (~500 tokens) made
   # the agent squeeze a 4.5K-char pasted profile into 438 chars (bench/RESULTS.md 2026-11-13).
   # 6000 chars ≈ 2.2K tokens at most, paid only as the profile actually grows.

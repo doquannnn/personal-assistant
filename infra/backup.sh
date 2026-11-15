@@ -43,3 +43,24 @@ with tempfile.TemporaryDirectory() as d:
 print(f"{n} session, {m} message, {len(names)} file")
 PY
 ok "Backup $(basename "$ZIP") ($(du -h "$ZIP" | cut -f1)), giữ $KEEP bản gần nhất trong $OUT"
+
+# Bộ nhớ mem0 (qdrant) nằm ngoài ~/.hermes: chụp snapshot collection qua API của qdrant (chỉ nội
+# bộ, nên gọi từ trong agent), chép sang $OUT, xoá bản trong qdrant. Khôi phục: infra/README.md.
+# Stack tắt hoặc chưa dùng mem0 thì bỏ qua (sự thật vẫn tạo lại được từ hội thoại cũ).
+MEM0_DIR="${PA_MEM0_DIR:-$HOME/.local/share/personal-assistant/mem0}"
+SNAP="$("$ROOT/dc" exec -T agent /opt/hermes/.venv/bin/python - 2>/dev/null <<'PY' || true
+import json, urllib.request
+r = urllib.request.urlopen(urllib.request.Request(
+    "http://qdrant:6333/collections/hermes/snapshots?wait=true", method="POST"), timeout=300)
+print(json.load(r)["result"]["name"])
+PY
+)"
+if [[ -n "$SNAP" && -f "$MEM0_DIR/qdrant/snapshots/hermes/$SNAP" ]]; then
+  DST="$OUT/mem0-hermes-$(date +%Y%m%d-%H%M%S).snapshot"
+  cp "$MEM0_DIR/qdrant/snapshots/hermes/$SNAP" "$DST" && chmod 600 "$DST"
+  "$ROOT/dc" exec -T agent /opt/hermes/.venv/bin/python -c "import urllib.request as u; u.urlopen(u.Request('http://qdrant:6333/collections/hermes/snapshots/$SNAP', method='DELETE'), timeout=60)" >/dev/null 2>&1 || true
+  ls -t "$OUT"/mem0-hermes-*.snapshot | tail -n +"$((KEEP + 1))" | xargs -r rm -f
+  ok "mem0: $(basename "$DST") ($(du -h "$DST" | cut -f1))"
+else
+  warn "mem0: không chụp được snapshot qdrant (stack tắt hoặc chưa có collection hermes) — bỏ qua"
+fi

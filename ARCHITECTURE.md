@@ -61,13 +61,16 @@
      (`flush_interval -1` để SSE không bị buffer).
    - Chi tiết cài đặt: [`infra/README.md`](infra/README.md).
    - Docker Compose (`compose.yaml`, gọi qua `./dc`): mỗi dịch vụ một container — `llm`, `llm-proxy`,
-     `agent`, `web`, `watch`, `searxng`, `research`, `tunnel`; `./start.sh` bật, Ctrl+C tắt hết. Phiên bản ghim ở `versions.env`.
+     `agent`, `web`, `watch`, `searxng`, `research`, `qdrant`, `ollama`, `tunnel`; `./start.sh` bật, Ctrl+C tắt hết. Phiên bản ghim ở `versions.env`.
    - Tra cứu web: MCP server `research` (`mcp_servers/research/`) chạy vòng lặp tìm → đọc trang → rút
      dữ kiện có kiểm chứng → tìm tiếp phần còn thiếu, trả bảng kèm nguồn cho agent (tool `search_web`, `read_page`).
    - Tìm kiếm web: service `searxng` (SearXNG, `infra/searxng/settings.yml`) trả JSON tại
      `http://searxng:8080/search?format=json`, chỉ nghe trong mạng compose, không publish cổng.
+   - Bộ nhớ dài hạn: plugin mem0 của Hermes (chế độ OSS, `infra/mem0.sh`) chạy kèm USER.md /
+     MEMORY.md: vector ở `qdrant`, embedding bge-m3 ở `ollama`, tách sự thật bằng Gemma qua
+     llm-proxy `/bg` (tắt suy nghĩ, chỉ chạy khi chat rảnh). Chi tiết: `infra/README.md` mục 4d.
    - systemd chỉ còn giữ lịch: `pa-deploy.timer` (build image web khi `main` đổi), `pa-backup.timer`.
-   - Backup: `pa-backup.timer` mỗi ngày zip toàn bộ `~/.hermes` (`infra/backup.sh`).
+   - Backup: `pa-backup.timer` mỗi ngày zip toàn bộ `~/.hermes` + snapshot qdrant của mem0 (`infra/backup.sh`).
    - Canh lỗi: service `watch` (`infra/pa-watch.py`) nhận lỗi Dart qua `/_report`, chạy canary
      qua ngrok mỗi 15 phút, báo cáo lượt hỏng hằng ngày → Telegram (`infra/README.md` mục 4c).
 
