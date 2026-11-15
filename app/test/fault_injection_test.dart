@@ -278,7 +278,7 @@ void main() {
         base: Uri.parse('http://h/api/'), httpClient: client);
     final c = Conversation(id: 'x', title: 'xin chào', updatedAt: DateTime.now());
 
-    expect(await hermes.send(c, 'xin chào').join(), 'Chào.');
+    expect(await hermes.send(c, 'xin chào').text.join(), 'Chào.');
     expect(titles, ['xin chào', 'xin chào (2)', 'xin chào (3)']);
     expect(c.title, 'xin chào (3)');
     expect(c.remote, isTrue);

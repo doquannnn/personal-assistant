@@ -52,7 +52,7 @@ class ConversationStore extends ChangeNotifier {
   final List<Conversation> _items = [];
   bool loading = true;
 
-  StreamSubscription<String>? _sub;
+  StreamSubscription<ReplyEvent>? _sub;
   String? streamingId;
   bool awaitingFirstToken = false;
 
@@ -174,9 +174,27 @@ class ConversationStore extends ChangeNotifier {
     notifyListeners();
 
     _sub = _client.send(c, text, images: images, thinking: _thinking).listen(
-      (chunk) {
-        awaitingFirstToken = false;
-        reply.text += chunk;
+      (event) {
+        switch (event) {
+          case ReplyText(:final text):
+            awaitingFirstToken = false;
+            reply.text += text;
+          case ReplyThinking(:final text):
+            reply.steps.add(ReplyStep.thinking(text));
+          case ReplyToolStarted(:final tool, :final args, :final preview):
+            final step = ReplyStep.tool(tool, args: args, preview: preview);
+            if (step.isRead) step.applyResult(null); // lists the pages
+            step.status = StepStatus.running;
+            reply.steps.add(step);
+          case ReplyToolEnded(:final tool, :final failed):
+            // No call id on the wire: the oldest running call of that tool.
+            final step = reply.steps
+                .where((s) => s.tool == tool && s.status == StepStatus.running)
+                .firstOrNull;
+            step?.status = failed ? StepStatus.failed : StepStatus.done;
+          case ReplyTranscript(:final steps):
+            reply.steps = steps;
+        }
         notifyListeners();
       },
       onDone: () {
@@ -296,6 +314,10 @@ class ConversationStore extends ChangeNotifier {
     final reply = _reply, started = _replyStartedAt;
     if (reply != null && started != null && reply.text.trim().isNotEmpty) {
       reply.responseTime = DateTime.now().difference(started);
+    }
+    // Stopped or cut mid-tool: nothing is running any more.
+    for (final s in reply?.steps ?? const <ReplyStep>[]) {
+      if (s.status == StepStatus.running) s.status = StepStatus.done;
     }
     _reply = null;
     _replyStartedAt = null;

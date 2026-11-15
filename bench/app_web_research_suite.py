@@ -251,9 +251,16 @@ def main():
     try:
         if a.soul_hint:
             SOUL.write_text(SOUL.read_text().rstrip("\n") + "\n\n" + SOUL_HINT + "\n")
+        todo, done, t0 = len(a.levels.split(",")) * a.runs * len(selected), 0, time.time()
         for level in a.levels.split(","):
             for run in range(1, a.runs + 1):
                 for c in selected:
+                    if done:  # thanh tiến độ ra stderr (CLAUDE.md: việc chạy nền quá 15 phút)
+                        left = (time.time() - t0) / done * (todo - done) / 60
+                        bar = "#" * (10 * done // todo)
+                        print(f"\r[{bar:-<10}] {100 * done // todo}% {done}/{todo} · còn ~{left:.0f} phút ",
+                              end="", file=sys.stderr, flush=True)
+                    done += 1
                     sid, ans, dt, err, total = None, "", 0.0, "", 0.0
                     for prompt in c.turns:
                         sid, ans, dt, err = chat(prompt, level, sid=sid)
