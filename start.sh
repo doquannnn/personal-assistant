@@ -138,7 +138,7 @@ else
   esac
 fi
 
-say "Bật container: llm, agent, llm-proxy, web, watch, searxng, research, google-tasks, qdrant, ollama${PROFILES:+, tunnel}…"
+say "Bật container: llm, agent, llm-proxy, web, watch, searxng, research, google-tasks, google, qdrant, ollama${PROFILES:+, tunnel}…"
 dc up -d --remove-orphans || die "Không bật được container (xem ./dc logs)"
 systemctl --user start "$DEPLOY_TIMER" 2>/dev/null \
   || warn "Không bật được $DEPLOY_TIMER — bản web sẽ không tự cập nhật (chạy infra/install.sh)."
@@ -148,7 +148,7 @@ systemctl --user start "$DEPLOY_TIMER" 2>/dev/null \
 #    restart khi container tự chết, không khi bị dừng chủ động;
 #  - cổng :8080 không kết nối được 2 lần liền trong khi llm-proxy vẫn "running" → proxy mất
 #    network namespace (agent bị tạo lại) → tạo lại proxy.
-SERVICES=(llm agent llm-proxy web watch searxng research google-tasks qdrant ollama)
+SERVICES=(llm agent llm-proxy web watch searxng research google-tasks google qdrant ollama)
 (( ${#PROFILES[@]} )) && SERVICES+=(tunnel)
 supervise() {
   local misses=0 svc state

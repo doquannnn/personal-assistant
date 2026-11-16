@@ -63,7 +63,7 @@ Chỉ một profile Hermes (default, `~/.hermes`); không có bản dev/preview.
 
 - Compose 2.40.3, luôn gọi qua `../dc` (thêm `--env-file versions.env`, `PA_UID/PA_GID`).
 - `compose.yaml`: `llm`, `agent`, `llm-proxy` (chung network namespace với `agent`), `llm-warmup`,
-  `web`, `watch` (canh lỗi, `pa-watch.py`), `searxng` (tìm kiếm web, không publish cổng), `research` + `google-tasks` (MCP server, chung namespace với `agent`), `qdrant` + `ollama` (mem0, không publish cổng), `tunnel` (profile `tunnel`), công cụ `flutter` / `python` (profile `tools`). Dockerfile ở `docker/`.
+  `web`, `watch` (canh lỗi, `pa-watch.py`), `searxng` (tìm kiếm web, không publish cổng), `research` + `google-tasks` + `google` (MCP server, chung namespace với `agent`), `qdrant` + `ollama` (mem0, không publish cổng), `tunnel` (profile `tunnel`), công cụ `flutter` / `python` (profile `tools`). Dockerfile ở `docker/`.
 - `../start.sh` chạy cả stack (Ctrl+C = `down`). systemd chỉ còn `pa-deploy.timer`, `pa-backup.timer`.
   Thử thay đổi hạ tầng bằng project khác (`./dc -p pa-test ...` + cổng `PA_*_PORT` khác) để không tranh cổng với bản thật.
 - `llm-proxy` chung network namespace với `agent`: tạo lại agent thì luôn kèm proxy
@@ -119,6 +119,14 @@ Chỉ một profile Hermes (default, `~/.hermes`); không có bản dev/preview.
 - `PA_GTASKS_MOCK=1` (qua `./dc`): entry `scripts/serve-mock.ts`, Google giả trong RAM; restart = rỗng.
 - Google Tasks chỉ lưu ngày (giờ bị bỏ), không lặp lại/ưu tiên: ghi vào notes. Test: `node test/e2e.ts` trong image
   (cần `data/reminders.md`, gitignore). Qua model: `bench/app_google_tasks_suite.py --mock|--real`.
+
+## Gmail + Calendar (`mcp_servers/google/`, service `google`)
+
+- MCP server Python (gói `mcp` 2.x như research), Streamable HTTP ở `127.0.0.1:8740/mcp` trong namespace của `agent`.
+  Gọi thẳng REST (`google_api.py`, stdlib). Tool phía model: `mcp__google__gmail_search`, `mcp__google__calendar_create_event`…
+- Token: `~/.config/personal-assistant/google/token.json` (mount `/data:ro`), do `infra/google-auth.py` ghi; giờ theo `TZ`
+  (`PA_TZ`, mặc định Asia/Ho_Chi_Minh). MCP hosted của Google cần Workspace Developer Preview, đừng chuyển lại.
+- Sửa code: `cd mcp_servers/google && python3 -m unittest`, rồi `./dc build google && ./dc up -d google`.
 
 ## mem0 (`mem0.sh`, `mem0-patch-queue.py`, `mem0-patch-instructions.py`, `mem0-instructions.txt`)
 

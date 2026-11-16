@@ -7,6 +7,7 @@
 #   watch (:8710, chỉ nội bộ): web gửi /_report tới; canary đi vào qua tunnel như iPhone.
 #   research (:8720, chung namespace với agent): MCP server tra cứu web, gọi searxng + llm-proxy.
 #   google-tasks (:8730, chung namespace với agent): MCP server Google Tasks (list + nhắc nhở).
+#   google (:8740, chung namespace với agent): MCP server Gmail + Google Calendar.
 #   searxng (:8080, chỉ nội bộ): máy tìm kiếm cho tool tra cứu web, trả JSON; không publish cổng.
 #   qdrant (:6333) + ollama (:11434, bge-m3) chỉ nội bộ: bộ nhớ dài hạn mem0 (plugin trong agent);
 #   mem0 tách sự thật qua llm-proxy /bg (tắt suy nghĩ, chờ chat rảnh). Cài plugin: infra/mem0.sh.
@@ -319,6 +320,28 @@ services:
       GOOGLE_TOKEN_FILE: /conf/token.json
     volumes:
       - ${PA_GTASKS_DIR}:/conf
+
+  # --- MCP server Gmail + Google Calendar (mcp_servers/google): gọi thẳng REST API của Google.
+  #     Chung network namespace với agent như research: Hermes gọi 127.0.0.1:8740/mcp, không
+  #     publish cổng. Đăng nhập: infra/google-auth.py ghi credentials.json + token.json vào
+  #     ~/.config/personal-assistant/google/ (mount chỉ đọc; server tự đọc lại khi token đổi). ---
+  google:
+    image: pa-google:py${PYTHON_VERSION}-uv${UV_VERSION}
+    build:
+      <<: *python-build
+      target: google
+    init: true
+    network_mode: service:agent
+    depends_on:
+      agent:
+        condition: service_started
+        restart: true
+    environment:
+      TZ: ${PA_TZ:-Asia/Ho_Chi_Minh}
+    volumes:
+      - ${HOME}/.config/personal-assistant/google:/data:ro
+    restart: unless-stopped
+    logging: *logging
 
   # --- ngrok: chỉ bật khi đã cấu hình (./dc --profile tunnel up). ---
   tunnel:
