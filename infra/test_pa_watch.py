@@ -257,6 +257,22 @@ class Digest(unittest.TestCase):
         self.assertEqual(asked, 3)
         self.assertEqual([(q, why) for _, q, why in bad], [("b", "không có câu trả lời"), ("c", "failed_turn")])
 
+    def test_speed_line(self):
+        self.assertIsNone(w.speed_line([{"t": 1, "kind": "bg", "ttfb": 3.0, "prefill": 8000}]))
+        turns = [{"t": 1, "kind": "agent", "ttfb": 0.4, "prefill": 40, "cached": 10600},
+                 {"t": 2, "kind": "agent", "ttfb": 0.6, "prefill": 60, "cached": 10700},
+                 {"t": 3, "kind": "agent", "ttfb": 31.0, "prefill": 10600, "cached": 0},
+                 {"t": 4, "kind": "agent", "ttfb": None, "prefill": None}]
+        line = w.speed_line(turns)
+        self.assertIn("4 lượt gọi model", line)
+        self.assertIn("p50 0.6 s", line)
+        self.assertIn("1 lượt lạnh", line)
+        self.assertIn("10600 token", line)
+        self.assertNotIn("lạnh", w.speed_line(turns[:2]))
+
+    def test_fetch_turns_unreachable(self):
+        self.assertEqual(w.fetch_turns(0, base="http://127.0.0.1:9"), [])
+
     def test_errors_log(self):
         with tempfile.NamedTemporaryFile("w", delete=False, suffix=".log") as f:
             f.write("2020-01-01 00:00:00,1 ERROR old.logger: x\n"

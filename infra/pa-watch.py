@@ -249,6 +249,34 @@ def fetch_ctx(session, bind=False, base=None):
         return 502, b""
 
 
+COLD_PREFILL = 2000  # tokens re-evaluated on an agent call: the cached prompt prefix was lost
+
+
+def fetch_turns(since, base=None):
+    """llm-proxy's per-call log since `since` (GET /_stats); [] when it cannot be read."""
+    try:
+        with urllib.request.urlopen(f"{base or PROXY}/_stats?since={since:.0f}", timeout=5) as r:
+            return json.loads(r.read()).get("turns") or []
+    except (OSError, ValueError, AttributeError):
+        return []
+
+
+def speed_line(turns):
+    """Digest line about model latency, or None without agent calls."""
+    agent = [t for t in turns if t.get("kind") == "agent"]
+    waits = [t["ttfb"] for t in agent if isinstance(t.get("ttfb"), (int, float))]
+    if not waits:
+        return None
+    cold = [t for t in agent if (t.get("prefill") or 0) > COLD_PREFILL]
+    line = (f"• Tốc độ: {len(agent)} lượt gọi model, chờ chữ đầu p50 {_pct(waits, .5):.1f} s, "
+            f"p90 {_pct(waits, .9):.1f} s")
+    if cold:
+        worst = max(cold, key=lambda t: t["prefill"])
+        line += (f"; {len(cold)} lượt lạnh (tính lại > {COLD_PREFILL} token, nặng nhất "
+                 f"{worst['prefill']} token lúc {dt.datetime.fromtimestamp(worst['t']):%H:%M})")
+    return line
+
+
 def make_handler(alerter, keys, mem_root=None):
     class Handler(BaseHTTPRequestHandler):
         def log_message(self, *a):
@@ -583,6 +611,9 @@ def digest(since=None):
         wrong = wrong or bool(fails)
         lines.append(f"• Canary: {len(runs) - len(fails)}/{len(runs)} lượt ổn"
                      + (f", p50 {_pct(secs, .5)} s, p95 {_pct(secs, .95)} s" if secs else ""))
+    speed = speed_line(fetch_turns(since))
+    if speed:
+        lines.append(speed)
     head = "🟠 Báo cáo 24 h: có vấn đề" if wrong else "🟢 Báo cáo 24 h: không có lỗi"
     return wrong, "\n".join([head, *lines])
 

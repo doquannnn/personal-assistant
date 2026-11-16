@@ -45,7 +45,9 @@ an extraction run in the middle of a conversation queues the user behind an ~8K-
 and evicts the conversation's prompt cache (bench/RESULTS.md, "Bộ khó").
 
 Everything else passes through untouched (streaming included). One log line per chat
-request: effort seen, what was applied, time to first byte and total.
+request: effort seen, what was applied, time to first byte and total, and `prefill=N cached=M`
+(tokens llama-server evaluated / reused from its prompt cache; a big prefill on an agent turn is
+a cold turn). GET /_stats?since=<unix time> returns the same per call, for pa-watch's digest.
 
 Stdlib only. Env: PA_PROXY_HOST (127.0.0.1), PA_PROXY_PORT (8080), PA_UPSTREAM (127.0.0.1:8090), the budgets
 above, PA_DRY (0 = off), PA_INJECT_TIME (1), PA_BG_IDLE (20), PA_BG_MAX_WAIT (300), PA_PROXY_DUMP (debug: write last
@@ -313,6 +315,44 @@ def context_used(timings, usage):
     return None
 
 
+def prefill_of(timings):
+    """(prompt_n, cache_n) of a call: tokens llama-server had to evaluate vs. reused from its
+    prompt cache. A large prompt_n on an agent turn = the cached prefix was lost (cold turn)."""
+    if not isinstance(timings, dict):
+        return None
+    try:
+        return int(timings.get("prompt_n", 0)), int(timings.get("cache_n", 0))
+    except (TypeError, ValueError):
+        return None
+
+
+class TurnLog:
+    """Last `keep` chat calls (time, kind, seconds to first byte, prefill, cached), for
+    GET /_stats?since=<unix time>: pa-watch's daily digest reads it. In memory only."""
+
+    def __init__(self, keep=5000, clock=time.time):
+        self._lock = threading.Lock()
+        self._rows = []
+        self._keep = keep
+        self._clock = clock
+
+    def add(self, kind, ttfb, prefill):
+        row = {"t": round(self._clock(), 1), "kind": kind,
+               "ttfb": None if ttfb is None else round(ttfb, 2),
+               "prefill": prefill[0] if prefill else None,
+               "cached": prefill[1] if prefill else None}
+        with self._lock:
+            self._rows.append(row)
+            del self._rows[:-self._keep]
+
+    def since(self, t):
+        with self._lock:
+            return [r for r in self._rows if r["t"] >= t]
+
+
+TURNS = TurnLog()
+
+
 class ContextLog:
     """Last context size per conversation id, bounded."""
 
@@ -433,9 +473,23 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
+    def _stats(self):
+        try:
+            since = float(self.path.partition("?since=")[2] or 0)
+        except ValueError:
+            since = 0.0
+        body = json.dumps({"turns": TURNS.since(since)}).encode()
+        self.send_response(200)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
     def _proxy(self):
         if self.command == "GET" and self.path.startswith("/_ctx/"):
             return self._ctx()
+        if self.command == "GET" and self.path.startswith("/_stats"):
+            return self._stats()
         t0 = time.time()
         background = self.path.startswith(BG_PREFIX)
         if background:
@@ -513,7 +567,7 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         first = None
         looped = False
-        whole = b"" if session and not watch else None  # non-streamed reply, for its timings
+        whole = b"" if note and not watch else None  # non-streamed reply, for its timings
         try:
             while True:
                 chunk = resp.read1(65536)
@@ -541,19 +595,25 @@ class Handler(BaseHTTPRequestHandler):
         finally:
             conn.close()
         used = None
-        if session and resp.status == 200:
+        timings = usage = None
+        if note and resp.status == 200:
             if watch:
-                used = context_used(watch.timings, watch.usage)
+                timings, usage = watch.timings, watch.usage
             elif whole:
                 try:
                     d = json.loads(whole)
-                    used = context_used(d.get("timings"), d.get("usage"))
+                    timings, usage = d.get("timings"), d.get("usage")
                 except (ValueError, AttributeError):
                     pass
+        if session and resp.status == 200:
+            used = context_used(timings, usage)
             CTX.record(session, used)
         if note:
             ttfb = f"{(first - t0):.2f}s" if first else "-"
+            prefill = prefill_of(timings)
+            TURNS.add(note.split()[0], (first - t0) if first else None, prefill)
             log(f"{note} status={resp.status} ttfb={ttfb} total={time.time() - t0:.2f}s"
+                + (f" prefill={prefill[0]} cached={prefill[1]}" if prefill else "")
                 + (f" {watch.summary()}" if watch else "") + (" LOOP-CUT" if looped else "")
                 + (f" ctx={session}:{used}" if session else ""))
 

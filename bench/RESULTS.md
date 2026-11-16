@@ -731,3 +731,28 @@ Log: `runs/20261116-memprov-hard-userfacts{,-b}.{jsonl,log}`.
   Con số "36/36" ở các mục trên là của 2 lượt ngày 15/11.
 - Chưa sửa: mẫu chấm của `dog-own` và `tuan-danang` quá chặt; mem0 không ghi thứ tự thời gian khi một
   giá trị đổi 2 lần.
+
+## Mốc trước khi refactor: RAM từng container + độ dài prefix (2026-11-16)
+
+`docker stats --no-stream` khi stack chạy bình thường (28 GiB RAM, iGPU dùng chung RAM), để so sau
+mỗi bước refactor (bỏ Ollama, gộp MCP server):
+
+| Thành phần | RAM | Ghi chú |
+|---|---:|---|
+| GPU (`GPUActive`, model + KV 64K) | 13,8 GiB | `--fit-target 3072` |
+| `llm` (llama-server, phần CPU) | 4,27 GiB | cache prompt 2 GiB + mmproj + expert MoE |
+| `ollama` (bge-m3 F16) | 1,34 GiB | image 8,5 GB |
+| `agent` (Hermes) | 450 MiB | |
+| `searxng` | 104 MiB | |
+| `qdrant` | 99 MiB | |
+| `research` / `google` / `google-tasks` | 57 / 56 / 50 MiB | |
+| `watch` / `llm-proxy` / `web` / `tunnel` | 23 / 16 / 16 / 13 MiB | |
+| **Tổng container** | **~6,5 GiB** | |
+
+Prefix (system prompt + tool) sau warmup: **10 628 token** (`ctx=` trong log `llm-proxy`), lượt lạnh
+`ttfb=31,2 s` (~340 token/s). Lúc đo 11/11 prefix là ~5,5K: mỗi MCP server thêm vào làm nó dài ra.
+
+Từ bản này `llm-proxy` ghi `prefill=<token phải tính lại> cached=<token lấy từ cache>` ở mỗi lượt và
+trả cùng số liệu ở `GET /_stats?since=`; báo cáo 24 h của `pa-watch` có thêm dòng "Tốc độ" (p50/p90
+chờ chữ đầu, số lượt lạnh > 2000 token). `bench/latency.py` chưa chạy lại ở mốc này (nó chiếm slot
+của stack đang dùng); số chờ chữ đầu thật sẽ lấy từ dòng "Tốc độ" sau vài ngày dùng.

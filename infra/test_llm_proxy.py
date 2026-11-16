@@ -1,7 +1,12 @@
 """Context gauge bookkeeping and AUTO classify in llm-proxy.py (python3 -m unittest test_llm_proxy)."""
 import importlib.util
+import json
 import pathlib
+import threading
+import time
 import unittest
+import urllib.request
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 _spec = importlib.util.spec_from_file_location(
     "llm_proxy", pathlib.Path(__file__).with_name("llm-proxy.py"))
@@ -14,6 +19,76 @@ class ContextUsed(unittest.TestCase):
         self.assertEqual(p.context_used({"cache_n": 100, "prompt_n": 5, "predicted_n": 7}, None), 112)
         self.assertEqual(p.context_used(None, {"total_tokens": 9}), 9)
         self.assertIsNone(p.context_used(None, None))
+
+
+class Turns(unittest.TestCase):
+    def test_prefill_of(self):
+        self.assertEqual(p.prefill_of({"prompt_n": 40, "cache_n": 10000}), (40, 10000))
+        self.assertIsNone(p.prefill_of(None))
+        self.assertIsNone(p.prefill_of({"prompt_n": "x"}))
+
+    def test_log_bounded_and_filtered(self):
+        now = [100.0]
+        log = p.TurnLog(keep=2, clock=lambda: now[0])
+        log.add("agent", 0.5, (40, 10000))
+        now[0] = 200.0
+        log.add("bg", None, None)
+        now[0] = 300.0
+        log.add("agent", 31.2, (10600, 0))
+        rows = log.since(0)
+        self.assertEqual([r["t"] for r in rows], [200.0, 300.0])           # oldest dropped
+        self.assertEqual(log.since(250), [{"t": 300.0, "kind": "agent", "ttfb": 31.2,
+                                           "prefill": 10600, "cached": 0}])
+        self.assertIsNone(rows[0]["prefill"])
+
+
+class StatsEndToEnd(unittest.TestCase):
+    """A streamed agent call through the real handler against a fake llama-server."""
+
+    def test_call_is_logged_with_prefill(self):
+        sse = (b'data: {"choices":[{"index":0,"delta":{"content":"hi"}}]}\n\n'
+               b'data: {"choices":[{"index":0,"delta":{},"finish_reason":"stop"}],'
+               b'"timings":{"cache_n":10000,"prompt_n":42,"predicted_n":3}}\n\n'
+               b'data: [DONE]\n\n')
+
+        class Upstream(BaseHTTPRequestHandler):
+            def log_message(self, *a):
+                pass
+
+            def do_POST(self):
+                self.rfile.read(int(self.headers.get("Content-Length") or 0))
+                self.send_response(200)
+                self.send_header("Content-Type", "text/event-stream")
+                self.send_header("Content-Length", str(len(sse)))
+                self.end_headers()
+                self.wfile.write(sse)
+
+        up = ThreadingHTTPServer(("127.0.0.1", 0), Upstream)
+        px = ThreadingHTTPServer(("127.0.0.1", 0), p.Handler)
+        old = p.UP_HOST, p.UP_PORT, p.TURNS
+        p.UP_HOST, p.UP_PORT, p.TURNS = "127.0.0.1", str(up.server_address[1]), p.TurnLog()
+        for srv in (up, px):
+            threading.Thread(target=srv.serve_forever, daemon=True).start()
+        try:
+            base = f"http://127.0.0.1:{px.server_address[1]}"
+            body = json.dumps({"stream": True, "tools": [{"type": "function"}],
+                               "messages": [{"role": "user", "content": "chào"}]}).encode()
+            req = urllib.request.Request(base + "/v1/chat/completions", data=body,
+                                         headers={"Content-Type": "application/json",
+                                                  p.SESSION_HEADER: "gwk_x"})
+            with urllib.request.urlopen(req, timeout=5) as r:
+                self.assertIn(b'"content":"hi"', r.read())
+            with urllib.request.urlopen(base + "/_stats?since=0", timeout=5) as r:
+                turns = json.loads(r.read())["turns"]
+            self.assertEqual(len(turns), 1)
+            self.assertEqual((turns[0]["kind"], turns[0]["prefill"], turns[0]["cached"]),
+                             ("agent", 42, 10000))
+            self.assertIsNotNone(turns[0]["ttfb"])
+            with urllib.request.urlopen(base + f"/_stats?since={time.time() + 60}", timeout=5) as r:
+                self.assertEqual(json.loads(r.read())["turns"], [])
+        finally:
+            px.shutdown(); up.shutdown(); px.server_close(); up.server_close()
+            p.UP_HOST, p.UP_PORT, p.TURNS = old
 
 
 class Binding(unittest.TestCase):
