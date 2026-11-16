@@ -12,14 +12,18 @@
 #   2b. nâng timeout client LLM của plugin 120 s -> 900 s (request /bg chờ chat rảnh)
 #   2c. vá _backend.py bằng infra/mem0-patch-instructions.py: đưa oss.custom_instructions xuống mem0
 #   2d. vá __init__.py bằng infra/mem0-patch-toggle.py: nút bật/tắt bộ nhớ theo hội thoại của app
-#   3. thêm `ollama`, `qdrant-client` vào pyproject của plugin (Hermes dựng venv của plugin từ đó)
+#   3. thêm `qdrant-client` vào pyproject của plugin (Hermes dựng venv của plugin từ đó)
 #   4. mem0.json nếu chưa có: LLM = llm-proxy /bg (tắt suy nghĩ, chờ chat rảnh), embedding =
-#      ollama bge-m3, vector store = qdrant
+#      service embed (llama-server bge-m3, API kiểu OpenAI), vector store = qdrant
+#   4a. oss.embedder trong mem0.json luôn trỏ về service embed (bản cũ dùng ollama: tự đổi; vector
+#      cũ dùng tiếp được, cùng model bge-m3, đo cosine >= 0,999 giữa bản F16 của Ollama và Q8_0)
 #   4b. oss.custom_instructions trong mem0.json = infra/mem0-instructions.txt (chỉ lưu sự thật về
 #      người dùng, không lưu thứ trợ lý tra cứu / giải thích). File rỗng = bỏ khoá. Đây là khoá duy
 #      nhất script ghi đè trong mem0.json: sửa luật thì sửa file trong repo, không sửa mem0.json.
 #   5. memory.provider: mem0 trong config.yaml nếu đang trống; `plugins enable mem0`
-#   6. kéo model embedding vào ollama nếu chưa có
+#   6. file model embedding (MEM0_EMBED_MODEL) trong ~/.local/share/personal-assistant/mem0/models:
+#      chưa có thì lượng tử hoá Q8_0 từ bản F16 Ollama đã tải trước đây (vài giây, không cần mạng),
+#      không có bản đó thì tải từ Hugging Face (ggml-org, ~635 MB, một lần)
 # Kết quả đo: bench/RESULTS.md (bộ khó 36/36, bộ nhớ có sẵn 20/36).
 set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -32,6 +36,10 @@ P="$H/plugins/mem0"
 ver() { sed -n "s/^$1=//p" "$ROOT/versions.env"; }
 WANT="$(ver HERMES_MEM0_PLUGIN)"
 EMBED="$(ver MEM0_EMBED_MODEL)"
+MEM0_DIR="${PA_MEM0_DIR:-$HOME/.local/share/personal-assistant/mem0}"   # như ./dc
+# embedding_dims phải có: plugin so nó với số chiều của collection qdrant; mem0 gửi kèm
+# `dimensions` trong request, llama-server chấp nhận (đã thử với b12207).
+EMBEDDER='{"provider": "openai", "config": {"model": "bge-m3", "api_key": "local", "openai_base_url": "http://embed:8091/v1", "embedding_dims": 1024}}'
 hermes() { "$ROOT/dc" run --rm --no-deps -T agent "$@" 9>&-; }
 changed=0   # phải dựng lại venv của plugin (plugins enable)
 reload=0    # agent đang chạy phải khởi động lại mới nhận (mã plugin / mem0.json đổi)
@@ -74,14 +82,13 @@ esac
 python3 - "$P/pyproject.toml" <<'PY' && changed=1 || true
 import pathlib, sys
 p = pathlib.Path(sys.argv[1]); s = p.read_text()
-add = [d for name, d in (("ollama", '"ollama"'), ("qdrant-client", '"qdrant-client>=1.9,<2"'))
-       if f'"{name}' not in s]
+add = [d for name, d in (("qdrant-client", '"qdrant-client>=1.9,<2"'),) if f'"{name}' not in s]
 if not add:
     sys.exit(1)
 anchor = '    "httpx>=0.27,<1",\n'
 if anchor not in s:
     sys.exit("pyproject của plugin mem0 khác bản 1.3.0")
-p.write_text(s.replace(anchor, anchor + "    # pa (infra/mem0.sh): OSS với embedder Ollama + Qdrant server\n"
+p.write_text(s.replace(anchor, anchor + "    # pa (infra/mem0.sh): OSS với Qdrant server\n"
                        + "".join(f"    {d},\n" for d in add), 1))
 PY
 
@@ -95,7 +102,7 @@ if [[ ! -f "$H/mem0.json" ]]; then
   "sync_max_chars": 6000,
   "oss": {
     "llm": {"provider": "openai", "config": {"model": "local-model", "api_key": "local", "openai_base_url": "http://127.0.0.1:8080/bg/v1", "temperature": 0.1, "max_tokens": 2000}},
-    "embedder": {"provider": "ollama", "config": {"model": "$EMBED", "ollama_base_url": "http://ollama:11434", "embedding_dims": 1024}},
+    "embedder": $EMBEDDER,
     "vector_store": {"provider": "qdrant", "config": {"host": "qdrant", "port": 6333, "collection_name": "hermes"}}
   }
 }
@@ -103,6 +110,18 @@ EOF
   chmod 600 "$H/mem0.json"
   changed=1
 fi
+
+# Embedder: luôn là service embed (mem0.json tạo bởi bản cũ còn trỏ ollama).
+python3 - "$H/mem0.json" "$EMBEDDER" <<'PY' && reload=1 || true
+import json, pathlib, sys
+p = pathlib.Path(sys.argv[1]); cfg = json.loads(p.read_text())
+want = json.loads(sys.argv[2])
+oss = cfg.setdefault("oss", {})
+if oss.get("embedder") == want:
+    sys.exit(1)
+oss["embedder"] = want
+p.write_text(json.dumps(cfg, indent=2, ensure_ascii=False) + "\n")
+PY
 
 # Luật tách sự thật: mem0.json theo file trong repo (so nội dung, giống thì không ghi).
 python3 - "$H/mem0.json" "$ROOT/infra/mem0-instructions.txt" <<'PY' && reload=1 || true
@@ -142,11 +161,25 @@ if (( changed )); then
   hermes plugins enable mem0 >/dev/null || die "mem0: plugins enable lỗi"
 fi
 
-"$ROOT/dc" up -d ollama qdrant >/dev/null 9>&- || die "mem0: không bật được ollama/qdrant"
-for _ in $(seq 30); do "$ROOT/dc" exec -T ollama ollama list >/dev/null 2>&1 && break; sleep 1; done
-if ! "$ROOT/dc" exec -T ollama ollama list 2>/dev/null | grep -q "^${EMBED}\b"; then
-  say "mem0: tải model embedding $EMBED (~1.2 GB, một lần)…"
-  "$ROOT/dc" exec -T ollama ollama pull "$EMBED" >/dev/null 9>&- || die "mem0: tải $EMBED lỗi"
+# File model embedding cho service embed.
+MODEL="$MEM0_DIR/models/$EMBED"
+if [[ ! -s "$MODEL" ]]; then
+  mkdir -p "$MEM0_DIR/models"
+  # Bản F16 Ollama đã tải (blob lớn nhất trong kho của nó) → Q8_0 bằng llama-quantize của image pa-llm.
+  OLD="$(find "$MEM0_DIR/ollama/models/blobs" -type f -size +500M -printf '%s %p\n' 2>/dev/null | sort -rn | head -1 | cut -d' ' -f2-)"
+  if [[ -n "$OLD" ]]; then
+    say "mem0: tạo $EMBED từ bản bge-m3 F16 đã có (vài giây)…"
+    "$ROOT/dc" run --rm --no-deps -T --entrypoint /opt/llama/llama-quantize \
+        -v "$OLD:/in.gguf:ro" -v "$MEM0_DIR/models:/out" embed /in.gguf "/out/$EMBED.part" Q8_0 4 >/dev/null 2>&1 9>&- \
+      || warn "mem0: lượng tử hoá lỗi — chuyển sang tải"
+  fi
+  if [[ ! -s "$MODEL.part" ]]; then
+    say "mem0: tải model embedding $EMBED (~635 MB, một lần)…"
+    curl -fL --progress-bar -o "$MODEL.part" \
+        "https://huggingface.co/ggml-org/bge-m3-Q8_0-GGUF/resolve/main/bge-m3-q8_0.gguf" \
+      || { rm -f "$MODEL.part"; die "mem0: tải $EMBED lỗi"; }
+  fi
+  mv "$MODEL.part" "$MODEL"
 fi
 ok "mem0 sẵn sàng (plugin $HAVE, embedding $EMBED)"
 if (( changed || reload )) && [[ -n "$("$ROOT/dc" ps -q --status running agent 2>/dev/null)" ]]; then

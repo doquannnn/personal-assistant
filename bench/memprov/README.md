@@ -21,6 +21,9 @@ bench/memprov/report.py bench/runs/20261113-memprov.jsonl
 bench/memprov/dcb down                         # tắt toàn bộ container của bench
 ```
 
+Stack chính từ 16/11 embedding bằng llama-server (service `embed`, cùng model bge-m3); bench này vẫn
+dùng Ollama riêng (image ghim trong `compose.yaml` ở đây) để so được với các lần chạy cũ.
+
 Dữ liệu (home, Qdrant, Supermemory, Ollama) nằm ở `~/.local/share/pa-membench`. Xoá thư mục đó là
 xoá sạch.
 

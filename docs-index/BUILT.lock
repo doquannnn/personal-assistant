@@ -48,13 +48,6 @@
     "manifest": "57d359080331",
     "version": "3.39.13"
   },
-  "ollama": {
-    "commit": "d63b702609c4300a2ca07be2bdb0adb9834725e5",
-    "commit_date": "2026-11-07",
-    "files": 65,
-    "manifest": "75a92f8c8ac3",
-    "version": "0.40.16"
-  },
   "qdrant": {
     "commit": "95d89e51427f4217bf7b496e039ef0a069ebe342",
     "commit_date": "2026-11-13",
