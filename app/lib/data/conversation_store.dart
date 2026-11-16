@@ -134,6 +134,37 @@ class ConversationStore extends ChangeNotifier {
     }
     notifyListeners();
     refreshContext(c);
+    _refreshMemory(c);
+  }
+
+  /// Reads [c]'s memory switch from the server (another device may have
+  /// flipped it). Failures keep what the screen shows.
+  Future<void> _refreshMemory(Conversation c) async {
+    try {
+      final on = await _client.memoryEnabled(c);
+      if (on == null || on == c.memory) return;
+      c.memory = on;
+      notifyListeners();
+    } catch (_) {}
+  }
+
+  /// Turns long-term memory (mem0) on/off for [c] from now on. A conversation
+  /// not sent yet keeps it locally until its first message. Returns false
+  /// (and puts the switch back) when the server could not be told.
+  Future<bool> setMemory(Conversation c, bool on) async {
+    if (c.memory == on) return true;
+    c.memory = on;
+    notifyListeners();
+    if (!c.remote) return true;
+    try {
+      await _client.setMemory(c, on);
+      return true;
+    } on AuthRequired {
+      authError = true;
+    } catch (_) {}
+    c.memory = !on;
+    notifyListeners();
+    return false;
   }
 
   /// Re-reads how full [c]'s context is (after a turn, on open). Failures
@@ -205,6 +236,14 @@ class ConversationStore extends ChangeNotifier {
         if (e is AuthRequired) {
           authError = true;
           reply.text = 'API key không hợp lệ hoặc chưa nhập. Hãy nhập lại key.';
+          _finish();
+          return;
+        }
+        if (e is MemorySwitchFailed) {
+          // Created, but nothing sent: memory stays on there.
+          c.memory = true;
+          reply.text = 'Không tắt được bộ nhớ nên tin nhắn chưa được gửi. '
+              'Tắt lại bộ nhớ rồi gửi lại nhé.';
           _finish();
           return;
         }

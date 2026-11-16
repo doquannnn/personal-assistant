@@ -10,7 +10,7 @@ import '../../widgets/primitives.dart';
 import 'attach_menu.dart';
 import 'thinking_picker.dart';
 
-///       (Suy nghĩ · Tự động ▾)
+///       (Suy nghĩ · Tự động ▾) (bộ nhớ)
 /// [+]  ( [ảnh] [ảnh]          )  [mic | send | stop]
 ///      ( Hỏi bất cứ điều gì   )
 ///
@@ -30,6 +30,8 @@ class Composer extends StatelessWidget {
     required this.onVoice,
     required this.thinking,
     required this.onThinking,
+    this.memory = true,
+    this.onMemory,
   });
 
   final TextEditingController controller;
@@ -43,6 +45,9 @@ class Composer extends StatelessWidget {
   final VoidCallback onVoice;
   final ThinkingLevel thinking;
   final ValueChanged<ThinkingLevel> onThinking;
+  /// Long-term memory (mem0) for this conversation; no button without [onMemory].
+  final bool memory;
+  final VoidCallback? onMemory;
 
   static const _h = 52.0;
 
@@ -54,7 +59,16 @@ class Composer extends StatelessWidget {
       children: [
         Padding(
           padding: const EdgeInsets.only(left: _h + 10, bottom: 8),
-          child: ThinkingButton(level: thinking, onChanged: onThinking),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Flexible(child: ThinkingButton(level: thinking, onChanged: onThinking)),
+              if (onMemory case final toggle?) ...[
+                const SizedBox(width: 8),
+                MemoryButton(on: memory, onPressed: toggle),
+              ],
+            ],
+          ),
         ),
         _row(context),
       ],
@@ -256,4 +270,73 @@ class _Thumbnails extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Icon-only switch for long-term memory (mem0): a memory chip, struck
+/// through and muted when off.
+class MemoryButton extends StatelessWidget {
+  const MemoryButton({super.key, required this.on, required this.onPressed});
+  final bool on;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    final fg = on ? p.textPrimary : p.textFaint;
+    return Semantics(
+      button: true,
+      toggled: on,
+      label: on ? 'Bộ nhớ: bật' : 'Bộ nhớ: tắt',
+      excludeSemantics: true,
+      child: Tooltip(
+        message: on ? 'Bộ nhớ: bật' : 'Bộ nhớ: tắt',
+        child: Pressable(
+          onTap: onPressed,
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 160),
+            width: 32,
+            height: 32,
+            decoration: BoxDecoration(
+              color: p.surface,
+              shape: BoxShape.circle,
+              boxShadow: p.ring,
+            ),
+            child: Stack(
+              alignment: Alignment.center,
+              children: [
+                Icon(Icons.memory_rounded, size: 16, color: fg),
+                if (!on)
+                  CustomPaint(size: const Size(18, 18), painter: _Slash(fg, p.surface)),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Diagonal strike with a gap in the background colour, like the "off"
+/// variants of system icons.
+class _Slash extends CustomPainter {
+  _Slash(this.color, this.gap);
+  final Color color, gap;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final a = Offset(size.width * 0.12, size.height * 0.12);
+    final b = Offset(size.width * 0.88, size.height * 0.88);
+    canvas
+      ..drawLine(a, b, Paint()
+        ..color = gap
+        ..strokeWidth = 4
+        ..strokeCap = StrokeCap.round)
+      ..drawLine(a, b, Paint()
+        ..color = color
+        ..strokeWidth = 1.6
+        ..strokeCap = StrokeCap.round);
+  }
+
+  @override
+  bool shouldRepaint(_Slash old) => old.color != color || old.gap != gap;
 }

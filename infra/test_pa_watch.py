@@ -195,6 +195,50 @@ class CtxEndpoint(ReportEndpoint):
         self.assertEqual(self.fetched, [("pa_1", False), ("pa_1", True)])
 
 
+class MemEndpoint(CtxEndpoint):
+    """GET / PUT /_mem/<id>: the app's per-conversation mem0 switch, a flag file per id."""
+
+    def setUp(self):
+        super().setUp()
+        self._root = w.MEM0_OFF
+        w.MEM0_OFF = pathlib.Path(self.tmp.name) / "pa-mem0-off"
+
+    def tearDown(self):
+        w.MEM0_OFF = self._root
+        super().tearDown()
+
+    def put(self, path, body, key="main"):
+        h = {"Authorization": f"Bearer {key}", "Content-Type": "application/json"}
+        req = urllib.request.Request(self.url.replace("/_report", path), method="PUT",
+                                     data=body if isinstance(body, bytes) else json.dumps(body).encode(),
+                                     headers=h)
+        try:
+            with urllib.request.urlopen(req, timeout=5) as r:
+                return r.status, r.read()
+        except urllib.error.HTTPError as e:
+            e.close()
+            return e.code, b""
+
+    def test_default_on_then_off_then_on(self):
+        self.assertEqual(self.get("/_mem/pa_1"), (200, b'{"on": true}'))
+        self.assertEqual(self.put("/_mem/pa_1", {"on": False}), (200, b'{"on": false}'))
+        self.assertTrue((w.MEM0_OFF / "pa_1").is_file())
+        self.assertEqual(self.get("/_mem/pa_1"), (200, b'{"on": false}'))
+        self.assertEqual(self.get("/_mem/pa_2"), (200, b'{"on": true}'))
+        self.assertEqual(self.put("/_mem/pa_1", {"on": True}), (200, b'{"on": true}'))
+        self.assertFalse((w.MEM0_OFF / "pa_1").exists())
+        self.assertEqual(self.put("/_mem/pa_1", {"on": True})[0], 200)  # already on
+
+    def test_rejects(self):
+        self.assertEqual(self.get("/_mem/pa_1", key=None)[0], 401)
+        self.assertEqual(self.put("/_mem/pa_1", {"on": False}, key="nope")[0], 401)
+        self.assertEqual(self.put("/_mem/..", {"on": False})[0], 400)
+        self.assertEqual(self.put("/_mem/a%2F..", {"on": False})[0], 400)
+        self.assertEqual(self.put("/_mem/pa_1", {"on": "no"})[0], 400)
+        self.assertEqual(self.put("/_mem/pa_1", b"nope")[0], 400)
+        self.assertFalse(w.MEM0_OFF.exists())
+
+
 class Digest(unittest.TestCase):
     def test_unanswered_and_failed_turns(self):
         now = 10_000.0

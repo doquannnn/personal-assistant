@@ -147,6 +147,11 @@ Chỉ một profile Hermes (default, `~/.hermes`); không có bản dev/preview.
   `mem0/configs/prompts.py`). Ví dụ trong luật không lấy từ bench. Đổi luật xong: `infra/mem0.sh`,
   `./dc restart agent`, đo lại bộ khó (`BENCH_CASES=hard bench/memprov/suite.py -c hard-mem0-userfacts`)
   và `bench/app_web_research_suite.py --keep-mem0 -n 2`.
+- Nút bộ nhớ của app (icon cạnh "Suy nghĩ", theo từng hội thoại, hội thoại mới luôn bật): app →
+  `PUT /_mem/<id>` `{"on": bool}` → Caddy → `pa-watch.py` ghi/xoá file rỗng `~/.hermes/pa-mem0-off/<id>`
+  (thư mục do `./dc` tạo, mount rw vào `watch`). Plugin mem0 được `mem0-patch-toggle.py` vá: hội thoại
+  có cờ (hoặc hội thoại cha của nó sau khi nén, `parent_session_id` trong `state.db`) thì không recall,
+  không lưu, tool `mem0_*` trả lỗi. USER.md / MEMORY.md không liên quan. Test: `test_mem0_toggle.py`.
 - Bench chat với stack chính phải dọn mem0 sau khi chạy: dùng `bench/mem0_cleanup.py`.
 - llm-proxy `/bg/...`: tắt suy nghĩ + chờ chat rảnh (`PA_BG_IDLE`, `PA_BG_MAX_WAIT`); chat thường
   (POST chat/completions không có tiền tố) mới tính là "đang chat".

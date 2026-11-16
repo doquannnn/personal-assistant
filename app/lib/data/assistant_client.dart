@@ -34,6 +34,21 @@ abstract class AssistantClient {
   Future<ContextUsage?> contextUsage(Conversation conversation,
           {bool justAnswered = false}) async =>
       null;
+
+  /// Whether long-term memory (mem0) is on for a stored [conversation];
+  /// null when unknown.
+  Future<bool?> memoryEnabled(Conversation conversation) async => null;
+
+  /// Turns long-term memory on/off for a stored [conversation]. A new one
+  /// takes [Conversation.memory] along with its first message ([send]).
+  Future<void> setMemory(Conversation conversation, bool on) async {}
+}
+
+/// Turning memory off failed for a new conversation, so its first message
+/// was not sent (it would have been remembered).
+class MemorySwitchFailed implements Exception {
+  @override
+  String toString() => 'Không tắt được bộ nhớ';
 }
 
 class MockAssistantClient extends AssistantClient {
@@ -44,6 +59,18 @@ class MockAssistantClient extends AssistantClient {
 
   /// Photos of the last [send], for tests.
   List<ImageAttachment> lastImages = const [];
+
+  /// Memory switch per conversation id, as the server would keep it.
+  final memory = <String, bool>{};
+
+  /// Memory state of the conversation in the last [send], for tests.
+  bool? lastMemory;
+
+  @override
+  Future<bool?> memoryEnabled(Conversation conversation) async => memory[conversation.id] ?? true;
+
+  @override
+  Future<void> setMemory(Conversation conversation, bool on) async => memory[conversation.id] = on;
 
   @override
   Future<List<Conversation>> listConversations() async {
@@ -89,6 +116,8 @@ class MockAssistantClient extends AssistantClient {
       ThinkingLevel thinking = ThinkingLevel.fallback}) async* {
     lastThinking = thinking;
     lastImages = images;
+    if (!conversation.remote) memory[conversation.id] = conversation.memory;
+    lastMemory = memory[conversation.id];
     final t = text.toLowerCase();
     final search = images.isEmpty && (t.contains('thời tiết') || t.contains('tìm'));
     if (thinking != ThinkingLevel.off) {

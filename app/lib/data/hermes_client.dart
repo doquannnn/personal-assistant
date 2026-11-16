@@ -33,17 +33,22 @@ class HermesAssistantClient extends AssistantClient {
   HermesAssistantClient(this._local,
       {Uri? base,
       Uri? contextBase,
+      Uri? memoryBase,
       http.Client? httpClient,
       this.retryDelays = defaultRetryDelays,
       this.idleTimeout = const Duration(seconds: 45)})
       : _base = base ?? Uri.base.resolve('/api/'),
         _contextBase = contextBase ?? Uri.base.resolve('/_ctx/'),
+        _memoryBase = memoryBase ?? Uri.base.resolve('/_mem/'),
         _http = httpClient ?? http.Client();
 
   final LocalStore _local;
   final Uri _base;
   /// Caddy → infra/pa-watch.py → llm-proxy: same origin on every build.
   final Uri _contextBase;
+  /// Caddy → infra/pa-watch.py: per-conversation mem0 switch (flag file the
+  /// patched mem0 plugin reads, infra/mem0-patch-toggle.py).
+  final Uri _memoryBase;
   final http.Client _http;
 
   /// Waits between attempts when the server turns a message away before
@@ -187,6 +192,26 @@ class HermesAssistantClient extends AssistantClient {
     final res = await _http.delete(url, headers: _headers());
     if (res.statusCode == 404) return; // already gone (another device)
     _check(res.statusCode, res.body, url);
+    // Drop its "memory off" flag; a leftover is harmless, so errors are too.
+    if (!conversation.memory) unawaited(setMemory(conversation, true).catchError((_) {}));
+  }
+
+  Uri _memory(Conversation c) => _memoryBase.resolve(Uri.encodeComponent(c.id));
+
+  @override
+  Future<bool?> memoryEnabled(Conversation conversation) async {
+    if (!conversation.remote) return null;
+    final json = await _getJson(_memory(conversation));
+    final on = json['on'];
+    return on is bool ? on : null;
+  }
+
+  @override
+  Future<void> setMemory(Conversation conversation, bool on) async {
+    final url = _memory(conversation);
+    final res = await _http.put(url,
+        headers: _headers(json: true), body: jsonEncode({'on': on}));
+    _check(res.statusCode, res.body, url);
   }
 
   @override
@@ -291,7 +316,20 @@ class HermesAssistantClient extends AssistantClient {
   Stream<ReplyEvent> send(Conversation conversation, String text,
       {List<ImageAttachment> images = const [],
       ThinkingLevel thinking = ThinkingLevel.fallback}) async* {
-    if (!conversation.remote) await _create(conversation);
+    if (!conversation.remote) {
+      await _create(conversation);
+      // Memory turned off before the first message: off before the agent
+      // sees it, or the turn would be remembered.
+      if (!conversation.memory) {
+        try {
+          await setMemory(conversation, false);
+        } on AuthRequired {
+          rethrow;
+        } catch (_) {
+          throw MemorySwitchFailed();
+        }
+      }
+    }
 
     // Photos go inline as OpenAI-style content parts; Hermes hands them to the
     // model natively (config: model.supports_vision, llama-server --mmproj).
