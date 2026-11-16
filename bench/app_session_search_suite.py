@@ -46,6 +46,9 @@ import urllib.request
 import uuid
 from collections import Counter, defaultdict
 
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+from mem0_cleanup import mem0, mem0_cleanup  # noqa: E402
+
 BASE = "http://127.0.0.1:8642"
 KEY = (pathlib.Path.home() / ".config/personal-assistant/api_key").read_text().strip()
 HERMES = pathlib.Path.home() / ".hermes"
@@ -325,6 +328,7 @@ def main():
     shutil.copy2(SOUL, backup / "SOUL.md")
     jobs_before = jobs()
     signal.signal(signal.SIGTERM, lambda *_: sys.exit(143))
+    mem0_before = mem0()  # seed sessions and questions also reach the real mem0
     seed_sids = {}
 
     def restore_memory():
@@ -411,6 +415,7 @@ def main():
         restore_memory()
         drop_new_jobs()
         print("cleanup: seed sessions deleted, SOUL.md / USER.md / MEMORY.md restored", flush=True)
+        mem0_cleanup(mem0_before)
     for level in a.levels.split(","):
         t = stats[(level, "total")]
         if not t:
