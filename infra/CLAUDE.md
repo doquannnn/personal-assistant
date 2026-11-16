@@ -63,7 +63,7 @@ Chỉ một profile Hermes (default, `~/.hermes`); không có bản dev/preview.
 
 - Compose 2.40.3, luôn gọi qua `../dc` (thêm `--env-file versions.env`, `PA_UID/PA_GID`).
 - `compose.yaml`: `llm`, `agent`, `llm-proxy` (chung network namespace với `agent`), `llm-warmup`,
-  `web`, `watch` (canh lỗi, `pa-watch.py`), `searxng` (tìm kiếm web, không publish cổng), `qdrant` + `ollama` (mem0, không publish cổng), `tunnel` (profile `tunnel`), công cụ `flutter` / `python` (profile `tools`). Dockerfile ở `docker/`.
+  `web`, `watch` (canh lỗi, `pa-watch.py`), `searxng` (tìm kiếm web, không publish cổng), `research` + `google-tasks` (MCP server, chung namespace với `agent`), `qdrant` + `ollama` (mem0, không publish cổng), `tunnel` (profile `tunnel`), công cụ `flutter` / `python` (profile `tools`). Dockerfile ở `docker/`.
 - `../start.sh` chạy cả stack (Ctrl+C = `down`). systemd chỉ còn `pa-deploy.timer`, `pa-backup.timer`.
   Thử thay đổi hạ tầng bằng project khác (`./dc -p pa-test ...` + cổng `PA_*_PORT` khác) để không tranh cổng với bản thật.
 - `llm-proxy` chung network namespace với `agent`: tạo lại agent thì luôn kèm proxy
@@ -105,6 +105,20 @@ Chỉ một profile Hermes (default, `~/.hermes`); không có bản dev/preview.
   Chạy thử không qua Hermes: `./dc run --rm --no-deps -e PA_LLM=http://agent:8080 research python -u /app/mcp_servers/research/server.py "<câu hỏi>"`.
 - Thêm gói: `./dc run --rm python uv add --package research <gói>`. Log từng vòng: `./dc logs -f research`.
 - Bench: `bench/app_web_research_suite.py` (kết quả ở `bench/RESULTS-web-research.md`).
+
+## Google Tasks (`mcp_servers/google-tasks/`, service `google-tasks`, `google-tasks.sh`)
+
+- Node `NODE_VERSION` chạy thẳng `.ts` (type stripping, không build); `@modelcontextprotocol/sdk` 1.x + zod, khoá bằng
+  `package-lock.json` (`npm ci`). API SDK: `node_modules/@modelcontextprotocol/sdk/` trong image.
+- Streamable HTTP stateless ở `127.0.0.1:8730/mcp`, chung network namespace với `agent` (không publish, không token).
+  Hermes: `mcp_servers.gtasks` + toolset `mcp-gtasks`; tool phía model `mcp__gtasks__<tên>` (gạch ngang → gạch dưới).
+  Gateway tự nạp lại `mcp_servers` khi config.yaml đổi (~1 phút), không cần restart.
+- Đăng nhập: `~/.config/personal-assistant/google-tasks/` mount chỉ đọc. Server đọc token lúc khởi động;
+  `google-tasks.sh auth` (service `google-tasks-auth`, profile tools, `network_mode: host` cho callback loopback)
+  ghi token rồi `restart` server. Thiếu đăng nhập: server vẫn chạy, mỗi tool báo cách đăng nhập (không crash-loop).
+- `PA_GTASKS_MOCK=1` (qua `./dc`): entry `scripts/serve-mock.ts`, Google giả trong RAM; restart = rỗng.
+- Google Tasks chỉ lưu ngày (giờ bị bỏ), không lặp lại/ưu tiên: ghi vào notes. Test: `node test/e2e.ts` trong image
+  (cần `data/reminders.md`, gitignore). Qua model: `bench/app_google_tasks_suite.py --mock|--real`.
 
 ## mem0 (`mem0.sh`, `mem0-patch-queue.py`, `mem0-patch-instructions.py`, `mem0-instructions.txt`)
 

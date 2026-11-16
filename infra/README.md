@@ -37,6 +37,7 @@ chat (GET) nhưng gửi tin (POST) bị 403 → app báo "Không kết nối đ�
 Cấu hình riêng của máy (không commit) nằm ở `~/.config/personal-assistant/`:
 `api_key`, `web.env` (`PA_REPO=...`, install.sh tự ghi), `tunnel.env` (`NGROK_DOMAIN=...`, bạn điền) và
 `searxng.env` (`SEARXNG_SECRET=...`, `./dc` tự sinh lần đầu, quyền 600).
+`google-tasks/` (`credentials.json` + `token.json` của Google Tasks, quyền 600, mục 4e).
 `research.env` (`BRAVE_API_KEY=...`, tuỳ chọn, tự tạo, quyền 600): có thì tool tra cứu tìm bằng Brave Search
 API, chỉ gọi SearXNG khi Brave từ chối hoặc hết hạn mức (2.000 truy vấn/tháng ở gói miễn phí); không có thì chỉ
 dùng SearXNG. `PA_SEARCH=merge ./dc up -d research` để hỏi cả hai mỗi truy vấn.
@@ -186,6 +187,38 @@ Dữ liệu ở `~/.local/share/personal-assistant/watch/` (`PA_WATCH_DIR`). `~/
 - Tắt gửi Telegram khi thử: `PA_WATCH_DRY=1 ./dc up -d watch`.
 - Test: `python3 -m unittest discover -s infra -p 'test_*.py'`.
 
+## 4e. Google Tasks (list + nhắc nhở)
+
+Service `google-tasks` (`mcp_servers/google-tasks/`) là MCP server cho Hermes. Nó nghe ở `127.0.0.1:8730/mcp`
+trong network namespace của `agent` và không publish cổng. `./start.sh` bật nó cùng stack, Ctrl+C tắt cùng
+stack. Hermes: `mcp_servers.gtasks` + toolset `mcp-gtasks` trong `platform_toolsets.api_server`
+(`agent/hermes-config.example.yaml`), luật dùng tool ở `agent/SOUL.md`.
+
+Kết nối tài khoản Google, làm một lần, khoảng 5 phút. Bước này cần bạn đăng nhập Google Cloud Console nên
+phải tự làm:
+
+1. Vào <https://console.cloud.google.com/> và tạo project, vd `personal-mcp`.
+2. Vào **APIs & Services → Library** và bật **Google Tasks API**.
+3. Vào **Google Auth Platform → Audience**: chọn User type **External**. Ở **Test users**, thêm Gmail của bạn.
+4. Vào **Data Access → Add scope** và thêm `https://www.googleapis.com/auth/tasks`.
+5. Vào **Clients → Create client**, chọn loại **Desktop app**, rồi **Download JSON**. Lưu file thành
+   `~/.config/personal-assistant/google-tasks/credentials.json`. Đừng dán nội dung vào chat.
+6. Chạy `infra/google-tasks.sh auth`, mở link in ra **trong trình duyệt trên máy này** (callback về
+   `127.0.0.1`) rồi đồng ý quyền. Lệnh tạo `token.json` (quyền 600) và tự khởi động lại server nếu stack
+   đang chạy.
+
+App Google ở chế độ **Testing** thì refresh token hết hạn sau 7 ngày. Khi đó `./start.sh` cảnh báo và
+tool trả lời "Chưa kết nối…", bạn chạy lại `infra/google-tasks.sh auth`. Muốn token dùng lâu dài, bấm
+**Publish app** (In production). App cá nhân chưa xác minh chỉ hiện thêm cảnh báo "unverified" lúc đăng nhập.
+
+```bash
+infra/google-tasks.sh check                       # 0 = đã kết nối, 2 = cần đăng nhập lại, 3 = chưa có credentials.json
+./dc exec -T google-tasks node scripts/dump.ts    # mọi list/task (đọc qua MCP server)
+./dc logs -f google-tasks
+PA_GTASKS_MOCK=1 ./start.sh                       # thử khi chưa có tài khoản: Google Tasks giả trong RAM
+bench/app_google_tasks_suite.py --mock            # model local tạo list/nhắc nhở từ một export Apple Reminders
+```
+
 ## 5. Cài PWA trên iPhone
 
 1. Mở **Safari** (bắt buộc Safari) → vào `https://<tên>.ngrok-free.app`.
@@ -259,6 +292,7 @@ Cần Docker Engine + Compose và user thuộc nhóm `docker`. Dữ liệu ở `
 | `qdrant` | `qdrant/qdrant` (vector store của mem0) | — (chỉ `http://qdrant:6333` trong mạng compose) |
 | `ollama` | `ollama/ollama` (embedding bge-m3 cho mem0, CPU) | — (chỉ `http://ollama:11434`) |
 | `research` | `pa-research` (MCP server tra cứu web, `mcp_servers/research/`; chung network namespace với `agent`) | 8720 (chỉ trong namespace của `agent`, không publish) |
+| `google-tasks` | `pa-google-tasks` (MCP server Google Tasks, `mcp_servers/google-tasks/`; chung network namespace với `agent`) | 8730 (chỉ trong namespace của `agent`, không publish) |
 | `tunnel` | `ngrok/ngrok` | — |
 
 ```bash

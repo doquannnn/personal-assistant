@@ -10,3 +10,5 @@ bench/runs
 app/ios
 app/android
 app/linux
+**/node_modules
+mcp_servers/google-tasks/data
