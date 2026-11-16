@@ -9,7 +9,7 @@
 #   google-tasks (:8730, chung namespace với agent): MCP server Google Tasks (list + nhắc nhở).
 #   google (:8740, chung namespace với agent): MCP server Gmail + Google Calendar.
 #   searxng (:8080, chỉ nội bộ): máy tìm kiếm cho tool tra cứu web, trả JSON; không publish cổng.
-#   qdrant (:6333) + ollama (:11434, bge-m3) chỉ nội bộ: bộ nhớ dài hạn mem0 (plugin trong agent);
+#   qdrant (:6333) + embed (:8091, llama-server bge-m3 trên CPU) chỉ nội bộ: bộ nhớ dài hạn mem0 (plugin trong agent);
 #   mem0 tách sự thật qua llm-proxy /bg (tắt suy nghĩ, chờ chat rảnh). Cài plugin: infra/mem0.sh.
 #
 # Mọi cổng chỉ publish ra 127.0.0.1 của máy; cửa duy nhất ra Internet là tunnel → web.
@@ -106,7 +106,7 @@ services:
         condition: service_started
       qdrant:
         condition: service_started
-      ollama:
+      embed:
         condition: service_started
     healthcheck:
       test: ["CMD", "/opt/hermes/.venv/bin/python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8642/health', timeout=3)"]
@@ -229,7 +229,7 @@ services:
     logging: *logging
 
   # --- Bộ nhớ dài hạn mem0 (plugin mem0 của Hermes, chế độ OSS; cài bằng infra/mem0.sh).
-  #     Plugin chạy trong agent: gọi qdrant:6333 và ollama:11434 theo tên, LLM qua
+  #     Plugin chạy trong agent: gọi qdrant:6333 và embed:8091 theo tên, LLM qua
   #     http://127.0.0.1:8080/bg/v1 (llm-proxy). Không publish cổng nào. ---
   qdrant:
     image: qdrant/qdrant:${QDRANT_VERSION}
@@ -244,17 +244,26 @@ services:
     restart: unless-stopped
     logging: *logging
 
-  # Embedding bge-m3 trên CPU (không cấp GPU: iGPU dùng chung với llama và desktop).
-  ollama:
-    image: ollama/ollama:${OLLAMA_VERSION}
+  # Embedding bge-m3 (Q8_0) cho mem0: llama-server thứ hai từ cùng image pa-llm, chỉ CPU
+  # (`--device none`, không cấp /dev/dri: iGPU dùng chung với llama và desktop). API kiểu OpenAI:
+  # http://embed:8091/v1/embeddings. Model do infra/mem0.sh đặt vào ${PA_MEM0_DIR}/models.
+  # Đo 2026-11-16: ~155 MiB RAM (Ollama + bản F16: 0,9-1,3 GiB), vector lệch bản F16 cosine >= 0,999.
+  embed:
+    image: pa-llm:${LLAMA_CPP_VERSION}
     user: "${PA_UID}:${PA_GID}"
-    init: true
-    environment:
-      HOME: /data
-      OLLAMA_MODELS: /data/models
-      OLLAMA_KEEP_ALIVE: 24h
+    entrypoint: ["/opt/llama/llama-server"]
+    # -c = -b = -ub 8192: model embedding xử lý cả văn bản trong một batch (bge-m3 tối đa 8192 token).
+    command: ["-m", "/models/${MEM0_EMBED_MODEL}", "--embedding", "--alias", "bge-m3",
+              "--host", "0.0.0.0", "--port", "8091", "--device", "none", "-ngl", "0",
+              "-c", "8192", "-b", "8192", "-ub", "8192", "-np", "1", "-t", "${PA_EMBED_THREADS:-4}"]
     volumes:
-      - ${PA_MEM0_DIR}/ollama:/data
+      - ${PA_MEM0_DIR}/models:/models:ro
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf -o /dev/null http://127.0.0.1:8091/health || exit 1"]
+      interval: 10s
+      timeout: 3s
+      start_period: 30s
+      retries: 3
     restart: unless-stopped
     logging: *logging
 

@@ -8,7 +8,7 @@
 # Container (compose.yaml, gọi qua ./dc):
 #   llm (llama.cpp Vulkan :8090) ← llm-proxy (:8080) ← agent (Hermes :8642) ← web (Caddy :8700)
 #   ← tunnel (ngrok, nếu đã cấu hình); llm-warmup chạy một lần rồi thoát.
-#   qdrant + ollama: bộ nhớ dài hạn mem0 (infra/mem0.sh cài plugin vào ~/.hermes; PA_MEM0=0 bỏ qua).
+#   qdrant + embed: bộ nhớ dài hạn mem0 (infra/mem0.sh cài plugin vào ~/.hermes; PA_MEM0=0 bỏ qua).
 #   google-tasks: MCP server Google Tasks (list + nhắc nhở) cho Hermes; đăng nhập Google bằng
 #   infra/google-tasks.sh auth. PA_GTASKS_MOCK=1 ./start.sh = Google Tasks giả trong RAM để thử.
 # Bản web chính nằm trong image pa-web, do pa-deploy.timer build lại khi origin/main có commit mới.
@@ -138,7 +138,7 @@ else
   esac
 fi
 
-say "Bật container: llm, agent, llm-proxy, web, watch, searxng, research, google-tasks, google, qdrant, ollama${PROFILES:+, tunnel}…"
+say "Bật container: llm, agent, llm-proxy, web, watch, searxng, research, google-tasks, google, qdrant, embed${PROFILES:+, tunnel}…"
 dc up -d --remove-orphans || die "Không bật được container (xem ./dc logs)"
 systemctl --user start "$DEPLOY_TIMER" 2>/dev/null \
   || warn "Không bật được $DEPLOY_TIMER — bản web sẽ không tự cập nhật (chạy infra/install.sh)."
@@ -148,7 +148,7 @@ systemctl --user start "$DEPLOY_TIMER" 2>/dev/null \
 #    restart khi container tự chết, không khi bị dừng chủ động;
 #  - cổng :8080 không kết nối được 2 lần liền trong khi llm-proxy vẫn "running" → proxy mất
 #    network namespace (agent bị tạo lại) → tạo lại proxy.
-SERVICES=(llm agent llm-proxy web watch searxng research google-tasks google qdrant ollama)
+SERVICES=(llm agent llm-proxy web watch searxng research google-tasks google qdrant embed)
 (( ${#PROFILES[@]} )) && SERVICES+=(tunnel)
 supervise() {
   local misses=0 svc state

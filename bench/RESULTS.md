@@ -756,3 +756,22 @@ Từ bản này `llm-proxy` ghi `prefill=<token phải tính lại> cached=<toke
 trả cùng số liệu ở `GET /_stats?since=`; báo cáo 24 h của `pa-watch` có thêm dòng "Tốc độ" (p50/p90
 chờ chữ đầu, số lượt lạnh > 2000 token). `bench/latency.py` chưa chạy lại ở mốc này (nó chiếm slot
 của stack đang dùng); số chờ chữ đầu thật sẽ lấy từ dòng "Tốc độ" sau vài ngày dùng.
+
+## Embedding: Ollama → llama-server (2026-11-16)
+
+Cùng model bge-m3. Service `embed` = `llama-server --embedding --device none` từ image `pa-llm`, 4 luồng CPU.
+
+| | Ollama 0.40.16, F16 | llama-server, F16 | llama-server, **Q8_0** |
+|---|---:|---:|---:|
+| RAM container (`docker stats`) | 0,92–1,34 GiB | 1,31 GiB | **0,15 GiB** (0,40 sau văn bản 5,7K ký tự) |
+| File model | 1,16 GB | 1,16 GB | 0,63 GB |
+| Image | 8,5 GB | dùng chung `pa-llm` | dùng chung `pa-llm` |
+| Cosine so với vector của Ollama (8 câu Việt/Anh, 5–660 ký tự) | — | 1,00000 | 0,99914–0,99965 |
+| Một câu ngắn (query) | 0,02–0,05 s | 0,02–0,06 s | 0,02–0,06 s |
+| Văn bản 660 ký tự | 0,17 s | 0,57 s (4 luồng) | 0,25 s (8 luồng) |
+| Văn bản 5,7K ký tự (lưu sau lượt, chạy nền) | — | — | 2,8 s (4 luồng) |
+
+- llama-server nhận tham số `dimensions` mà mem0 gửi kèm; plugin vẫn kiểm được số chiều collection (1024).
+- 8 câu truy vấn trên collection thật (`hermes`): thứ tự kết quả giống hệt giữa hai embedder. Collection lúc
+  đo chỉ có 2 ký ức nên đây là phép thử yếu; căn cứ chính là cosine ở trên. Bộ khó `bench/memprov` chưa chạy lại.
+- Q8_0 tạo bằng `llama-quantize` từ chính file F16 Ollama đã tải (2 s), nên không phải embed lại ký ức cũ.

@@ -67,7 +67,7 @@ Chỉ một profile Hermes (default, `~/.hermes`); không có bản dev/preview.
 
 - Compose 2.40.3, luôn gọi qua `../dc` (thêm `--env-file versions.env`, `PA_UID/PA_GID`).
 - `compose.yaml`: `llm`, `agent`, `llm-proxy` (chung network namespace với `agent`), `llm-warmup`,
-  `web`, `watch` (canh lỗi, `pa-watch.py`), `searxng` (tìm kiếm web, không publish cổng), `research` + `google-tasks` + `google` (MCP server, chung namespace với `agent`), `qdrant` + `ollama` (mem0, không publish cổng), `tunnel` (profile `tunnel`), công cụ `flutter` / `python` (profile `tools`). Dockerfile ở `docker/`.
+  `web`, `watch` (canh lỗi, `pa-watch.py`), `searxng` (tìm kiếm web, không publish cổng), `research` + `google-tasks` + `google` (MCP server, chung namespace với `agent`), `qdrant` + `embed` (mem0, không publish cổng), `tunnel` (profile `tunnel`), công cụ `flutter` / `python` (profile `tools`). Dockerfile ở `docker/`.
 - `../start.sh` chạy cả stack (Ctrl+C = `down`). systemd chỉ còn `pa-deploy.timer`, `pa-backup.timer`.
   Thử thay đổi hạ tầng bằng project khác (`./dc -p pa-test ...` + cổng `PA_*_PORT` khác) để không tranh cổng với bản thật.
 - `llm-proxy` chung network namespace với `agent`: tạo lại agent thì luôn kèm proxy
@@ -135,9 +135,9 @@ Chỉ một profile Hermes (default, `~/.hermes`); không có bản dev/preview.
 ## mem0 (`mem0.sh`, `mem0-patch-queue.py`, `mem0-patch-instructions.py`, `mem0-instructions.txt`)
 
 - Plugin catalog `mem0` 1.3.0 (`HERMES_MEM0_PLUGIN`), chế độ OSS: `~/.hermes/mem0.json` (LLM
-  `http://127.0.0.1:8080/bg/v1`, embedder `ollama` `MEM0_EMBED_MODEL`, vector store `qdrant`
+  `http://127.0.0.1:8080/bg/v1`, embedder `openai` → `http://embed:8091/v1` (llama-server `--embedding`, file `MEM0_EMBED_MODEL`), vector store `qdrant`
   collection `hermes`, `user_id: pa-owner` chung cho app và Telegram). Docs: Hermes
-  `docs-index/raw/hermes@*/website/docs/` (memory providers), `qdrant@*`, `ollama@*`; mã plugin:
+  `docs-index/raw/hermes@*/website/docs/` (memory providers), `qdrant@*`, `llama-cpp@*` (`/v1/embeddings`); mã plugin:
   `~/.hermes/plugins/mem0/`.
 - Hermes chạy plugin trong venv riêng (`~/.hermes/installs/*/environments/*/venv`), dựng lại từ
   `pyproject.toml` + `uv.lock` của plugin khi khởi động: cài tay vào venv sẽ mất, khai báo
@@ -156,6 +156,11 @@ Chỉ một profile Hermes (default, `~/.hermes`); không có bản dev/preview.
   (thư mục do `./dc` tạo, mount rw vào `watch`). Plugin mem0 được `mem0-patch-toggle.py` vá: hội thoại
   có cờ (hoặc hội thoại cha của nó sau khi nén, `parent_session_id` trong `state.db`) thì không recall,
   không lưu, tool `mem0_*` trả lỗi. USER.md / MEMORY.md không liên quan. Test: `test_mem0_toggle.py`.
+- Embedding: service `embed` = image `pa-llm`, `llama-server --embedding --device none` (chỉ CPU), bge-m3 Q8_0
+  ở `~/.local/share/personal-assistant/mem0/models/` (`mem0.sh` tạo từ bản F16 cũ của Ollama hoặc tải ggml-org).
+  Đổi model/lượng tử hoá khác: so cosine với vector đang có trước (Q8_0 so với F16: >= 0,999, không phải embed
+  lại); khác model thì phải embed lại cả collection. `embedding_dims: 1024` trong `mem0.json` là bắt buộc
+  (plugin so với collection). `bench/memprov` vẫn dùng Ollama riêng của nó (stack `pa-membench`).
 - Bench chat với stack chính phải dọn mem0 sau khi chạy: dùng `bench/mem0_cleanup.py`.
 - llm-proxy `/bg/...`: tắt suy nghĩ + chờ chat rảnh (`PA_BG_IDLE`, `PA_BG_MAX_WAIT`); chat thường
   (POST chat/completions không có tiền tố) mới tính là "đang chat".

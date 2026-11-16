@@ -29,7 +29,7 @@ chạy `python3 docs-index/build.py`).
 | Docker Engine / Compose | 29.1.3 / 2.40.3 | `docs-index/raw/docker-compose@*/` |
 | ngrok | 3.39.13 | `docs-index/raw/ngrok@*/` |
 | SearXNG | 2026.11.14-a7128d5d1 | `docs-index/raw/searxng@*/docs/admin/settings/`, `.../docs/dev/search_api.rst` |
-| Qdrant / Ollama | v1.20.1 / 0.40.16 | `docs-index/raw/qdrant@*/docs/`, `docs-index/raw/ollama@*/docs/` (bộ nhớ mem0) |
+| Qdrant | v1.20.1 | `docs-index/raw/qdrant@*/docs/` (bộ nhớ mem0; embedding bge-m3 chạy bằng llama-server, service `embed`) |
 | Plugin mem0 | 1.3.0 | `~/.hermes/plugins/mem0/` (README, `__init__.py`); `infra/README.md` mục 4d |
 | Node (MCP Google Tasks) | 26.13.1 | `mcp_servers/google-tasks/` (`package-lock.json`; SDK trong `node_modules/` của image); `infra/README.md` mục 4e |
 | Python | 3.14 | code của repo chỉ dùng stdlib; `pyproject.toml` + `uv.lock` |

@@ -125,9 +125,10 @@ lại những sự thật liên quan và chèn vào tin nhắn trong `<memory-co
 
 - `start.sh` gọi `infra/mem0.sh` trước khi bật agent: `hermes plugins install mem0` (bản
   `HERMES_MEM0_PLUGIN`), vá `sync_turn` (`mem0-patch-queue.py`: hàng đợi; bản gốc bỏ luôn lượt nào
-  đến khi lượt trước còn chạy quá 5 s), thêm `ollama` + `qdrant-client` vào `pyproject.toml` của
+  đến khi lượt trước còn chạy quá 5 s), thêm `qdrant-client` vào `pyproject.toml` của
   plugin (Hermes dựng venv của plugin từ đó), ghi `~/.hermes/mem0.json` nếu chưa có, đặt
-  `memory.provider: mem0` nếu đang trống, tải `MEM0_EMBED_MODEL` vào `ollama`. Chạy lại không đổi gì.
+  `memory.provider: mem0` nếu đang trống, trỏ `oss.embedder` về service `embed`, tạo/tải file model
+  `MEM0_EMBED_MODEL`. Chạy lại không đổi gì.
 - LLM của mem0 gọi `http://127.0.0.1:8080/bg/v1`: llm-proxy tắt suy nghĩ và giữ request tới khi
   không còn chat nào chạy và chat cuối xong ≥ `PA_BG_IDLE` (20 s; tối đa `PA_BG_MAX_WAIT`, 300 s),
   mỗi lần chỉ một request (mỗi hội thoại có worker mem0 riêng). `mem0.sh` nâng timeout client
@@ -147,10 +148,13 @@ lại những sự thật liên quan và chèn vào tin nhắn trong `<memory-co
   như "ừ đúng rồi". Đo: `bench/RESULTS-web-research.md` mục 12. Bộ khó về ký ức với luật này:
   69/72 máy chấm (71/72 chấm tay), 0 ký ức rác (`bench/RESULTS.md`, mục cuối).
 - `classify()` của AUTO bỏ qua khối `<memory-context>`, không thì mọi câu thành "complex" (~19 s).
-- Embedding: `ollama` (`bge-m3`, 1024 chiều, đa ngôn ngữ) chạy CPU, không cấp GPU. Dữ liệu:
-  `~/.local/share/personal-assistant/mem0/{qdrant,ollama}`.
+- Embedding: service `embed` = llama-server thứ hai (image `pa-llm`, `--embedding --device none`) chạy
+  `bge-m3` Q8_0 (1024 chiều, đa ngôn ngữ) trên CPU, không cấp GPU; mem0 gọi `http://embed:8091/v1/embeddings`.
+  Dữ liệu: `~/.local/share/personal-assistant/mem0/{qdrant,models}`. Trước 16/11 là Ollama (bản F16):
+  ~0,9-1,3 GiB RAM, image 8,5 GB; nay ~0,15-0,4 GiB, vector lệch cosine >= 0,999 nên ký ức cũ dùng tiếp.
+  Thư mục `mem0/ollama` cũ (1,1 GB) và image `ollama/ollama` không còn dùng, xoá được.
 - Không dùng `mem0ai[nlp]` (spaCy/BM25): model spaCy tiếng Anh đọc sai tiếng Việt, bench 34/36.
-- Chỉ chạy được trong container: `mem0.json` gọi `qdrant` / `ollama` theo tên trong mạng compose.
+- Chỉ chạy được trong container: `mem0.json` gọi `qdrant` / `embed` theo tên trong mạng compose.
 - Tắt: `PA_MEM0=0 ./start.sh` chỉ bỏ bước cài. Tắt hẳn: `memory.provider: ''` trong
   `~/.hermes/config.yaml` rồi `./dc up -d agent llm-proxy research`.
 - Xem kho: `./dc exec -T agent /opt/hermes/.venv/bin/python -c "import urllib.request as u;
@@ -319,7 +323,7 @@ Cần Docker Engine + Compose và user thuộc nhóm `docker`. Dữ liệu ở `
 | `watch` | `pa-python` | — |
 | `searxng` | `searxng/searxng` (máy tìm kiếm cho tool tra cứu web, JSON) | — (chỉ `http://searxng:8080` trong mạng compose) |
 | `qdrant` | `qdrant/qdrant` (vector store của mem0) | — (chỉ `http://qdrant:6333` trong mạng compose) |
-| `ollama` | `ollama/ollama` (embedding bge-m3 cho mem0, CPU) | — (chỉ `http://ollama:11434`) |
+| `embed` | `pa-llm` (llama-server `--embedding`, bge-m3 cho mem0, CPU) | — (chỉ `http://embed:8091`) |
 | `research` | `pa-research` (MCP server tra cứu web, `mcp_servers/research/`; chung network namespace với `agent`) | 8720 (chỉ trong namespace của `agent`, không publish) |
 | `google-tasks` | `pa-google-tasks` (MCP server Google Tasks, `mcp_servers/google-tasks/`; chung network namespace với `agent`) | 8730 (chỉ trong namespace của `agent`, không publish) |
 | `tunnel` | `ngrok/ngrok` | — |
