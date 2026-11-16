@@ -133,54 +133,7 @@ CASES = [
 
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-
-_QDRANT = r"""
-import json, sys, urllib.request
-def q(path, body=None):
-    r = urllib.request.Request("http://qdrant:6333" + path, json.dumps(body).encode() if body is not None else None,
-                               {"Content-Type": "application/json"})
-    return json.load(urllib.request.urlopen(r, timeout=60))
-drop = json.load(sys.stdin)
-if drop:
-    q("/collections/hermes/points/delete?wait=true", {"points": drop})
-ids, off = [], None
-while True:
-    r = q("/collections/hermes/points/scroll", {"limit": 500, "with_payload": False, "offset": off})["result"]
-    ids += [p["id"] for p in r["points"]]
-    off = r.get("next_page_offset")
-    if not off:
-        break
-print(json.dumps(ids))
-"""
-
-
-def mem0(drop=()):
-    """Ids of the mem0 memories (qdrant collection `hermes`, only reachable inside the compose network),
-    after deleting `drop`. None when mem0 is not there (provider off, stack down)."""
-    try:
-        out = subprocess.run([str(ROOT / "dc"), "exec", "-T", "agent", "python3", "-c", _QDRANT],
-                             input=json.dumps(list(drop)), capture_output=True, text=True, timeout=120)
-        return set(json.loads(out.stdout.strip().splitlines()[-1]))
-    except Exception:  # noqa: BLE001
-        return None
-
-
-def mem0_drop_new(before, settle=0):
-    """Delete what the bench's own chats put into mem0: a remembered answer makes the next case
-    skip the search (and stays in the user's real memory). settle: also wait until no new memory
-    has appeared for that many seconds (mem0 extracts in the background, after the reply).
-    Chats the user has in the app while the bench runs lose their new memories too."""
-    if before is None:
-        return 0
-    dropped, quiet_since, t0 = 0, time.time(), time.time()
-    while True:
-        new = (mem0() or before) - before
-        if new:
-            mem0(new)
-            dropped, quiet_since = dropped + len(new), time.time()
-        if time.time() - quiet_since >= settle or time.time() - t0 > 600:
-            return dropped
-        time.sleep(15)
+from mem0_cleanup import mem0, mem0_cleanup, mem0_drop_new  # noqa: E402
 
 
 def turn_calls(sid):
@@ -266,6 +219,10 @@ def main():
     ap.add_argument("--log", help="append JSON lines here")
     ap.add_argument("--soul-hint", action="store_true", help="append SOUL_HINT to SOUL.md for this run")
     ap.add_argument("--list", action="store_true", help="print the cases and exit")
+    ap.add_argument("--keep-mem0", action="store_true",
+                    help="leave the memories mem0 extracts from the bench's chats in place until the end, and "
+                         "wait for the extraction between runs: run 2 then asks the same thing with whatever "
+                         "run 1 left in mem0 (does a remembered answer replace the search?)")
     a = ap.parse_args()
 
     wanted = [w for w in a.filter.split(",") if w]
@@ -307,6 +264,13 @@ def main():
         todo, done, t0 = len(a.levels.split(",")) * a.runs * len(selected), 0, time.time()
         for level in a.levels.split(","):
             for run in range(1, a.runs + 1):
+                if a.keep_mem0 and run > 1 and mem0_before is not None:
+                    left, quiet = (mem0() or mem0_before) - mem0_before, time.time()
+                    while time.time() - quiet < 120:  # extraction runs once the chat has been idle
+                        time.sleep(15)
+                        now = (mem0() or mem0_before) - mem0_before
+                        left, quiet = now, (time.time() if now != left else quiet)
+                    print(f"mem0 trước lượt {run}: {len(left)} ký ức do lượt trước để lại", flush=True)
                 for c in selected:
                     if done:  # thanh tiến độ ra stderr (CLAUDE.md: việc chạy nền quá 15 phút)
                         left = (time.time() - t0) / done * (todo - done) / 60
@@ -324,7 +288,8 @@ def main():
                     calls = turns[-1] if turns else []
                     delete_session(sid)
                     mem_side, cron_side = restore_memory(), drop_new_jobs()
-                    mem0_drop_new(mem0_before)
+                    if not a.keep_mem0:
+                        mem0_drop_new(mem0_before)
                     kind, detail, m = judge(c, ans, calls, err)
                     kinds[(level, kind or "pass")] += 1
                     if kind != "provider-error":
@@ -357,10 +322,7 @@ def main():
         restore_memory()
         drop_new_jobs()
         print("cleanup: SOUL.md / USER.md / MEMORY.md restored", flush=True)
-        if mem0_before is not None:
-            print("cleanup: chờ mem0 tách xong các lượt cuối rồi xoá ký ức của bench…", flush=True)
-            mem0_drop_new(mem0_before, settle=90)
-            print(f"cleanup: mem0 còn {len(mem0() or ())} ký ức (trước khi chạy: {len(mem0_before)})", flush=True)
+        mem0_cleanup(mem0_before)
     for level in a.levels.split(","):
         lv = {k: v for (l, k), v in kinds.items() if l == level}
         total = sum(lv.values())

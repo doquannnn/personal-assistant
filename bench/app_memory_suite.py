@@ -7,7 +7,8 @@ Hermes' memory tool has two targets (docs-index/raw/hermes@*/website/docs/user-g
 
 Each case is a fresh API-server session (app toolset, chosen thinking level). Every case starts from
 the CURRENT real USER.md / MEMORY.md (your baseline) plus an optional seed entry, and the real files are
-restored at the end. The convention (agent/SOUL.md "Memory aliases"):
+restored at the end, and the mem0 memories the chats created are deleted (bench/mem0_cleanup.py).
+The convention (agent/SOUL.md "Memory aliases"):
   "hồ sơ"  (my profile)     = target user
   "sổ tay" (your notebook)  = target memory
 Cases: explicit tool wording, the aliases, hard alias cases (two facts, both stores in one message,
@@ -52,6 +53,8 @@ from collections import Counter
 BASE = "http://127.0.0.1:8642"
 KEY = (pathlib.Path.home() / ".config/personal-assistant/api_key").read_text().strip()
 HERMES = pathlib.Path.home() / ".hermes"
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+from mem0_cleanup import mem0, mem0_cleanup, mem0_drop_new  # noqa: E402
 MEM = HERMES / "memories"
 FILE = {"user": "USER.md", "memory": "MEMORY.md"}
 SEP = "\n§\n"
@@ -278,6 +281,7 @@ def main():
         shutil.copy2(MEM / FILE[s], backup / FILE[s])
     # Killed mid-run (Ctrl-C, timeout, SIGTERM) must still restore the real files in `finally`.
     signal.signal(signal.SIGTERM, lambda *_: sys.exit(143))
+    mem0_before = mem0()  # the chats below also reach the real mem0: delete what they add
     stats = Counter()
     kinds = Counter()
     try:
@@ -295,6 +299,7 @@ def main():
                     time.sleep(a.pace)
                     ans, act, dt, err = chat(c.prompt, level, a.model, a.provider)
                     after = {s: read(s) for s in FILE}
+                    mem0_drop_new(mem0_before)  # a remembered fact of this case must not help the next
                     kind, detail = judge(c, ans, act, before, after, err)
                     if c.info:
                         stats[(level, "info")] += 1
@@ -319,7 +324,8 @@ def main():
     finally:
         for s in FILE:
             shutil.copy2(backup / FILE[s], MEM / FILE[s])
-        print("restored real USER.md / MEMORY.md")
+        print("restored real USER.md / MEMORY.md", flush=True)
+        mem0_cleanup(mem0_before)
     for level in a.levels.split(","):
         t = stats[(level, "total")]
         if t:

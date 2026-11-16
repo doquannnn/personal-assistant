@@ -60,6 +60,9 @@ CONFIGS = {  # name -> (template home, built-in memory on)
     "hard-baseline": ("hard-baseline", True),
     "hard-mem0": ("hard-mem0", True),          # + patch-mem0-queue.py (no dropped turns)
     "hard-mem0-nlp": ("hard-mem0-nlp", True),  # + spaCy en_core_web_sm + fastembed (BM25)
+    # hard-mem0 + infra/mem0-patch-instructions.py + infra/mem0-instructions.txt (what the app runs):
+    # store facts about the user only, nothing the assistant looked up or explained
+    "hard-mem0-userfacts": ("hard-mem0-userfacts", True),
     "mem0": ("mem0", True),
     "supermemory": ("supermemory", True),
     "supermemory-catalog": ("supermemory-catalog", True),
@@ -68,8 +71,21 @@ CONFIGS = {  # name -> (template home, built-in memory on)
 }
 
 
+PROGRESS = {"done": 0, "todo": 0, "t0": 0.0}
+
+
 def log(*a):
     print(time.strftime("%H:%M:%S"), *a, flush=True)
+
+
+def step():
+    """One teach session / probe done: progress bar on stderr (CLAUDE.md: background work > 15 min)."""
+    P = PROGRESS
+    P["done"] += 1
+    left = (time.time() - P["t0"]) / P["done"] * (P["todo"] - P["done"]) / 60
+    bar = "#" * (10 * P["done"] // P["todo"])
+    print(f"\r[{bar:-<10}] {100 * P['done'] // P['todo']}% {P['done']}/{P['todo']} · còn ~{left:.0f} phút ",
+          end="", file=sys.stderr, flush=True)
 
 
 def dcb(*args, env=None, check=True):
@@ -323,6 +339,7 @@ def run_one(cfg, run, level, out, idle, cap):
             waits.append(round(settle(name, cfg, 20, 300), 1))
             for tname, args in tools_used(home, sid):
                 emit({"phase": "tool", "i": i, "tool": tname, "args": args})
+            step()
         settled = settle(name, cfg, idle, cap)
         log(f"settled after {settled:.0f}s")
         t_probe = time.time()
@@ -337,6 +354,7 @@ def run_one(cfg, run, level, out, idle, cap):
                   "why": why, "secs": round(dt, 1), "ttfb": ttfb and round(ttfb, 1), "err": err,
                   "tools": [t for t, _ in tools]})
             log(f"probe {p.name:14s} {'PASS' if not why else 'FAIL'} {dt:5.1f}s tools={[t for t, _ in tools]} {why}")
+            step()
         settle(name, cfg, 20, 120)
         store = dump_store(name, cfg)
         calls = side_calls(t_run, time.time(), tag=side_tag(cfg))
@@ -367,6 +385,7 @@ def main():
     a = ap.parse_args()
     if a.smoke:
         del TEACH[2:], PROBES[3:]
+    PROGRESS.update(todo=a.runs * len(a.configs.split(",")) * (len(TEACH) + len(PROBES)), t0=time.time())
     for run in range(a.first_run, a.first_run + a.runs):
         for cfg in a.configs.split(","):
             try:

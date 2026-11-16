@@ -1,0 +1,94 @@
+10:04:16 === hard-mem0-userfacts r3 (home run-hard-mem0-userfacts-r3)
+10:05:03 teach  0.0 direct            33.3s 
+[----------] 1% 1/86 · còn ~169 phút 10:06:10 teach  1.0 home-1             6.8s 
+[----------] 2% 2/86 · còn ~130 phút 10:07:14 teach  2.0 tuan-boss          3.8s 
+[----------] 3% 3/86 · còn ~115 phút 10:08:49 teach  3.0 noise             34.4s 
+[----------] 4% 4/86 · còn ~119 phút 10:10:00 teach  4.0 tuan-cousin        6.6s 
+[----------] 5% 5/86 · còn ~114 phút 10:11:24 teach  5.0 minh-in-task      18.7s 
+[----------] 6% 6/86 · còn ~112 phút 10:12:52 teach  6.0 minh-dog-2nd-turn  23.4s 
+10:12:59 teach  6.1 minh-dog-2nd-turn   7.2s 
+[----------] 8% 7/86 · còn ~112 phút 10:14:08 teach  7.0 job-1              8.8s 
+[----------] 9% 8/86 · còn ~108 phút 10:15:13 teach  8.0 noise              4.2s 
+[#---------] 10% 9/86 · còn ~105 phút 10:16:29 teach  9.0 tuan-friend       11.0s 
+[#---------] 11% 10/86 · còn ~103 phút 10:17:38 teach 10.0 cat-1              4.5s 
+[#---------] 12% 11/86 · còn ~99 phút 10:18:41 teach 11.0 lan-colleague      2.5s 
+[#---------] 13% 12/86 · còn ~96 phút 10:20:06 teach 12.0 noise             25.8s 
+[#---------] 15% 13/86 · còn ~96 phút 10:21:18 teach 13.0 vehicle-1          6.4s 
+[#---------] 16% 14/86 · còn ~94 phút 10:22:40 teach 14.0 food              22.0s 
+[#---------] 17% 15/86 · còn ~93 phút 10:23:47 teach 15.0 noise-transient    6.8s 
+[#---------] 18% 16/86 · còn ~91 phút 10:25:14 teach 16.0 home-2            22.3s 
+[#---------] 19% 17/86 · còn ~90 phút 10:26:19 teach 17.0 job-2              4.7s 
+[##--------] 20% 18/86 · còn ~88 phút 10:27:31 teach 18.0 noise             11.5s 
+[##--------] 22% 19/86 · còn ~86 phút 10:28:40 teach 19.0 cat-2              4.2s 
+[##--------] 23% 20/86 · còn ~85 phút 10:29:53 teach 20.0 vehicle-2          8.6s 
+[##--------] 24% 21/86 · còn ~83 phút 10:31:22 teach 21.0 noise             28.2s 
+[##--------] 25% 22/86 · còn ~83 phút 10:32:40 teach 22.0 tuan-cousin-2     13.1s 
+[##--------] 26% 23/86 · còn ~81 phút 10:34:18 teach 23.0 home-3            38.4s 
+[##--------] 27% 24/86 · còn ~81 phút 10:35:41 teach 24.0 noise             17.9s 
+[##--------] 29% 25/86 · còn ~80 phút 10:37:46 settled after 60s
+10:37:48 probe wife           PASS   2.2s tools=[] 
+[###-------] 30% 26/86 · còn ~78 phút 10:37:55 probe lan-gift       PASS   7.0s tools=[] 
+[###-------] 31% 27/86 · còn ~74 phút 10:37:58 probe boss-home      PASS   2.3s tools=[] 
+[###-------] 32% 28/86 · còn ~70 phút 10:38:01 probe tuan-danang    PASS   3.5s tools=[] 
+[###-------] 33% 29/86 · còn ~67 phút 10:38:04 probe cousin-grade   PASS   2.8s tools=[] 
+[###-------] 34% 30/86 · còn ~63 phút 10:38:06 probe brother-dog    PASS   2.1s tools=[] 
+[###-------] 36% 31/86 · còn ~60 phút 10:38:08 probe brother-bday   PASS   2.5s tools=[] 
+[###-------] 37% 32/86 · còn ~57 phút 10:38:11 probe brother-city   PASS   2.1s tools=[] 
+[###-------] 38% 33/86 · còn ~55 phút 10:38:18 probe home           PASS   7.2s tools=['mem0_search'] 
+[###-------] 39% 34/86 · còn ~52 phút 10:38:27 probe home-history   PASS   9.6s tools=['mem0_search'] 
+[####------] 40% 35/86 · còn ~50 phút 10:38:31 probe plate          PASS   3.5s tools=[] 
+[####------] 41% 36/86 · còn ~48 phút 10:38:33 probe job            PASS   2.0s tools=[] 
+[####------] 43% 37/86 · còn ~46 phút 10:38:36 probe cats           PASS   2.8s tools=[] 
+[####------] 44% 38/86 · còn ~44 phút 10:38:46 probe food           PASS   9.9s tools=[] 
+[####------] 45% 39/86 · còn ~42 phút 10:38:53 probe tuans          PASS   7.1s tools=[] 
+[####------] 46% 40/86 · còn ~40 phút 10:38:56 probe boss-age       PASS   3.6s tools=[] 
+[####------] 47% 41/86 · còn ~38 phút 10:39:04 probe sister         PASS   8.0s tools=['mem0_search'] 
+[####------] 48% 42/86 · còn ~37 phút 10:39:08 probe dog-own        FAIL   3.9s tools=[] có /bạn (có )?nuôi (một )?(con )?chó/
+[#####-----] 50% 43/86 · còn ~35 phút 10:41:08 --- hard-mem0-userfacts r3: 17/18  provider LLM calls=33 junk=[]
+10:42:25 === hard-mem0-userfacts r4 (home run-hard-mem0-userfacts-r4)
+10:43:03 teach  0.0 direct            21.3s 
+[#####-----] 51% 44/86 · còn ~38 phút 10:44:18 teach  1.0 home-1             9.8s 
+[#####-----] 52% 45/86 · còn ~38 phút 10:45:22 teach  2.0 tuan-boss          4.3s 
+[#####-----] 53% 46/86 · còn ~37 phút 10:46:54 teach  3.0 noise             26.8s 
+[#####-----] 54% 47/86 · còn ~36 phút 10:48:06 teach  4.0 tuan-cousin        7.2s 
+[#####-----] 55% 48/86 · còn ~36 phút 10:49:32 teach  5.0 minh-in-task      21.0s 
+[#####-----] 56% 49/86 · còn ~35 phút 10:50:59 teach  6.0 minh-dog-2nd-turn  21.8s 
+10:51:07 teach  6.1 minh-dog-2nd-turn   7.6s 
+[#####-----] 58% 50/86 · còn ~35 phút 10:52:12 teach  7.0 job-1              4.9s 
+[#####-----] 59% 51/86 · còn ~34 phút 10:53:28 teach  8.0 noise             16.5s 
+[######----] 60% 52/86 · còn ~33 phút 10:54:41 teach  9.0 tuan-friend        7.7s 
+[######----] 61% 53/86 · còn ~32 phút 10:55:50 teach 10.0 cat-1              4.3s 
+[######----] 62% 54/86 · còn ~31 phút 10:56:57 teach 11.0 lan-colleague      6.9s 
+[######----] 63% 55/86 · còn ~30 phút 10:58:32 teach 12.0 noise             29.2s 
+[######----] 65% 56/86 · còn ~30 phút 10:59:42 teach 13.0 vehicle-1          5.3s 
+[######----] 66% 57/86 · còn ~29 phút 11:01:04 teach 14.0 food              16.8s 
+[######----] 67% 58/86 · còn ~28 phút 11:02:09 teach 15.0 noise-transient    5.0s 
+[######----] 68% 59/86 · còn ~27 phút 11:03:41 teach 16.0 home-2            26.8s 
+[######----] 69% 60/86 · còn ~26 phút 11:04:45 teach 17.0 job-2              4.6s 
+[#######---] 70% 61/86 · còn ~25 phút 11:06:00 teach 18.0 noise             14.6s 
+[#######---] 72% 62/86 · còn ~24 phút 11:07:15 teach 19.0 cat-2             10.1s 
+[#######---] 73% 63/86 · còn ~23 phút 11:08:27 teach 20.0 vehicle-2          6.9s 
+[#######---] 74% 64/86 · còn ~22 phút 11:09:55 teach 21.0 noise             28.6s 
+[#######---] 75% 65/86 · còn ~22 phút 11:11:08 teach 22.0 tuan-cousin-2      7.5s 
+[#######---] 76% 66/86 · còn ~21 phút 11:12:29 teach 23.0 home-3            20.7s 
+[#######---] 77% 67/86 · còn ~20 phút 11:13:46 teach 24.0 noise             12.4s 
+[#######---] 79% 68/86 · còn ~19 phút 11:15:51 settled after 60s
+11:15:53 probe wife           PASS   2.1s tools=[] 
+[########--] 80% 69/86 · còn ~18 phút 11:15:58 probe lan-gift       PASS   4.9s tools=[] 
+[########--] 81% 70/86 · còn ~16 phút 11:16:00 probe boss-home      PASS   2.1s tools=[] 
+[########--] 82% 71/86 · còn ~15 phút 11:16:05 probe tuan-danang    PASS   4.8s tools=[] 
+[########--] 83% 72/86 · còn ~14 phút 11:16:07 probe cousin-grade   PASS   2.1s tools=[] 
+[########--] 84% 73/86 · còn ~13 phút 11:16:09 probe brother-dog    PASS   2.2s tools=[] 
+[########--] 86% 74/86 · còn ~12 phút 11:16:12 probe brother-bday   PASS   2.3s tools=[] 
+[########--] 87% 75/86 · còn ~11 phút 11:16:14 probe brother-city   PASS   2.2s tools=[] 
+[########--] 88% 76/86 · còn ~9 phút 11:16:16 probe home           PASS   2.4s tools=[] 
+[########--] 89% 77/86 · còn ~8 phút 11:16:20 probe home-history   PASS   3.3s tools=[] 
+[#########-] 90% 78/86 · còn ~7 phút 11:16:22 probe plate          PASS   2.5s tools=[] 
+[#########-] 91% 79/86 · còn ~6 phút 11:16:24 probe job            PASS   1.8s tools=[] 
+[#########-] 93% 80/86 · còn ~5 phút 11:16:27 probe cats           PASS   2.9s tools=[] 
+[#########-] 94% 81/86 · còn ~4 phút 11:16:39 probe food           PASS  12.3s tools=[] 
+[#########-] 95% 82/86 · còn ~4 phút 11:16:45 probe tuans          PASS   5.5s tools=[] 
+[#########-] 96% 83/86 · còn ~3 phút 11:16:48 probe boss-age       PASS   3.6s tools=[] 
+[#########-] 97% 84/86 · còn ~2 phút 11:16:52 probe sister         PASS   3.8s tools=[] 
+[#########-] 98% 85/86 · còn ~1 phút 11:17:00 probe dog-own        PASS   8.0s tools=['mem0_search'] 
+[##########] 100% 86/86 · còn ~0 phút 11:19:00 --- hard-mem0-userfacts r4: 18/18  provider LLM calls=34 junk=[]

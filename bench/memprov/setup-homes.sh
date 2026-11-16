@@ -84,3 +84,15 @@ V=$(cd "$D/hard-mem0-nlp" && ls -dt installs/*/environments/*/venv | head -1)
 BENCH_CFG=hard-mem0-nlp "$HERE/dcb" run --rm --no-deps --user "$(id -u):$(id -g)" -e UV_CACHE_DIR=/tmp/uv \
   --entrypoint uv hermes pip install --python "/opt/data/$V/bin/python" \
   "https://github.com/explosion/spacy-models/releases/download/en_core_web_sm-3.8.0/en_core_web_sm-3.8.0-py3-none-any.whl"
+
+# hard-mem0-userfacts: hard-mem0 + what infra/mem0.sh does to the app's plugin so that mem0 stores
+# facts about the user only (custom_instructions forwarded to mem0, text from infra/).
+INFRA="$HERE/../../infra"
+rm -rf "${D:?}/hard-mem0-userfacts"; cp -a "$D/hard-mem0" "$D/hard-mem0-userfacts"
+python3 "$INFRA/mem0-patch-instructions.py" "$D/hard-mem0-userfacts/plugins/mem0/_backend.py"
+python3 - "$D/hard-mem0-userfacts/mem0.json" "$INFRA/mem0-instructions.txt" <<'PY'
+import json, pathlib, sys
+p = pathlib.Path(sys.argv[1]); cfg = json.loads(p.read_text())
+cfg["oss"]["custom_instructions"] = pathlib.Path(sys.argv[2]).read_text().strip()
+p.write_text(json.dumps(cfg, indent=2, ensure_ascii=False) + "\n")
+PY

@@ -106,7 +106,7 @@ Chỉ một profile Hermes (default, `~/.hermes`); không có bản dev/preview.
 - Thêm gói: `./dc run --rm python uv add --package research <gói>`. Log từng vòng: `./dc logs -f research`.
 - Bench: `bench/app_web_research_suite.py` (kết quả ở `bench/RESULTS-web-research.md`).
 
-## mem0 (`mem0.sh`, `mem0-patch-queue.py`)
+## mem0 (`mem0.sh`, `mem0-patch-queue.py`, `mem0-patch-instructions.py`, `mem0-instructions.txt`)
 
 - Plugin catalog `mem0` 1.3.0 (`HERMES_MEM0_PLUGIN`), chế độ OSS: `~/.hermes/mem0.json` (LLM
   `http://127.0.0.1:8080/bg/v1`, embedder `ollama` `MEM0_EMBED_MODEL`, vector store `qdrant`
@@ -116,8 +116,16 @@ Chỉ một profile Hermes (default, `~/.hermes`); không có bản dev/preview.
 - Hermes chạy plugin trong venv riêng (`~/.hermes/installs/*/environments/*/venv`), dựng lại từ
   `pyproject.toml` + `uv.lock` của plugin khi khởi động: cài tay vào venv sẽ mất, khai báo
   phụ thuộc trong `pyproject.toml` rồi `plugins enable mem0`.
-- Nâng plugin: `plugins install` đè `__init__.py` → bản vá hàng đợi mất; `mem0.sh` vá lại, và
-  báo nếu `sync_turn` không còn đúng dạng bản 1.3.0 (khi đó sửa `mem0-patch-queue.py`).
+- Nâng plugin: `plugins install` đè `__init__.py`, `_backend.py` → hai bản vá mất; `mem0.sh` vá
+  lại, và báo nếu `sync_turn` / `OSSBackend.__init__` không còn đúng dạng bản 1.3.0 (khi đó sửa
+  `mem0-patch-queue.py` / `mem0-patch-instructions.py`; test: `test_mem0_patch.py`).
+- mem0 chỉ lưu sự thật về người dùng: luật ở `mem0-instructions.txt` → `oss.custom_instructions`
+  trong `mem0.json` (do `mem0.sh` đồng bộ, đừng sửa tay ở `mem0.json`) → `MemoryConfig.custom_instructions`
+  của mem0ai 2.2.1 (`mem0/configs/base.py`; nối vào prompt ở `generate_additive_extraction_prompt`,
+  `mem0/configs/prompts.py`). Ví dụ trong luật không lấy từ bench. Đổi luật xong: `infra/mem0.sh`,
+  `./dc restart agent`, đo lại bộ khó (`BENCH_CASES=hard bench/memprov/suite.py -c hard-mem0-userfacts`)
+  và `bench/app_web_research_suite.py --keep-mem0 -n 2`.
+- Bench chat với stack chính phải dọn mem0 sau khi chạy: dùng `bench/mem0_cleanup.py`.
 - llm-proxy `/bg/...`: tắt suy nghĩ + chờ chat rảnh (`PA_BG_IDLE`, `PA_BG_MAX_WAIT`); chat thường
   (POST chat/completions không có tiền tố) mới tính là "đang chat".
 
