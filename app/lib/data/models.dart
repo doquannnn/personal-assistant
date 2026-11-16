@@ -162,6 +162,11 @@ class Conversation {
   /// Context window fill after the last turn; null = not known yet.
   ContextUsage? context;
 
+  /// Long-term memory (mem0) on for this conversation: recalls and stores
+  /// facts about the user. Every new conversation starts on. USER.md /
+  /// MEMORY.md (the agent's built-in memory) do not depend on it.
+  bool memory = true;
+
   String get preview {
     if (messages.isEmpty) return summary.replaceAll('\n', ' ');
     final last = messages.lastWhere(

@@ -10,6 +10,8 @@ export PA_UID="${PA_UID:-$(id -u)}" PA_GID="${PA_GID:-$(id -g)}"
 export PA_RENDER_GID="${PA_RENDER_GID:-$(gid_of render)}" PA_VIDEO_GID="${PA_VIDEO_GID:-$(gid_of video)}"
 export PA_CONF_DIR="${PA_CONF_DIR:-$HOME/.config/personal-assistant}"
 export PA_HERMES_HOME="${PA_HERMES_HOME:-$HOME/.hermes}"
+# Cờ tắt mem0 theo hội thoại (nút bộ nhớ của app): watch ghi, plugin mem0 đọc.
+mkdir -p "$PA_HERMES_HOME/pa-mem0-off"
 export PA_MODELS_DIR="${PA_MODELS_DIR:-$HOME/llm/models}"
 # mmproj (vision) mặc định chỉ đi kèm model mặc định; đổi PA_MODEL thì tự đặt PA_MMPROJ.
 if [[ -z "${PA_MODEL:-}" ]]; then

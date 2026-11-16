@@ -19,6 +19,10 @@ went wrong.
 It also answers GET /_ctx/<conversation id> for the app's context gauge: checks the key,
 then forwards to llm-proxy (PA_PROXY), which tracks each conversation's context size.
 
+And GET / PUT /_mem/<conversation id> ({"on": bool}) for the app's memory toggle: "off" is an
+empty file named after the conversation in PA_MEM0_OFF (~/.hermes/pa-mem0-off), which the patched
+mem0 plugin reads (infra/mem0-patch-toggle.py). No file = on, so a new conversation starts on.
+
 Data (append-only JSONL, in PA_WATCH_DATA): reports.jsonl, canary.jsonl.
 
   python3 infra/pa-watch.py                 serve + schedule (compose service `watch`)
@@ -58,6 +62,7 @@ PORT = int(_env("PA_WATCH_PORT", "8710"))
 CANARY_MIN = float(_env("PA_WATCH_CANARY_MIN", "15"))
 DIGEST_AT = _env("PA_WATCH_DIGEST_AT", "07:40")
 DRY = _env("PA_WATCH_DRY") == "1"
+MEM0_OFF = pathlib.Path(_env("PA_MEM0_OFF", str(HERMES_HOME / "pa-mem0-off")))
 
 MAX_REPORT = 16 * 1024
 CANARY_PREFIX = "pa_canary_"
@@ -213,6 +218,24 @@ def report_alert_text(r):
 CTX_ID = re.compile(r"[A-Za-z0-9_.:-]{1,128}")
 
 
+MEM_ID = re.compile(r"[A-Za-z0-9_][A-Za-z0-9_.:-]{0,127}")
+
+
+def memory_on(session, root=None):
+    return not ((root or MEM0_OFF) / session).exists()
+
+
+def set_memory(session, on, root=None):
+    """Turns mem0 on/off for one conversation (see infra/mem0-patch-toggle.py)."""
+    root = root or MEM0_OFF
+    flag = root / session
+    if on:
+        flag.unlink(missing_ok=True)
+    else:
+        root.mkdir(parents=True, exist_ok=True)
+        flag.touch()
+
+
 def fetch_ctx(session, bind=False, base=None):
     """(status, body) of llm-proxy's GET /_ctx/<session>; 404 = not seen yet.
     `bind`: the app's reply just ended (see llm-proxy.py, context gauge)."""
@@ -226,7 +249,7 @@ def fetch_ctx(session, bind=False, base=None):
         return 502, b""
 
 
-def make_handler(alerter, keys):
+def make_handler(alerter, keys, mem_root=None):
     class Handler(BaseHTTPRequestHandler):
         def log_message(self, *a):
             pass
@@ -258,7 +281,42 @@ def make_handler(alerter, keys):
                     return self._reply(400)
                 bind = "bind=1" in self.path.partition("?")[2].split("&")
                 return self._reply(*fetch_ctx(session, bind=bind))
+            if path.startswith("/_mem/"):
+                return self._memory(path, None)
             self._reply(404)
+
+        def _memory(self, path, body):
+            """GET → {"on": bool}; PUT {"on": bool} → the new state."""
+            if not self._authorized():
+                return self._reply(401)
+            session = path[len("/_mem/"):]
+            if not MEM_ID.fullmatch(session):
+                return self._reply(400)
+            if body is not None:
+                try:
+                    on = json.loads(body)["on"]
+                except (ValueError, KeyError, TypeError):
+                    return self._reply(400)
+                if not isinstance(on, bool):
+                    return self._reply(400)
+                try:
+                    set_memory(session, on, mem_root)
+                except OSError as e:
+                    log(f"memory toggle {session}: {e}")
+                    return self._reply(500)
+            return self._reply(200, json.dumps({"on": memory_on(session, mem_root)}).encode())
+
+        def do_PUT(self):
+            path = self.path.split("?")[0]
+            if not path.startswith("/_mem/"):
+                return self._reply(404)
+            try:
+                n = int(self.headers.get("Content-Length", "0"))
+            except ValueError:
+                n = -1
+            if n < 0 or n > 1024:
+                return self._reply(413)
+            return self._memory(path, self.rfile.read(n))
 
         def do_POST(self):
             if self.path.split("?")[0] not in ("/_report", "/report"):

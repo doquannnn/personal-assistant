@@ -123,6 +123,18 @@ class _ChatScreenState extends State<ChatScreen> {
       ..showSnackBar(SnackBar(content: Text(text), behavior: SnackBarBehavior.floating));
   }
 
+  Future<void> _toggleMemory() async {
+    final on = !c.memory;
+    final ok = await widget.store.setMemory(c, on);
+    if (!ok) {
+      _toast('Không đổi được bộ nhớ. Thử lại sau.');
+    } else {
+      _toast(on
+          ? 'Đã bật bộ nhớ cho hội thoại này'
+          : 'Đã tắt bộ nhớ: hội thoại này không được ghi nhớ hay dùng ký ức');
+    }
+  }
+
   void _send([String? preset]) {
     final text = (preset ?? _input.text).trim();
     if (text.isEmpty && _attachments.isEmpty) return;
@@ -192,6 +204,8 @@ class _ChatScreenState extends State<ChatScreen> {
                 onVoice: () {},
                 thinking: widget.store.thinking,
                 onThinking: widget.store.setThinking,
+                memory: c.memory,
+                onMemory: _toggleMemory,
               ),
             ),
           ],
