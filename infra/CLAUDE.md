@@ -49,6 +49,10 @@ Chỉ một profile Hermes (default, `~/.hermes`); không có bản dev/preview.
 - Biến môi trường: `.../reference/environment-variables.md`. Nhiều profile:
   `.../user-guide/multi-profile-gateways.md`.
 
+- Tốc độ: log proxy mỗi lượt có `prefill=N cached=M` (token llama phải tính lại / lấy từ prompt cache);
+  `prefill` lớn ở lượt `agent` = lượt lạnh (mất prefix, ~340 token/s). `GET :8080/_stats?since=<unix>` trả
+  các lượt gần đây (chỉ trong RAM); `pa-watch.py` `digest()` đọc nó cho dòng "Tốc độ" của báo cáo 24 h.
+
 ## Caddy (`Caddyfile`)
 
 - Biến môi trường có giá trị mặc định: `{$TÊN:mặc_định}` (thay lúc parse).

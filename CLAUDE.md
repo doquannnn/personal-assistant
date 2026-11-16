@@ -40,6 +40,8 @@ chạy `python3 docs-index/build.py`).
   trước khi viết, đừng viết theo trí nhớ.
 - Sửa Dart xong: chạy `flutter analyze` và `flutter test` trong `app/` (Flutter ở `~/flutter/bin`
   nếu không có trong PATH).
+- Trước commit: `./check` (analyze + test của app, unittest của `infra/` và `mcp_servers/*`);
+  `./check py` / `./check app` chạy riêng từng phần.
 - Docker Compose luôn gọi qua `./dc` (nạp `versions.env`); `docker compose` trần sẽ báo thiếu biến.
 - Thêm gói: `./dc run --rm flutter flutter pub add <gói>` (Dart), `./dc run --rm python uv add <gói>`
   (Python). Không sửa tay `pubspec.lock` / `uv.lock`; build dùng `--enforce-lockfile` / `--locked`.
