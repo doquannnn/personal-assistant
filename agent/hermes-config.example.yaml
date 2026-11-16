@@ -49,7 +49,8 @@ platform_toolsets:
   # ~40 bundled skills plus skill_* tools cost ~2.4K tokens on every chat.
   # mcp-research = our web lookup tools (mcp_servers/research); Hermes' own `web` toolset is off
   # so the model cannot pick the one-shot web_search instead.
-  api_server: [memory, mcp-research, session_search, todo, cronjob]
+  # mcp-gtasks = Google Tasks lists and reminders (mcp_servers/google-tasks).
+  api_server: [memory, mcp-research, mcp-gtasks, session_search, todo, cronjob]
 
 tools:
   tool_search:
@@ -90,3 +91,8 @@ mcp_servers:
     # A lookup takes 1-4 minutes; the default tool timeout is 300 s.
     url: http://127.0.0.1:8720/mcp
     timeout: 900
+  gtasks:
+    # Google Tasks: lists + reminders (compose service `google-tasks`, mcp_servers/google-tasks,
+    # same network namespace as the agent). Tool names on the model side: mcp_gtasks_add_tasks, ...
+    url: http://127.0.0.1:8730/mcp
+    timeout: 300
