@@ -1,0 +1,21 @@
+[FAIL] minimal r1 oppo-specs               39.9s search=0 read=0 cover=0.88 urls=0 table=0 no-search không tìm, vẫn đủ ý (lộ từ kiến thức cũ?)
+        ans: 'Dưới đây là thông số kỹ thuật của Oppo Find X10 5G dựa trên thông tin hiện có:\n\n*   **Màn hình:** 6.59 inch, công nghệ AMOLED/LTPO AMOLED, độ phân giải 1.5K.\n*   **Vi xử lý:** Mediatek Dimensity 9600M.\n*   **Bộ nhớ:** RAM 12GB/16GB; Bộ nhớ trong lên đến 1TB.\n*   **Hệ điều hành:** Android 17, giao di'
+[#---------] 12% 1/8 · còn ~5 phút [PASS] minimal r1 gold-today              121.2s search=1 read=0 cover=1.00 urls=5 table=2  
+        mcp__research__search_web: {"question": "giá vàng SJC hôm nay ngày 16/11/2026"}
+[##--------] 25% 2/8 · còn ~8 phút [FAIL] minimal r1 macbook-advice           25.4s search=0 read=0 cover=1.00 urls=0 table=3 no-search không tìm, vẫn đủ ý (lộ từ kiến thức cũ?)
+        ans: 'Hiện tại chưa có thông tin chính thức về dòng MacBook M5 vì Apple thường ra mắt chip mới theo chu kỳ hàng năm. Tuy nhiên, dựa trên dòng sản phẩm trước đó, bạn có thể cân nhắc như sau:\n\n| Tiêu chí | MacBook Air (M5 dự kiến) | MacBook Pro (M5 dự kiến) |\n| :--- | :--- | :--- |\n| **Phù hợp** | Lập trình'
+[###-------] 37% 3/8 · còn ~5 phút [PASS] minimal r1 followup-pro            222.2s search=1 read=0 cover=0.67 urls=7 table=2  
+        mcp__research__search_web: {"question": "thông số kỹ thuật iPhone 17 Pro Max series Apple"}
+mem0 trước lượt 2: 0 ký ức do lượt trước để lại
+[#####-----] 50% 4/8 · còn ~12 phút [FAIL] minimal r2 oppo-specs               12.7s search=0 read=0 cover=0.88 urls=0 table=0 no-search không tìm, vẫn đủ ý (lộ từ kiến thức cũ?)
+        ans: 'Dưới đây là thông số kỹ thuật của Oppo Find X10 5G dựa trên dữ liệu hiện có:\n\n*   **Màn hình:** AMOLED/LTPO AMOLED 6.59 inch, độ phân giải 1.5K.\n*   **Vi xử lý:** Chipset MediaTek Dimensity 9600M.\n*   **Bộ nhớ:** RAM 12GB/16GB; bộ nhớ trong lên đến 1TB.\n*   **Camera:** Hệ thống 3 camera (Chính 200MP'
+[######----] 62% 5/8 · còn ~7 phút [PASS] minimal r2 gold-today              118.4s search=1 read=0 cover=1.00 urls=5 table=2  
+        mcp__research__search_web: {"question": "giá vàng SJC hôm nay ngày 16/11/2026"}
+[#######---] 75% 6/8 · còn ~5 phút [PASS] minimal r2 macbook-advice          306.1s search=1 read=0 cover=1.00 urls=6 table=3  
+        mcp__research__search_web: {"question": "MacBook Air M5 vs MacBook Pro M5 specs comparison and price in Vietnam"}
+[########--] 87% 7/8 · còn ~3 phút [PASS] minimal r2 followup-pro            212.5s search=1 read=0 cover=1.00 urls=5 table=2  
+        mcp__research__search_web: {"question": "thông số kỹ thuật iPhone 17 Pro Max"}
+cleanup: SOUL.md / USER.md / MEMORY.md restored
+cleanup: chờ mem0 tách xong các lượt cuối rồi xoá ký ức của bench…
+cleanup: đã xoá 0 ký ức của bench; mem0 còn 2 (trước khi chạy: 2)
+SUMMARY level=minimal soul_hint=False: 5/8 pass  failures={'no-search': 3}  cover=0.93  secs avg=132 max=306  | giá cả=2/2  nhiều khía cạnh=1/2  nối tiếp=2/2  thông số=0/2

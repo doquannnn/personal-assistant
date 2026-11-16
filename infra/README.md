@@ -30,7 +30,7 @@ chat (GET) nhưng gửi tin (POST) bị 403 → app báo "Không kết nối đ�
 | `autodeploy.sh` + `systemd/pa-deploy.{service,timer}` | Mỗi 2 phút kiểm tra `origin/main`; có commit mới → build image `pa-web`, thay container `web` |
 | `deploy.sh` | Deploy ngay, không chờ timer |
 | `backup.sh` + `systemd/pa-backup.{service,timer}` | Backup `~/.hermes` + snapshot mem0 (qdrant) hằng ngày |
-| `mem0.sh`, `mem0-patch-queue.py` | Cài plugin bộ nhớ dài hạn mem0 vào `~/.hermes` (start.sh gọi mỗi lần bật), vá để không bỏ lượt — mục 4d |
+| `mem0.sh`, `mem0-patch-queue.py`, `mem0-patch-instructions.py`, `mem0-instructions.txt` | Cài plugin bộ nhớ dài hạn mem0 vào `~/.hermes` (start.sh gọi mỗi lần bật), vá để không bỏ lượt và để chỉ lưu sự thật về người dùng — mục 4d |
 | `searxng/settings.yml` | Cấu hình SearXNG: bật `format=json`, tắt limiter / autocomplete / image proxy |
 | `llama-server.sh`, `llm-proxy.py`, `llm-warmup.py`, `pa-watch.py` | Chạy trong container `llm`, `llm-proxy`, `llm-warmup`, `watch` |
 
@@ -132,6 +132,17 @@ lại những sự thật liên quan và chèn vào tin nhắn trong `<memory-co
   LLM của plugin từ 120 s lên 900 s, không thì request bị giữ lâu hết giờ và mất lượt.
   Một slot llama: tách sự thật giữa cuộc chat sẽ bắt người dùng chờ và đẩy prompt cache ra.
   Log: dòng `bg    effort=none -> off … held=…s` trong `./dc logs llm-proxy`.
+- **Chỉ lưu sự thật về người dùng.** Plugin gửi cả câu trả lời của trợ lý cho mem0, và prompt tách
+  sự thật của mem0 (mem0ai 2.2.1) bảo lưu cả "information researched": thông số, giá, tin tức tra
+  được bị lưu lại, lượt sau agent thấy ký ức đó và trả lời luôn bằng số liệu cũ, không gọi
+  `search_web`. Sửa bằng khoá `custom_instructions` của mem0 (được nối vào prompt tách, ưu tiên cao
+  nhất): luật nằm ở `infra/mem0-instructions.txt`, `mem0.sh` chép vào `oss.custom_instructions`
+  trong `~/.hermes/mem0.json` (khoá duy nhất script ghi đè ở file này; sửa luật thì sửa file trong
+  repo, file rỗng = bỏ luật), và `mem0-patch-instructions.py` vá `_backend.py` của plugin để khoá
+  đó tới được mem0 (bản gốc chỉ truyền `vector_store` / `llm` / `embedder`). Đang chạy mà đổi luật:
+  `infra/mem0.sh` rồi `./dc restart agent`. Không chọn cách bỏ hẳn câu trả lời của trợ lý trong
+  `sync_turn`: plugin không biết lượt nào là tra cứu, và mem0 cần câu của trợ lý để hiểu những câu
+  như "ừ đúng rồi". Đo: `bench/RESULTS-web-research.md` mục 12.
 - `classify()` của AUTO bỏ qua khối `<memory-context>`, không thì mọi câu thành "complex" (~19 s).
 - Embedding: `ollama` (`bge-m3`, 1024 chiều, đa ngôn ngữ) chạy CPU, không cấp GPU. Dữ liệu:
   `~/.local/share/personal-assistant/mem0/{qdrant,ollama}`.
@@ -141,8 +152,12 @@ lại những sự thật liên quan và chèn vào tin nhắn trong `<memory-co
   `~/.hermes/config.yaml` rồi `./dc up -d agent llm-proxy research`.
 - Xem kho: `./dc exec -T agent /opt/hermes/.venv/bin/python -c "import urllib.request as u;
   print(u.urlopen('http://qdrant:6333/collections/hermes').read())"`.
-- Biết trước: mem0 chỉ cộng dồn (giữ cả giá trị cũ lẫn mới, model tự chọn cái mới) và vẫn lưu
-  ít rác từ câu hỏi kiến thức chung.
+- Biết trước: mem0 chỉ cộng dồn (giữ cả giá trị cũ lẫn mới, model tự chọn cái mới). Luật trên là
+  lời dặn cho Gemma chứ không phải bộ lọc cứng: thỉnh thoảng vẫn có thể lọt một ký ức không phải
+  về người dùng. Ký ức đã lưu từ trước khi có luật không tự mất (xoá bằng tool `mem0_delete` hoặc
+  API của qdrant).
+- Bench chat với stack chính (`bench/app_*_suite.py`) tự xoá ký ức mem0 do nó tạo ra
+  (`bench/mem0_cleanup.py`); `bench/memprov` dùng qdrant riêng, không đụng kho thật.
 
 ## 4c. Canh lỗi (`watch`)
 
