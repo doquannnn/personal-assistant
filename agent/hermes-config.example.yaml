@@ -50,7 +50,8 @@ platform_toolsets:
   # mcp-research = our web lookup tools (mcp_servers/research); Hermes' own `web` toolset is off
   # so the model cannot pick the one-shot web_search instead.
   # mcp-gtasks = Google Tasks lists and reminders (mcp_servers/google-tasks).
-  api_server: [memory, mcp-research, mcp-gtasks, session_search, todo, cronjob]
+  # mcp-google = Gmail + Calendar (mcp_servers/google).
+  api_server: [memory, mcp-research, mcp-gtasks, mcp-google, session_search, todo, cronjob]
 
 tools:
   tool_search:
@@ -96,3 +97,9 @@ mcp_servers:
     # same network namespace as the agent). Tool names on the model side: mcp_gtasks_add_tasks, ...
     url: http://127.0.0.1:8730/mcp
     timeout: 300
+  google:
+    # Gmail + Google Calendar (compose service `google`, mcp_servers/google; infra/README.md 4f).
+    # Not Google's hosted gmailmcp/calendarmcp servers: those need a Workspace Developer Preview
+    # enrollment and cannot send mail.
+    url: http://127.0.0.1:8740/mcp
+    timeout: 120

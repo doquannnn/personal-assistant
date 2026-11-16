@@ -1,0 +1,13 @@
+# MCP server "google": Gmail + Google Calendar cho Hermes (gọi thẳng REST API, chỉ cần gói mcp).
+# Thêm gói: ./dc run --rm python uv add --package google <gói>  (ghi file này + uv.lock ở gốc).
+[project]
+name = "google"
+version = "0.0.0"
+description = "Personal Assistant: MCP server Gmail + Google Calendar"
+requires-python = ">=3.14"
+dependencies = [
+    "mcp>=2.3.0",
+]
+
+[tool.uv]
+package = false

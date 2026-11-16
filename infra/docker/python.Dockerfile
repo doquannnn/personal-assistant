@@ -3,6 +3,7 @@
 #   target base   chỉ có dependency đã khoá (uv.lock) — nền cho llm-proxy / llm-warmup
 #   target runtime  + infra/llm-proxy.py, llm-warmup.py, pa-watch.py — image của llm-proxy, llm-warmup, watch
 #   target research  + gói của mcp_servers/research (mcp, trafilatura) và code của nó — image của service research
+#   target google  + gói của mcp_servers/google (mcp) và code của nó — image của service google (Gmail + Calendar)
 #   target tools  thêm git; repo được bind mount vào /work — chạy uv add, docs-index/build.py, bench
 ARG PYTHON_VERSION
 ARG UV_VERSION
@@ -27,6 +28,7 @@ WORKDIR /app
 COPY --chown=dev:dev pyproject.toml uv.lock .python-version ./
 # Thành viên workspace: uv cần pyproject của chúng để đối chiếu uv.lock (--locked).
 COPY --chown=dev:dev mcp_servers/research/pyproject.toml mcp_servers/research/
+COPY --chown=dev:dev mcp_servers/google/pyproject.toml mcp_servers/google/
 RUN --mount=type=cache,target=/tmp/uv-cache,uid=${PA_UID},gid=${PA_GID} \
     uv sync --locked --no-dev
 
@@ -43,6 +45,13 @@ RUN --mount=type=cache,target=/tmp/uv-cache,uid=${PA_UID},gid=${PA_GID} \
     uv sync --locked --no-dev --package research
 COPY --chown=dev:dev mcp_servers/research/*.py /app/mcp_servers/research/
 CMD ["python", "-u", "/app/mcp_servers/research/server.py"]
+
+# MCP server Gmail + Google Calendar.
+FROM base AS google
+RUN --mount=type=cache,target=/tmp/uv-cache,uid=${PA_UID},gid=${PA_GID} \
+    uv sync --locked --no-dev --package google
+COPY --chown=dev:dev mcp_servers/google/*.py /app/mcp_servers/google/
+CMD ["python", "-u", "/app/mcp_servers/google/server.py"]
 
 # Khai báo sau cùng nhưng không dựa vào tools: `--target runtime` chỉ build base + lớp này.
 FROM base AS runtime

@@ -219,6 +219,35 @@ PA_GTASKS_MOCK=1 ./start.sh                       # thử khi chưa có tài kho
 bench/app_google_tasks_suite.py --mock            # model local tạo list/nhắc nhở từ một export Apple Reminders
 ```
 
+## 4f. Gmail + Google Calendar
+
+Service `google` (`mcp_servers/google/`, Python) là MCP server cho Hermes, nghe ở `127.0.0.1:8740/mcp` trong network
+namespace của `agent`, không publish cổng. Nó gọi thẳng Gmail API và Calendar API. Hermes: `mcp_servers.google` +
+toolset `mcp-google` (`agent/hermes-config.example.yaml`), luật dùng tool ở `agent/SOUL.md`. Tool:
+`calendar_list_events`, `calendar_create_event`, `calendar_update_event`, `calendar_delete_event`, `gmail_search`,
+`gmail_read`, `gmail_send` (`to: ["me"]` = chính bạn), `gmail_draft`.
+
+Không dùng MCP hosted của Google (`gmailmcp.googleapis.com`, `calendarmcp.googleapis.com`): mọi tool trả về "project
+must be enrolled in the Google Workspace Developer Preview Program" (đo 2026-11-16), và bản Gmail không gửi được mail.
+
+Kết nối, làm một lần (dùng chung project Google Cloud và client Desktop app với Google Tasks, mục 4e):
+
+1. **APIs & Services → Library**: bật **Gmail API** và **Google Calendar API**.
+2. **Data Access → Add scope**: `gmail.readonly`, `gmail.compose` (nháp + gửi), `calendar.events`,
+   `calendar.calendarlist.readonly`.
+3. Chạy `python3 infra/google-auth.py`, mở link **trên máy này**, đồng ý quyền. Script chép `credentials.json` từ
+   `google-tasks/` nếu chưa có, ghi `~/.config/personal-assistant/google/token.json` (quyền 600). Server tự đọc lại
+   token khi file đổi, không cần restart.
+
+App Google ở chế độ Testing thì refresh token hết hạn sau 7 ngày; tool sẽ trả lời lỗi đăng nhập, chạy lại bước 3.
+
+```bash
+python3 infra/google-auth.py --check                  # 0 = có token, 2 = chưa đăng nhập, 3 = thiếu credentials.json
+./dc build google && ./dc up -d google                # sửa code xong
+cd mcp_servers/google && python3 -m unittest          # test không cần Google
+./dc logs -f google                                   # mỗi lần gọi tool một dòng
+```
+
 ## 5. Cài PWA trên iPhone
 
 1. Mở **Safari** (bắt buộc Safari) → vào `https://<tên>.ngrok-free.app`.

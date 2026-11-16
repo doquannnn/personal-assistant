@@ -4,6 +4,7 @@ requires-python = ">=3.14"
 
 [manifest]
 members = [
+    "google",
     "personal-assistant",
     "research",
 ]
@@ -310,6 +311,17 @@ sdist = { url = "https://files.pythonhosted.org/packages/da/c6/8bb3f0584e7affe13
 wheels = [
     { url = "https://files.pythonhosted.org/packages/7f/58/73739bc1e168f309aeb8cc29b5866a134da8dbd4f69af947fc93462f1e33/dateparser-1.5.0-py3-none-any.whl", hash = "sha256:7c4e088f25458f57db391510035af0878439a6df71d159318dcdb0a7553932e3", size = 373447, upload-time = "2026-11-04T12:43:22.781Z" },
 ]
+
+[[package]]
+name = "google"
+version = "0.0.0"
+source = { virtual = "mcp_servers/google" }
+dependencies = [
+    { name = "mcp" },
+]
+
+[package.metadata]
+requires-dist = [{ name = "mcp", specifier = ">=2.3.0" }]
 
 [[package]]
 name = "h11"
