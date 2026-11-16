@@ -119,7 +119,8 @@ gateway đang chạy), rồi mở thử zip và `state.db` để chắc backup d
 Chạy kèm bộ nhớ có sẵn của Hermes (USER.md / MEMORY.md vẫn bật, SOUL.md không đổi). Mỗi lượt chat
 plugin mem0 (trong `agent`) tách sự thật bằng Gemma, lưu vector vào `qdrant`. Lượt sau nó tìm
 lại những sự thật liên quan và chèn vào tin nhắn trong `<memory-context>`. Đo ở
-`bench/RESULTS.md` (bộ khó: mem0 36/36, chỉ bộ nhớ có sẵn 20/36; câu hỏi ~3 s).
+`bench/RESULTS.md` (bộ khó: mem0 36/36 khi chưa có luật "chỉ lưu sự thật về người dùng", 69/72 khi có; chỉ bộ nhớ có sẵn
+20/36; câu hỏi ~3 s).
 
 - `start.sh` gọi `infra/mem0.sh` trước khi bật agent: `hermes plugins install mem0` (bản
   `HERMES_MEM0_PLUGIN`), vá `sync_turn` (`mem0-patch-queue.py`: hàng đợi; bản gốc bỏ luôn lượt nào
@@ -142,7 +143,8 @@ lại những sự thật liên quan và chèn vào tin nhắn trong `<memory-co
   đó tới được mem0 (bản gốc chỉ truyền `vector_store` / `llm` / `embedder`). Đang chạy mà đổi luật:
   `infra/mem0.sh` rồi `./dc restart agent`. Không chọn cách bỏ hẳn câu trả lời của trợ lý trong
   `sync_turn`: plugin không biết lượt nào là tra cứu, và mem0 cần câu của trợ lý để hiểu những câu
-  như "ừ đúng rồi". Đo: `bench/RESULTS-web-research.md` mục 12.
+  như "ừ đúng rồi". Đo: `bench/RESULTS-web-research.md` mục 12. Bộ khó về ký ức với luật này:
+  69/72 máy chấm (71/72 chấm tay), 0 ký ức rác (`bench/RESULTS.md`, mục cuối).
 - `classify()` của AUTO bỏ qua khối `<memory-context>`, không thì mọi câu thành "complex" (~19 s).
 - Embedding: `ollama` (`bge-m3`, 1024 chiều, đa ngôn ngữ) chạy CPU, không cấp GPU. Dữ liệu:
   `~/.local/share/personal-assistant/mem0/{qdrant,ollama}`.

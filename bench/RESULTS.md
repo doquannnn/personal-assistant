@@ -704,3 +704,30 @@ stack chính không đổi; vẫn hàng đợi mem0 + hoãn LLM khi rảnh (`SID
 
 **Kết luận:** với bản sửa này, mem0 vừa đúng nhất (36/36) vừa nhanh gần bằng bộ nhớ có sẵn
 (3.2s so với 2.2s). Bản sửa cũng không ảnh hưởng gì khi chưa bật provider (không có khối ký ức).
+
+## mem0 chỉ lưu sự thật về người dùng: bộ khó (2026-11-16)
+
+Luật `custom_instructions` (`infra/mem0-instructions.txt`, vá bằng `infra/mem0-patch-instructions.py`;
+lý do và phép đo phần tra cứu web ở `RESULTS-web-research.md` mục 12). Cấu hình `hard-mem0-userfacts`
+= `hard-mem0` + luật này, 4 lượt, stack bench riêng (`pa-membench`), `SIDE_IDLE=20`.
+Log: `runs/20261116-memprov-hard-userfacts{,-b}.{jsonl,log}`.
+
+| mem0, bộ khó | Đúng (máy chấm) | Ký ức / lượt | Nhóm rác / lượt | Trung vị một câu |
+|---|---:|---:|---:|---:|
+| Không luật (4 lượt: 14/11 và 15/11) | 17, 17, 18, 18 = 70/72 | 36–45 | 3–6 trên 7 | 3.2s (15/11) |
+| **Có luật** (4 lượt) | 18, 16, 17, 18 = **69/72** | **20–32** | **0** | 2.8s |
+
+- **Rác về 0 ở cả 4 lượt** (flan, Everest, React/Vue, phim, blockchain, "User was recommended…" không còn).
+  Kho còn lại toàn sự thật về người dùng, kể cả các ý nói lướt: em trai Minh (sinh nhật 3/9, Hà Nội),
+  chó Mực của Minh, chị Lan đồng nghiệp dị ứng đậu phộng, không ăn cay.
+- **Không đạt 36/36 ở mọi cặp lượt**: 3 câu bị máy chấm trượt trong 72.
+  - `home` (lượt 2): trả lời "Thủ Đức" thay vì Dĩ An. Lỗi thật. Cũng là câu từng trượt khi chưa có luật
+    (14/11, lượt 2): mem0 chỉ cộng dồn, "moved to Thu Duc" và "moved to Dĩ An" nằm cạnh nhau không có thứ tự.
+  - `tuan-danang` (lượt 2): chỉ đúng người bạn đại học, nhưng kể thêm em họ Tuấn nên dính mẫu cấm.
+  - `dog-own` (lượt 3): trả lời đúng ("không thấy nhắc đến việc bạn nuôi chó"), dính mẫu cấm vì có cụm
+    "bạn nuôi chó". Chấm tay thì 2 câu sau là đạt: **71/72**.
+- Kết luận: luật không làm mất sự thật nào về người dùng trong bộ khó và bỏ hết rác; điểm ngang mức
+  không luật trong biên độ nhiễu (70/72 so với 69/72 máy chấm), không chứng minh được là bằng tuyệt đối.
+  Con số "36/36" ở các mục trên là của 2 lượt ngày 15/11.
+- Chưa sửa: mẫu chấm của `dog-own` và `tuan-danang` quá chặt; mem0 không ghi thứ tự thời gian khi một
+  giá trị đổi 2 lần.

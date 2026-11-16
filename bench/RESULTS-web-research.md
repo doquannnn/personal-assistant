@@ -98,9 +98,32 @@ có link). Mỗi cấu hình mới chạy 1 lượt: chênh lệch 1-2 câu gi�
     không tìm, macbook-advice không tìm dù không còn ký ức nào. Đã bỏ câu đó. Gốc vấn đề là mem0 lưu cả
     nội dung trợ lý tra cứu được; chưa sửa (plugin không truyền `custom_instructions` của mem0 xuống).
 
+12. **mem0 chỉ lưu sự thật về người dùng (`custom_instructions`).** Sửa gốc của mục 11:
+    `infra/mem0-patch-instructions.py` vá plugin để chuyển `oss.custom_instructions` trong
+    `~/.hermes/mem0.json` xuống mem0; nội dung luật ở `infra/mem0-instructions.txt` (`infra/mem0.sh` chép
+    vào). Không chọn cách bỏ phần trả lời của trợ lý ở lượt tra cứu: `sync_turn` chỉ nhận hai chuỗi, không
+    biết lượt nào là tra cứu, và bỏ hẳn thì mất ngữ cảnh của câu như "ừ đúng rồi".
+    - Thử riêng lời nhắc tách của mem0 trên Gemma local (lane `/bg/v1`, không ghi vào mem0), số ký ức tách
+      ra trước → sau: oppo-specs 5 → 0, macbook 5 → 0, giá vàng 1 → 0, công thức bánh flan 1 → 0. Các lượt
+      có sự thật về người dùng vẫn giữ: em trai Minh nói lướt trong yêu cầu viết lời chúc, chó của em trai,
+      không ăn cay, "định mua…" (chỉ giữ ý định, bỏ thông số), "ừ đúng rồi".
+    - Chạy thật `-k oppo-specs,macbook,followup,gold -n 2 --keep-mem0` (`runs/web-mem0-user-facts.jsonl`,
+      không xoá ký ức giữa hai lượt): mem0 chạy 10 lần tách, **lưu 0 ký ức** (trước lượt 2: 0; lúc kết
+      thúc bench xoá 0, còn đúng 2 ký ức có từ trước). Ở lượt 2, gold-today, macbook-advice và followup-pro
+      đều gọi `search_web`.
+    - Điểm 5/8, ba câu hỏng đều là không tìm và không do ký ức mới: oppo-specs hỏng cả 2 lượt vì 2 ký ức
+      Oppo cũ (tạo 15/11, trước khi có luật) vẫn nằm trong mem0; macbook-advice lượt 1 trả lời từ kiến thức
+      của model khi mem0 không có ký ức nào về nó (lượt 2 có tìm), giống mục 11.
+    - Đây là luật mềm (lời dặn cho LLM tách), không phải bộ lọc cứng. Bộ khó về ký ức với luật này: xem
+      `RESULTS.md`, mục "mem0 chỉ lưu sự thật về người dùng".
+    - Các bench chạy trên stack chính (`app_web_research_suite.py`, `app_memory_suite.py`,
+      `app_session_search_suite.py`) giờ dùng chung `bench/mem0_cleanup.py` để xoá ký ức mem0 chúng sinh
+      ra. `bench/memprov` chạy stack riêng (`pa-membench`, qdrant riêng) nên không đụng mem0 của app.
+
 ## Chạy lại
 
 ```bash
 bench/app_web_research_suite.py --log bench/runs/x.jsonl          # cả 15 câu, ~35 phút với tool riêng
 bench/app_web_research_suite.py -k oppo,iphone -n 2
+bench/app_web_research_suite.py -k oppo-specs,gold -n 2 --keep-mem0   # giữ ký ức mem0 giữa các lượt (đo mục 12)
 ```
