@@ -51,6 +51,18 @@ Future<HermesAssistantClient> _client(MockClient http) async {
 }
 
 void main() {
+  test('tool params show names found in the turn results', () {
+    final c = StepCollector();
+    c.add({'role': 'assistant', 'tool_calls': [
+      {'id': 'a', 'function': {'name': 'mcp__gtasks__find_tasklists', 'arguments': '{}'}},
+      {'id': 'b', 'function': {'name': 'mcp__gtasks__delete_object', 'arguments': '{"id":"X1","type":"tasklist"}'}},
+    ]});
+    c.add({'role': 'tool', 'tool_call_id': 'a', 'content': '{"result": "[{\\"id\\":\\"X1\\",\\"title\\":\\"Subscription\\"}]"}'});
+    c.add({'role': 'tool', 'tool_call_id': 'b', 'content': '{"result": "{}"}'});
+    final steps = c.take();
+    expect(steps[1].params, ['id: Subscription (X1)', 'type: tasklist']);
+  });
+
   test('live stream: thinking, tool start/end, then the turn transcript', () async {
     final sse = [
       _frame('tool.progress', {'tool_name': '_thinking', 'delta': 'Cần giá mới nhất'}),

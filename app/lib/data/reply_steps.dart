@@ -48,6 +48,11 @@ class ReplyStep {
   final String? callId;
   StepStatus status;
 
+  /// id → title of the objects this step's result named (a task list, a
+  /// task...), and, on every step of a turn, of all the turn's results: the
+  /// arguments only carry opaque ids.
+  Map<String, String> names = {};
+
   /// Pages a web tool returned (search hits, pages read).
   List<WebSource> sources = const [];
 
@@ -107,8 +112,37 @@ class ReplyStep {
     return [
       for (final e in args.entries)
         if (e.key != shown && e.value != null && '${e.value}'.trim().isNotEmpty)
-          '${e.key}: ${_cut(_oneLine(e.value is String ? e.value as String : jsonEncode(e.value)))}',
+          '${e.key}: ${_cut(_oneLine(_named(e.value)))}',
     ];
+  }
+
+  String _named(Object? v) {
+    if (v is String) {
+      final n = names[v];
+      return n == null ? v : '$n ($v)';
+    }
+    return jsonEncode(v);
+  }
+
+  static void _harvest(Object? node, Map<String, String> out) {
+    if (node is String) {
+      final t = node.trim();
+      if (t.startsWith('{') || t.startsWith('[')) {
+        try {
+          _harvest(jsonDecode(t), out);
+        } catch (_) {}
+      }
+    } else if (node is List) {
+      for (final e in node) {
+        _harvest(e, out);
+      }
+    } else if (node is Map) {
+      final id = node['id'], title = node['title'];
+      if (id is String && title is String && title.isNotEmpty) out[id] = title;
+      for (final v in node.values) {
+        _harvest(v, out);
+      }
+    }
   }
 
   static String _cut(String s) => s.length <= 120 ? s : '${s.substring(0, 120)}…';
@@ -141,6 +175,7 @@ class ReplyStep {
     } else {
       json = content;
     }
+    if (json != null) _harvest(json, names);
     if (json is Map) {
       // An MCP tool's text may come wrapped: {"result": "..."}.
       for (final key in const ['result', 'content', 'text', 'output']) {
@@ -260,6 +295,10 @@ class StepCollector {
   /// The steps collected so far; the collector starts over.
   List<ReplyStep> take() {
     final out = List<ReplyStep>.of(_steps);
+    final all = <String, String>{for (final s in out) ...s.names};
+    for (final s in out) {
+      s.names = all;
+    }
     _steps.clear();
     _byCallId.clear();
     return out;
