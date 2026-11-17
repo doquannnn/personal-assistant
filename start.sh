@@ -120,6 +120,9 @@ else
     say "Chưa có image: ${MISSING[*]} — build (lần đầu mất vài phút)…"
     dc build "${MISSING[@]}" || die "Build image lỗi"
   fi
+  # Code Python (infra/*.py, mcp_servers) được chép vào image lúc build: image cũ = proxy/watch/mcp chạy
+  # code cũ (nút bộ nhớ báo "PUT không hỗ trợ" dù đã merge). Build lại luôn; layer không đổi thì vài giây.
+  dc build llm-proxy mcp >/dev/null || warn "Build lại image Python lỗi — dùng image hiện có"
 fi
 
 # Bộ nhớ dài hạn: cài/kiểm tra plugin mem0 trước khi agent bật (agent nạp plugin lúc khởi động).
