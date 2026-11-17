@@ -74,6 +74,25 @@ ban tin tuc thoi su tieu diem nong hot diem bao chinh noi bat headline headlines
 breaking the of in on about hom nay ngay sang trua chieu toi qua tuan viet nam vietnam vn trong nuoc
 24h""".split())
 
+# Daily service listings, not news: dropped unless the question asks for them ("tin xổ số hôm nay").
+ROUTINE = re.compile(r"\b(xo so|xs(mb|mn|mt|kt)|ket qua xs|vietlott|tu vi|cung hoang dao|horoscope|lich am|"
+                     r"lich cat dien|lich cup dien|du bao thoi tiet|thoi tiet (hom nay|ngay mai)|"
+                     r"gia (ca phe|tieu|heo hoi|lua|thep|sau rieng) hom nay|"
+                     # match listings, not a match: "Lịch thi đấu bóng đá hôm nay 17/11", "Kết quả bóng
+                     # đá, tỷ số trực tuyến hôm nay"
+                     r"lich thi dau bong da( moi nhat)? hom nay|ket qua bong da( ty so bong da truc tuyen)? hom nay|"
+                     r"ty so (bong da )?truc tuyen|(lich thi dau va )?truc tiep bong da( viet nam)? hom nay|"
+                     r"lich phat song)\b")
+# Advertorial wording (brand stories, product launches): such a story only stays a candidate when
+# 3+ sites carry it. "giải pháp" alone is not here: "giải pháp chống ngập" is news.
+PROMO = re.compile(r"\b(uu dai|khuyen mai|giam gia|qua tang|dau an|hanh trinh phat trien|dong hanh cung|"
+                   r"lan toa|nang tam|kien tao|but pha|toi uu|trai nghiem|nha ban hang|nha ban|"
+                   r"khach hang|thuong hieu|ra mat san pham|san sang cho giai doan)\b")
+# Capitalised words that are offices, not names: "Tổng Bí thư, Chủ tịch nước Tô Lâm" names only Tô Lâm.
+ROLE = set("""tong bi thu chu tich nuoc thu tuong pho bo truong quoc hoi dang uy ban nhan dan thanh pho tinh
+so giam doc cong an toa an vien kiem sat ngan hang nha nuoc chinh phu trung uong dai su tuyen doi clb fc
+hlv tp""".split())
+
 PICK_PROMPT = """Today is {today}. The user asked: {question}
 
 Candidate news stories from {sites} news sites, numbered. "sites" = how many sites carry the story
@@ -190,12 +209,41 @@ def pairs(text):
     return [f"{a} {b}" for a, b in zip(t, t[1:])] or t
 
 
+def names(title):
+    """Proper names in a headline (folded): capitalised words that are not the first word of a clause
+    and not an office ("Tổng Bí thư", "Chủ tịch nước")."""
+    out = set()
+    for clause in re.split(r"[:.;!?\-–—|\"“”'‘’]", title):
+        words = re.findall(r"[^\W\d_]+", clause)
+        for w in words[1:]:
+            key = rank.fold(w)
+            if w[0].isupper() and key not in ROLE and len(key) > 1:
+                out.add(key)
+    return out
+
+
+def clash(a, b):
+    """Two headlines about different happenings of one person: each names someone or somewhere the
+    other never mentions ("đón Tổng thống Chile" vs "gặp Tập Cận Bình tại Thâm Quyến", both "Tô Lâm").
+    A match preview and its result do not clash: the preview's names are all in the result."""
+    ta = set(rank.tokens(a["title"] + " " + a.get("desc", "")))
+    tb = set(rank.tokens(b["title"] + " " + b.get("desc", "")))
+    return bool(names(a["title"]) - tb) and bool(names(b["title"]) - ta)
+
+
+def promo(event):
+    return any(PROMO.search(rank.fold(i["title"] + " " + first_sentence(i.get("desc") or "", 160)))
+               for i in event)
+
+
 class Digest:
     def __init__(self, question, news, feed, llm, today="", now=time.time, clock=time.monotonic, log=print,
                  feeds=FEEDS):
         self.q, self.news, self.feed, self.llm = question, news, feed, llm
         self.today, self.now, self.clock, self.log, self.feeds = today, now, clock, log, feeds
         self.topic = topic_words(question)
+        self.wants_routine = bool(ROUTINE.search(rank.squash(question)) or re.search(
+            r"\b(xo so|tu vi|thoi tiet|gia vang|gia xang)\b", rank.fold(question)))
         self.items = []          # [{"url", "title", "desc", "published", "domain", "tag", "via"}]
         self.blocked = 0
         self.stopped = ""
@@ -248,7 +296,7 @@ class Digest:
                 continue
             if day and day < datetime.datetime.fromtimestamp(now - MAX_AGE, VN).date():
                 continue  # an old piece the feed lists again
-            if not self.relevant(r):
+            if not self.relevant(r) or (ROUTINE.search(rank.squash(r["title"])) and not self.wants_routine):
                 continue
             seen.add(url)
             self.items.append({**r, "url": url, "domain": domain(url), "published": when,
@@ -280,7 +328,7 @@ class Digest:
             best, score = None, SAME_EVENT
             for e in events:
                 s = sum(x * e["vec"].get(p, 0.0) for p, x in vecs[i].items())
-                if s >= score:
+                if s >= score and not clash(self.items[i], self.items[e["members"][0]]):
                     best, score = e, s
             if best is None:
                 events.append({"members": [i], "vec": dict(vecs[i])})
@@ -298,7 +346,8 @@ class Digest:
             for a in range(len(events)):
                 for b in range(a + 1, len(events)):
                     ea, eb = events[a], events[b]
-                    if sum(x * eb["vec"].get(p, 0.0) for p, x in ea["vec"].items()) >= SAME_GROUP:
+                    if (sum(x * eb["vec"].get(p, 0.0) for p, x in ea["vec"].items()) >= SAME_GROUP
+                            and not clash(self.items[ea["members"][0]], self.items[eb["members"][0]])):
                         ea["members"] += eb["members"]
                         v = {p: ea["vec"].get(p, 0.0) + eb["vec"].get(p, 0.0) for p in ea["vec"].keys() | eb["vec"].keys()}
                         norm = math.sqrt(sum(x * x for x in v.values())) or 1.0
@@ -322,11 +371,11 @@ class Digest:
         return {w for w in text.split() if len(w) > 1 and not w.isdigit() and w not in skip}
 
     def related(self, a, b):
-        return len(self.words(a) & self.words(b)) >= 2
+        return len(self.words(a) & self.words(b)) >= 2 and not clash(self.lead(a), self.lead(b))
 
     def near(self, a, b):
         va, vb = self.vecs.get(id(a), {}), self.vecs.get(id(b), {})
-        return sum(x * vb.get(p, 0.0) for p, x in va.items()) >= NEAR
+        return sum(x * vb.get(p, 0.0) for p, x in va.items()) >= NEAR and not clash(self.lead(a), self.lead(b))
 
     @staticmethod
     def sites(event):
@@ -391,7 +440,11 @@ class Digest:
 
     # ---- choose ---------------------------------------------------------------------------
     def choose(self, events):
-        cands = sorted(events, key=lambda e: -self.score(e))[:CANDIDATES]
+        ads = [e for e in events if self.sites(e) < 3 and promo(e)]
+        if ads:
+            self.log(f"skip {len(ads)} advertorial-looking stories: {[self.lead(e)['title'][:60] for e in ads]}")
+        skip = {id(e) for e in ads}
+        cands = sorted((e for e in events if id(e) not in skip), key=lambda e: -self.score(e))[:CANDIDATES]
         lines = [self.line(n, e) for n, e in enumerate(cands, 1)]
         topic = f" (about: {' '.join(self.topic)})" if self.topic else ""
         all_sites = len({i["domain"] for i in self.items})
@@ -429,8 +482,10 @@ class Digest:
             for e in cands:  # too few: top up with the best-ranked ones left
                 if len(chosen) >= (WANT if check else MIN_STORIES):
                     break
-                if self.topic and not any(self.on_topic(i) for i in e):
-                    continue  # the model skipped it, and nothing says it is about the topic
+                if check and self.topic and not any(self.on_topic(i) for i in e):
+                    continue  # the model skipped it, and nothing says it is about the topic; the last
+                    # top-up (still under 6) takes it anyway: the topic search found it ("Đức vùi dập
+                    # Hà Lan" never says "bóng đá")
                 if not any(id(i) in absorbed for i in e):
                     take(e)
         self.log(f"choose: {len(cands)} candidates, model picked {picked_by_model}, {twins} near twins "
@@ -456,7 +511,9 @@ class Digest:
                 got = Counter(pairs(r["title"]))
                 shared = sum((want & got).values())
                 if shared / math.sqrt(sum(want.values()) * sum(got.values()) or 1) >= 0.4:
-                    item = {**r, "url": url, "domain": domain(url), "published": parse_date(r.get("published"))}
+                    item = {**r, "url": url, "domain": domain(url), "published": parse_date(r.get("published")),
+                            "title": clean_title(r["title"], domain(url)),
+                            "desc": BYLINE.sub("", INVISIBLE.sub("", r.get("desc") or "")).strip()}
                     self.items.append(item)
                     e.append(item)
                     found += 1

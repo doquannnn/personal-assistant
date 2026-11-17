@@ -169,6 +169,36 @@ class Digest(unittest.TestCase):
         self.assertIn("Đắk Lắk", out)
         self.assertIn("Cầu Crimea", out)
 
+    def test_one_leaders_two_meetings_stay_two_stories(self):
+        stories = dict(STORIES)
+        stories["https://a.vn/rss"] = STORIES["https://a.vn/rss"] + [item(
+            "https://a.vn/chile.html", "Tổng Bí thư, Chủ tịch nước chủ trì lễ đón Tổng thống Chile",
+            "Tổng Bí thư, Chủ tịch nước Tô Lâm chủ trì lễ đón Tổng thống Chile Jose Antonio Kast.")]
+        stories["https://b.vn/rss"] = STORIES["https://b.vn/rss"] + [item(
+            "https://b.vn/tq.html", "Tổng Bí thư, Chủ tịch nước Tô Lâm gặp Tập Cận Bình tại Thâm Quyến",
+            "Tổng Bí thư, Chủ tịch nước Tô Lâm hội đàm với Tập Cận Bình.")]
+        model = Model(groups=[("Tổng Bí thư, Chủ tịch nước",)], first="Tập Cận Bình")
+        d, out, _ = digest(model=model, stories=stories)
+        lines = [x for x in out.splitlines() if re.match(r"\d+\. ", x)]
+        self.assertTrue(any("Chile" in x for x in lines))
+        self.assertTrue(any("Tập Cận Bình" in x for x in lines))
+        self.assertFalse(any("Chile" in x and "Tập Cận Bình" in x for x in lines))
+
+    def test_lottery_and_advertorials_are_left_out(self):
+        stories = dict(STORIES)
+        stories["https://a.vn/rss"] = STORIES["https://a.vn/rss"] + [
+            item("https://a.vn/xs.html", "Kết quả xổ số miền Nam hôm nay ngày 17/11/2026"),
+            item("https://a.vn/spx.html", "SPX Express hỗ trợ nhà bán tối ưu khâu giao nhận cuối năm")]
+        stories["https://b.vn/rss"] = STORIES["https://b.vn/rss"] + [
+            item("https://b.vn/xs.html", "Xổ số miền Nam ngày 17 tháng 11: kết quả xổ số hôm nay"),
+            item("https://b.vn/spx.html", "Giải pháp giao nhận linh hoạt hỗ trợ nhà bán cuối năm",
+                 "SPX Express giúp nhà bán tối ưu vận hành.")]
+        d, out, _ = digest(stories=stories)
+        self.assertNotIn("xổ số", out.lower())
+        self.assertNotIn("nhà bán", out)
+        d, out, _ = digest("tin xổ số hôm nay", stories=stories)
+        self.assertIn("xổ số", out.lower())
+
     def test_most_read_and_more_sites_rank_higher_in_the_candidates(self):
         model = Model()
         digest(model=model)
