@@ -223,6 +223,11 @@ class ConversationStore extends ChangeNotifier {
                 .where((s) => s.tool == tool && s.status == StepStatus.running)
                 .firstOrNull;
             step?.status = failed ? StepStatus.failed : StepStatus.done;
+          case ReplyToolSources(:final tool, :final sources):
+            final step = reply.steps
+                .where((s) => s.tool == tool && s.sources.isEmpty && s.status != StepStatus.running)
+                .firstOrNull;
+            step?.sources = sources;
           case ReplyTranscript(:final steps):
             reply.steps = steps;
         }
