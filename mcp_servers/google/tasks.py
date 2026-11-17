@@ -15,6 +15,8 @@ import pathlib
 import re
 import urllib.parse
 
+from google_api import ApiError
+
 API = "https://tasks.googleapis.com/tasks/v1"
 SCOPE = "https://www.googleapis.com/auth/tasks"
 TOOLS = json.loads(pathlib.Path(__file__).with_name("tasks_tools.json").read_text())
@@ -243,10 +245,23 @@ def move_task(api, a):
     return slim(t, dest["id"] if dest else l["id"])
 
 
+_TYPE_WORDS = {"tasklist", "task list", "list", "task"}
+
+
 def delete_object(api, a):
-    l = resolve_list(api, a["tasklist"])
+    ref = a["tasklist"]
+    if a["type"] == "tasklist" and ref.lower() in _TYPE_WORDS:
+        # The model sometimes copies the value of `type` into `tasklist` and puts the real list in `id`.
+        ref = a.get("id") or ref
+    l = resolve_list(api, ref)
     if a["type"] == "tasklist":
-        api.delete_list(l["id"])
+        try:
+            api.delete_list(l["id"])
+        except ApiError as e:
+            if "400" in str(e):
+                raise ToolError(f'Cannot delete "{l["title"]}": it is the default list (Google does not allow it). '
+                                "Skip it; do not retry.") from e
+            raise
         return {"deleted": "tasklist", "id": l["id"], "title": l["title"]}
     if not a.get("id"):
         raise ToolError('id is required when type="task"')
