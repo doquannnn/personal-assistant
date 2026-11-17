@@ -110,7 +110,7 @@ class Tools(Base):
         self.assertEqual(self.call("find-tasks", search="THÊM 2")["count"], 11)   # 2, 20..29; case-insensitive
 
     def test_guard_rails(self):
-        with self.assertRaisesRegex(ApiError, "400"):
+        with self.assertRaisesRegex(tasks.ToolError, "default list"):
             self.call("delete-object", type="tasklist", tasklist="@default")
         with self.assertRaisesRegex(tasks.ToolError, 'not found. Existing: My Tasks'):
             self.call("find-tasks", tasklist="Không tồn tại")
@@ -121,6 +121,11 @@ class Tools(Base):
         with self.assertRaisesRegex(tasks.ToolError, "Invalid date"):
             tasks.to_due("20/11/2026")
         self.assertEqual(tasks.to_due("2026-11-24T09:00:00+07:00"), "2026-11-24T00:00:00.000Z")
+
+    def test_delete_tasklist_when_model_copies_type_into_tasklist(self):
+        tl = self.call("add-tasklists", titles=["Xoá tôi"])[0]["id"]
+        r = self.call("delete-object", type="tasklist", tasklist="tasklist", id=tl)
+        self.assertEqual((r["deleted"], r["title"]), ("tasklist", "Xoá tôi"))
 
     def test_deleting_a_parent_removes_subtasks(self):
         p = self.call("add-tasks", tasks=[{"tasklist": "@default", "title": "cha", "subtasks": [{"title": "con"}]}])[0]
