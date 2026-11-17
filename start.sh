@@ -9,8 +9,9 @@
 #   llm (llama.cpp Vulkan :8090) ← llm-proxy (:8080) ← agent (Hermes :8642) ← web (Caddy :8700)
 #   ← tunnel (ngrok, nếu đã cấu hình); llm-warmup chạy một lần rồi thoát.
 #   qdrant + embed: bộ nhớ dài hạn mem0 (infra/mem0.sh cài plugin vào ~/.hermes; PA_MEM0=0 bỏ qua).
-#   google-tasks: MCP server Google Tasks (list + nhắc nhở) cho Hermes; đăng nhập Google bằng
-#   infra/google-tasks.sh auth. PA_GTASKS_MOCK=1 ./start.sh = Google Tasks giả trong RAM để thử.
+#   mcp: các MCP server cho Hermes trong một tiến trình (tra cứu web, Google Tasks, Gmail + Calendar);
+#   đăng nhập Google một lần cho cả ba: python3 infra/google-auth.py.
+#   PA_GTASKS_MOCK=1 ./start.sh = Google Tasks giả trong RAM để thử.
 # Bản web chính nằm trong image pa-web, do pa-deploy.timer build lại khi origin/main có commit mới.
 # Khi thoát (Ctrl+C, đóng terminal): `docker compose down` toàn bộ, giải phóng cổng và
 # VRAM/RAM của model. Dữ liệu (~/.hermes) nằm ngoài container nên không mất.
@@ -124,21 +125,20 @@ fi
 # Bộ nhớ dài hạn: cài/kiểm tra plugin mem0 trước khi agent bật (agent nạp plugin lúc khởi động).
 "$ROOT/infra/mem0.sh" 9>&- || warn "mem0 chưa sẵn sàng — agent chạy với bộ nhớ có sẵn (xem infra/README.md)"
 
-# Google Tasks: chỉ kiểm tra (vài giây). Chưa đăng nhập / token hết hạn (app Google ở chế độ
-# Testing: 7 ngày) thì vẫn bật — tool trả lời cách đăng nhập; `auth` xong tự khởi động lại server.
-if [[ "${PA_GTASKS_MOCK:-}" == 1 ]]; then
-  warn "Google Tasks: chế độ MOCK — dữ liệu giả trong RAM, không phải tài khoản Google của bạn"
-else
-  "$ROOT/infra/google-tasks.sh" check 9>&-
-  case $? in
-    0) ;;
-    2) warn "Google Tasks: cần đăng nhập lại Google — chạy ở terminal khác: infra/google-tasks.sh auth" ;;
-    3) ;;  # chưa cài OAuth client: google-tasks.sh đã in hướng dẫn
-    *) warn "Google Tasks: không kiểm tra được kết nối (xem lỗi ở trên) — vẫn bật" ;;
-  esac
-fi
+# Google (Gmail, Calendar, Tasks): chỉ kiểm tra (vài giây). Chưa đăng nhập / token hết hạn (app Google ở
+# chế độ Testing: 7 ngày) / thiếu quyền thì vẫn bật — tool trả lời cách đăng nhập; đăng nhập xong server
+# tự nạp token mới, không cần khởi động lại.
+[[ "${PA_GTASKS_MOCK:-}" == 1 ]] \
+  && warn "Google Tasks: chế độ MOCK — dữ liệu giả trong RAM, không phải tài khoản Google của bạn"
+GOOGLE_MSG="$(python3 "$ROOT/infra/google-auth.py" --check 2>&1)"
+case $? in
+  0) ;;
+  2) warn "Google: $GOOGLE_MSG" ;;
+  3) warn "Google chưa cài: $GOOGLE_MSG (infra/README.md mục 4e)" ;;
+  *) warn "Google: $GOOGLE_MSG — vẫn bật" ;;
+esac
 
-say "Bật container: llm, agent, llm-proxy, web, watch, searxng, research, google-tasks, google, qdrant, embed${PROFILES:+, tunnel}…"
+say "Bật container: llm, agent, llm-proxy, web, watch, searxng, mcp, qdrant, embed${PROFILES:+, tunnel}…"
 dc up -d --remove-orphans || die "Không bật được container (xem ./dc logs)"
 systemctl --user start "$DEPLOY_TIMER" 2>/dev/null \
   || warn "Không bật được $DEPLOY_TIMER — bản web sẽ không tự cập nhật (chạy infra/install.sh)."
@@ -148,7 +148,7 @@ systemctl --user start "$DEPLOY_TIMER" 2>/dev/null \
 #    restart khi container tự chết, không khi bị dừng chủ động;
 #  - cổng :8080 không kết nối được 2 lần liền trong khi llm-proxy vẫn "running" → proxy mất
 #    network namespace (agent bị tạo lại) → tạo lại proxy.
-SERVICES=(llm agent llm-proxy web watch searxng research google-tasks google qdrant embed)
+SERVICES=(llm agent llm-proxy web watch searxng mcp qdrant embed)
 (( ${#PROFILES[@]} )) && SERVICES+=(tunnel)
 supervise() {
   local misses=0 svc state

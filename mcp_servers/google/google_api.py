@@ -1,4 +1,4 @@
-"""Minimal Gmail + Google Calendar REST client (stdlib only).
+"""Minimal Gmail + Google Calendar REST client (stdlib only); tasks.py adds Google Tasks on top of `call`.
 
 Auth: an OAuth refresh token (infra/google-auth.py writes it) is exchanged for an access token,
 kept in memory until a minute before it expires. `http` is injectable so tests run without Google.
@@ -25,6 +25,7 @@ SCOPES = [
     "https://www.googleapis.com/auth/gmail.compose",  # drafts + send
     "https://www.googleapis.com/auth/calendar.events",
     "https://www.googleapis.com/auth/calendar.calendarlist.readonly",
+    "https://www.googleapis.com/auth/tasks",
 ]
 BODY_CHARS = 8000
 

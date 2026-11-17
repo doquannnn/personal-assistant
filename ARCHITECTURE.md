@@ -61,11 +61,12 @@
      (`flush_interval -1` để SSE không bị buffer).
    - Chi tiết cài đặt: [`infra/README.md`](infra/README.md).
    - Docker Compose (`compose.yaml`, gọi qua `./dc`): mỗi dịch vụ một container — `llm`, `llm-proxy`,
-     `agent`, `web`, `watch`, `searxng`, `research`, `google-tasks`, `google`, `qdrant`, `embed`, `tunnel`; `./start.sh` bật, Ctrl+C tắt hết. Phiên bản ghim ở `versions.env`.
+     `agent`, `web`, `watch`, `searxng`, `mcp`, `qdrant`, `embed`, `tunnel`; `./start.sh` bật, Ctrl+C tắt hết. Phiên bản ghim ở `versions.env`.
+   - Service `mcp` chạy ba MCP server dưới đây trong một tiến trình Python (`mcp_servers/main.py`), mỗi server một cổng.
    - Tra cứu web: MCP server `research` (`mcp_servers/research/`) chạy vòng lặp tìm → đọc trang → rút
      dữ kiện có kiểm chứng → tìm tiếp phần còn thiếu, trả bảng kèm nguồn cho agent (tool `search_web`, `read_page`).
-   - Google Tasks: MCP server `google-tasks` (`mcp_servers/google-tasks/`, Node) để tạo/sửa list và nhắc nhở
-     của tài khoản Google (OAuth, `infra/README.md` mục 4e).
+   - Google Tasks: MCP server `gtasks` (`mcp_servers/google/tasks.py`) để tạo/sửa list và nhắc nhở
+     của tài khoản Google (OAuth, một lần đăng nhập chung với Gmail + Calendar, `infra/README.md` mục 4e).
    - Gmail + Google Calendar: MCP server `google` (`mcp_servers/google/`) gọi thẳng Gmail/Calendar API
      (tìm, đọc, gửi mail; xem, tạo, sửa, xoá lịch).
    - Tìm kiếm web: Brave Search API khi có `BRAVE_API_KEY`; dự phòng (không có khoá, Brave từ chối

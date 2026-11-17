@@ -2,8 +2,8 @@
 # Python + uv cho code của repo. Build context = gốc repo. Phiên bản lấy từ versions.env (qua ./dc).
 #   target base   chỉ có dependency đã khoá (uv.lock) — nền cho llm-proxy / llm-warmup
 #   target runtime  + infra/llm-proxy.py, llm-warmup.py, pa-watch.py — image của llm-proxy, llm-warmup, watch
-#   target research  + gói của mcp_servers/research (mcp, trafilatura) và code của nó — image của service research
-#   target google  + gói của mcp_servers/google (mcp) và code của nó — image của service google (Gmail + Calendar)
+#   target mcp  + gói của mcp_servers/research và mcp_servers/google (mcp, trafilatura) và code của chúng —
+#               image của service mcp: một tiến trình chạy 3 MCP server (mcp_servers/main.py)
 #   target tools  thêm git; repo được bind mount vào /work — chạy uv add, docs-index/build.py, bench
 ARG PYTHON_VERSION
 ARG UV_VERSION
@@ -39,19 +39,14 @@ RUN apt-get update && apt-get install -y --no-install-recommends git ca-certific
 USER dev
 WORKDIR /work
 
-# MCP server tra cứu web: thêm gói của riêng nó lên trên base.
-FROM base AS research
+# Các MCP server (tra cứu web, Google Tasks, Gmail + Calendar): gói của mọi thành viên workspace lên trên base.
+FROM base AS mcp
 RUN --mount=type=cache,target=/tmp/uv-cache,uid=${PA_UID},gid=${PA_GID} \
-    uv sync --locked --no-dev --package research
+    uv sync --locked --no-dev --all-packages
+COPY --chown=dev:dev mcp_servers/main.py /app/mcp_servers/
 COPY --chown=dev:dev mcp_servers/research/*.py /app/mcp_servers/research/
-CMD ["python", "-u", "/app/mcp_servers/research/server.py"]
-
-# MCP server Gmail + Google Calendar.
-FROM base AS google
-RUN --mount=type=cache,target=/tmp/uv-cache,uid=${PA_UID},gid=${PA_GID} \
-    uv sync --locked --no-dev --package google
-COPY --chown=dev:dev mcp_servers/google/*.py /app/mcp_servers/google/
-CMD ["python", "-u", "/app/mcp_servers/google/server.py"]
+COPY --chown=dev:dev mcp_servers/google/*.py mcp_servers/google/tasks_tools.json /app/mcp_servers/google/
+CMD ["python", "-u", "/app/mcp_servers/main.py"]
 
 # Khai báo sau cùng nhưng không dựa vào tools: `--target runtime` chỉ build base + lớp này.
 FROM base AS runtime

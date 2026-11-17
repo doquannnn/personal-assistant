@@ -25,11 +25,9 @@ mkdir -p "$PA_WATCH_DIR"
 export PA_MEM0_DIR="${PA_MEM0_DIR:-$HOME/.local/share/personal-assistant/mem0}"
 mkdir -p "$PA_MEM0_DIR"/qdrant/{storage,snapshots} "$PA_MEM0_DIR/models"
 
-# Đăng nhập Google của MCP server Google Tasks (credentials.json + token.json, chmod 600).
-export PA_GTASKS_DIR="${PA_GTASKS_DIR:-$PA_CONF_DIR/google-tasks}"
-mkdir -p "$PA_GTASKS_DIR" && chmod 700 "$PA_GTASKS_DIR"
-# PA_GTASKS_MOCK=1: Google Tasks giả trong RAM (thử agent khi chưa có tài khoản Google).
-[[ "${PA_GTASKS_MOCK:-}" == 1 ]] && export PA_GTASKS_ENTRY=scripts/serve-mock.ts
+# Đăng nhập Google của các MCP server (Gmail, Calendar, Tasks): credentials.json + token.json, chmod 600,
+# do infra/google-auth.py ghi. PA_GTASKS_MOCK=1 (compose chuyển vào service mcp): Google Tasks giả trong RAM.
+mkdir -p "$PA_CONF_DIR/google" && chmod 700 "$PA_CONF_DIR/google"
 
 ENV_FILES=(--env-file "$ROOT/versions.env")
 # NGROK_DOMAIN cho service tunnel (không có file này thì tunnel không dùng được, như trước).

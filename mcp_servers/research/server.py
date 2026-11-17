@@ -6,6 +6,7 @@
     read_page(url)        the readable text of one page the user pasted
 
 Env: PA_RESEARCH_HOST (127.0.0.1), PA_RESEARCH_PORT (8720), PA_SEARXNG, PA_LLM (see web.py).
+Runs inside the one MCP process (mcp_servers/main.py) next to "google" and "gtasks".
 Try the loop without MCP:  python server.py "thông số oppo find x10"
 """
 import asyncio

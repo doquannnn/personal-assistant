@@ -4,7 +4,7 @@
 #
 #   infra/mem0.sh          cài / kiểm tra plugin, cấu hình, model embedding
 #   PA_MEM0=0 ./start.sh   bỏ qua bước này (không gỡ gì; tắt hẳn: memory.provider: '' trong
-#                          ~/.hermes/config.yaml rồi ./dc up -d agent llm-proxy research)
+#                          ~/.hermes/config.yaml rồi ./dc up -d agent llm-proxy mcp)
 #
 # Làm gì, trong ~/.hermes (dữ liệu của bạn, nên chỉ thêm, không ghi đè thứ đã có):
 #   1. `hermes plugins install mem0` (bản phải là HERMES_MEM0_PLUGIN trong versions.env)

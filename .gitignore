@@ -8,7 +8,5 @@ docs-index/raw/
 __pycache__/
 *.pyc
 
-# MCP server Google Tasks: gói npm (npm ci) và dữ liệu cá nhân dùng để thử (reminders.md)
-mcp_servers/google-tasks/node_modules/
-mcp_servers/google-tasks/data/
-mcp_servers/google-tasks/.import-state.json
+# Dữ liệu cá nhân dùng để thử Google Tasks (reminders.md cho bench/app_google_tasks_suite.py)
+mcp_servers/google/data/

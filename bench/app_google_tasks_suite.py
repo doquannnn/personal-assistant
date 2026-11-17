@@ -1,10 +1,9 @@
 #!/usr/bin/env python3
 """Google Tasks through Hermes exactly like the app: paste an Apple Reminders export, ask for the
 lists and reminders, then check what the local model actually created through the MCP server
-(mcp_servers/google-tasks, compose service google-tasks).
+(gtasks, mcp_servers/google/tasks.py, compose service mcp).
 
-Expected lists/tasks come from the server's own parser (scripts/parse-reminders.ts), the same
-mapping the deterministic importer uses: 6 lists, dated rows go to the list in their "Danh sách"
+Expected lists/tasks come from mcp_servers/google/reminders.py: 6 lists, dated rows go to the list in their "Danh sách"
 column, indented checkboxes are subtasks. Checked per expected task:
   found     a task with (almost) the same title in the right list
   anywhere  ... in any list (the model may split a list by its ### groups)
@@ -17,7 +16,7 @@ plus lists created, extra and duplicate tasks, tool calls, time.
     bench/app_google_tasks_suite.py --mock     # PA_GTASKS_MOCK=1 stack: empties the fake Google first
     bench/app_google_tasks_suite.py --real     # YOUR Google account: creates real lists/tasks, deletes nothing
 
-Default file: mcp_servers/google-tasks/data/reminders.md (gitignored, personal). One chat turn can
+Default file: mcp_servers/google/data/reminders.md (gitignored, personal). One chat turn can
 take many minutes: run it in the background; a progress bar counts the tasks created so far.
 The chat and the mem0 memories it produced are deleted afterwards (--keep to keep them).
 Exit 1 if fewer than --min-found of the expected tasks were found.
@@ -39,8 +38,11 @@ from app_web_research_suite import turn_calls  # noqa: E402
 from mem0_cleanup import mem0, mem0_cleanup  # noqa: E402
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "mcp_servers/google"))
+import reminders  # noqa: E402
+
 DC = str(ROOT / "dc")
-IMAGE_SVC = "google-tasks"
+IMAGE_SVC = "mcp"
 
 PROMPT = ("Đây là danh sách nhắc nhở mình xuất từ Apple Reminders. Tạo giúp mình các list và nhắc nhở "
           "tương ứng trong Google Tasks: mỗi danh sách là một list, giữ ngày hạn, giờ và kiểu lặp lại, "
@@ -53,23 +55,18 @@ def sh(*args, stdin=None):
 
 
 def dump(count=False):
-    out = sh(DC, "exec", "-T", IMAGE_SVC, "node", "scripts/dump.ts", *(["--count"] if count else []))
+    out = sh(DC, "exec", "-T", IMAGE_SVC, "python", "/app/mcp_servers/google/tasks_cli.py",
+             *(["--count"] if count else []))
     return json.loads(out)
 
 
 def expected(md_path):
-    """The server's parser, run in its image (no Node needed on the host)."""
-    out = sh("docker", "run", "--rm", "-i", "--entrypoint", "sh", image(), "-c",
-             "cat > /tmp/r.md && node scripts/parse-reminders.ts /tmp/r.md 2>/dev/null",
-             stdin=md_path.read_text())
-    return json.loads(out)
+    return reminders.parse(md_path.read_text())
 
 
-def image():
-    cid = sh(DC, "ps", "-q", IMAGE_SVC).strip()
-    if not cid:
-        sys.exit("google-tasks chưa chạy: bật stack bằng ./start.sh (hoặc PA_GTASKS_MOCK=1 ./start.sh)")
-    return sh("docker", "inspect", "-f", "{{.Config.Image}}", cid).strip()
+def running():
+    if not sh(DC, "ps", "-q", IMAGE_SVC).strip():
+        sys.exit("service mcp chưa chạy: bật stack bằng ./start.sh (hoặc PA_GTASKS_MOCK=1 ./start.sh)")
 
 
 def norm(s):
@@ -146,17 +143,17 @@ def main():
     mode = ap.add_mutually_exclusive_group(required=True)
     mode.add_argument("--mock", action="store_true", help="fake Google (PA_GTASKS_MOCK=1 stack); emptied first")
     mode.add_argument("--real", action="store_true", help="your Google account; nothing is deleted")
-    ap.add_argument("--file", type=pathlib.Path, default=ROOT / "mcp_servers/google-tasks/data/reminders.md")
+    ap.add_argument("--file", type=pathlib.Path, default=ROOT / "mcp_servers/google/data/reminders.md")
     ap.add_argument("--level", default="minimal", help="reasoning effort like the app (off/minimal/low/...)")
     ap.add_argument("--min-found", type=float, default=0.9)
     ap.add_argument("--keep", action="store_true", help="keep the chat and its mem0 memories")
     ap.add_argument("--log", type=pathlib.Path, help="append the result as one JSON line")
     a = ap.parse_args()
 
+    running()
     if a.mock:
-        logs = sh(DC, "logs", "--tail", "50", IMAGE_SVC)
-        if "MOCK Google Tasks API" not in logs:
-            sys.exit("google-tasks không ở chế độ mock: bật stack bằng PA_GTASKS_MOCK=1 ./start.sh")
+        if sh(DC, "exec", "-T", IMAGE_SVC, "sh", "-c", "echo ${PA_GTASKS_MOCK:-}").strip() != "1":
+            sys.exit("Google Tasks không ở chế độ mock: bật stack bằng PA_GTASKS_MOCK=1 ./start.sh")
         sh(DC, "restart", IMAGE_SVC)  # the fake Google lives in RAM: restart = empty
         for _ in range(40):
             try:

@@ -49,7 +49,7 @@ platform_toolsets:
   # ~40 bundled skills plus skill_* tools cost ~2.4K tokens on every chat.
   # mcp-research = our web lookup tools (mcp_servers/research); Hermes' own `web` toolset is off
   # so the model cannot pick the one-shot web_search instead.
-  # mcp-gtasks = Google Tasks lists and reminders (mcp_servers/google-tasks).
+  # mcp-gtasks = Google Tasks lists and reminders (mcp_servers/google/tasks.py).
   # mcp-google = Gmail + Calendar (mcp_servers/google).
   api_server: [memory, mcp-research, mcp-gtasks, mcp-google, session_search, todo, cronjob]
 
@@ -88,17 +88,17 @@ vision:
 
 mcp_servers:
   research:
-    # Web lookup loop (compose service `research`, same network namespace as the agent).
+    # Web lookup loop (mcp_servers/research; compose service `mcp`, same network namespace as the agent).
     # A lookup takes 1-4 minutes; the default tool timeout is 300 s.
     url: http://127.0.0.1:8720/mcp
     timeout: 900
   gtasks:
-    # Google Tasks: lists + reminders (compose service `google-tasks`, mcp_servers/google-tasks,
+    # Google Tasks: lists + reminders (mcp_servers/google/tasks.py, compose service `mcp`,
     # same network namespace as the agent). Tool names on the model side: mcp_gtasks_add_tasks, ...
     url: http://127.0.0.1:8730/mcp
     timeout: 300
   google:
-    # Gmail + Google Calendar (compose service `google`, mcp_servers/google; infra/README.md 4f).
+    # Gmail + Google Calendar (mcp_servers/google, compose service `mcp`; infra/README.md 4e).
     # Not Google's hosted gmailmcp/calendarmcp servers: those need a Workspace Developer Preview
     # enrollment and cannot send mail.
     url: http://127.0.0.1:8740/mcp

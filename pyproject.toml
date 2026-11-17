@@ -13,4 +13,4 @@ dependencies = []
 package = false
 
 [tool.uv.workspace]
-members = ["mcp_servers/*"]
+members = ["mcp_servers/research", "mcp_servers/google"]
