@@ -335,6 +335,14 @@ class ReplyToolEnded extends ReplyEvent {
   final bool failed;
 }
 
+/// The pages a finished web tool returned, read from the session's stored
+/// rows while the turn still runs (the stream itself carries no results).
+class ReplyToolSources extends ReplyEvent {
+  const ReplyToolSources(this.tool, this.sources);
+  final String tool;
+  final List<WebSource> sources;
+}
+
 /// The turn's full step list, replacing what the live events built (it has
 /// the complete thinking text and each tool's results).
 class ReplyTranscript extends ReplyEvent {

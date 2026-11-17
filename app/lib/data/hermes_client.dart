@@ -185,6 +185,30 @@ class HermesAssistantClient extends AssistantClient {
     return out;
   }
 
+  /// Results of the newest finished call of [tool], from the stored rows:
+  /// Hermes saves each tool round as it goes, so a search's pages can be
+  /// shown before the reply ends. Null when not stored (yet).
+  Future<List<WebSource>?> _storedSources(
+      Conversation conversation, String tool, Set<String> seen) async {
+    try {
+      final json = await _getJson(_sessions('/${Uri.encodeComponent(conversation.id)}/messages')
+          .replace(queryParameters: {'limit': '12', 'order': 'latest'})).timeout(const Duration(seconds: 4));
+      final collector = StepCollector();
+      for (final m in (json['data'] as List).cast<Map<String, dynamic>>()) {
+        collector.add(m);
+      }
+      final step = collector
+          .take()
+          .where((s) => s.tool == tool && s.callId != null && s.sources.isNotEmpty && !seen.contains(s.callId))
+          .lastOrNull;
+      if (step == null) return null;
+      seen.add(step.callId!);
+      return step.sources;
+    } catch (_) {
+      return null;
+    }
+  }
+
   @override
   Future<void> deleteConversation(Conversation conversation) async {
     if (!conversation.remote) return;
@@ -353,6 +377,7 @@ class HermesAssistantClient extends AssistantClient {
     var event = '';
     var gotText = false;
     var failure = '';
+    final seenCalls = <String>{};
     // Hermes sends a `: keepalive` line every 10 s while the agent works, so
     // a silent stream means the turn is stuck: give up instead of spinning.
     final lines = res.stream
@@ -407,6 +432,10 @@ class HermesAssistantClient extends AssistantClient {
             final name = data['tool_name'];
             if (name is String && name.isNotEmpty) {
               yield ReplyToolEnded(name, failed: event == 'tool.failed');
+              if (event == 'tool.completed' && ReplyStep.tool(name).isSearch) {
+                final found = await _storedSources(conversation, name, seenCalls);
+                if (found != null) yield ReplyToolSources(name, found);
+              }
             }
           case 'run.completed':
             // This turn's rows, with full thinking text and tool results.
