@@ -86,13 +86,32 @@ class ReplyStep {
   String? get detail {
     if (kind == StepKind.thinking) return null;
     if (isRead) return null; // the pages are listed as sources
-    for (final key in const ['query', 'question', 'content', 'prompt', 'name', 'title']) {
+    for (final key in _detailKeys) {
       final v = args[key];
       if (v is String && v.trim().isNotEmpty) return _oneLine(v);
     }
     final p = preview?.trim();
     return p == null || p.isEmpty ? null : _oneLine(p);
   }
+
+  static const _detailKeys = ['query', 'question', 'content', 'prompt', 'name', 'title'];
+
+  /// The remaining arguments as "key: value" lines, so a tool call shows what
+  /// it was asked (`find tasklists` → `title: Work`). Long values are cut.
+  List<String> get params {
+    if (kind == StepKind.thinking) return const [];
+    final shown = _detailKeys.firstWhere(
+      (k) => args[k] is String && (args[k] as String).trim().isNotEmpty,
+      orElse: () => '',
+    );
+    return [
+      for (final e in args.entries)
+        if (e.key != shown && e.value != null && '${e.value}'.trim().isNotEmpty)
+          '${e.key}: ${_cut(_oneLine(e.value is String ? e.value as String : jsonEncode(e.value)))}',
+    ];
+  }
+
+  static String _cut(String s) => s.length <= 120 ? s : '${s.substring(0, 120)}…';
 
   static String _oneLine(String s) => s.replaceAll(RegExp(r'\s+'), ' ').trim();
 

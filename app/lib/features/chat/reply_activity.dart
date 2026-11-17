@@ -7,8 +7,8 @@ import '../../theme/typography.dart';
 import '../../widgets/primitives.dart';
 
 /// What the assistant did for a reply: its thinking and each tool call, with
-/// the websites a search found. Open while the reply streams, folded into a
-/// one-line summary afterwards; a tap on the summary toggles it.
+/// the websites a search found. Open while the reply streams and after it,
+/// under a one-line summary; a tap on the summary folds it.
 class ReplyActivity extends StatefulWidget {
   const ReplyActivity({super.key, required this.steps, required this.live});
 
@@ -45,7 +45,7 @@ class _ReplyActivityState extends State<ReplyActivity> {
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
-    final open = _open ?? widget.live;
+    final open = _open ?? true; // finished replies keep every step listed
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -146,6 +146,14 @@ class _StepRow extends StatelessWidget {
                 overflow: TextOverflow.ellipsis,
                 style: AppType.small.copyWith(color: p.textBody, fontWeight: FontWeight.w600),
               ),
+              if (step.params.isNotEmpty && !step.isWeb)
+                Padding(
+                  padding: const EdgeInsets.only(top: 2),
+                  child: SelectableText(
+                    step.params.join('\n'),
+                    style: AppType.small.copyWith(color: p.textFaint),
+                  ),
+                ),
               if (step.kind == StepKind.thinking)
                 Padding(
                   padding: const EdgeInsets.only(top: 2),
