@@ -112,6 +112,86 @@ def search(query, limit=8):
     return results
 
 
+BRAVE_NEWS = "https://api.search.brave.com/res/v1/news/search"
+
+
+def brave_news(query, limit):
+    """Brave News API, last day only; page_age is UTC without a zone."""
+    url = BRAVE_NEWS + "?" + urllib.parse.urlencode({"q": query, "count": limit, "freshness": "pd"})
+    req = urllib.request.Request(url, headers={"X-Subscription-Token": BRAVE_KEY, "Accept": "application/json"})
+    with urllib.request.urlopen(req, timeout=15) as r:
+        data = json.load(r)
+    return [{"url": x["url"], "title": html.unescape(x.get("title") or x["url"]),
+             "desc": html.unescape(re.sub(r"<[^>]+>", "", x.get("description") or "")),
+             "published": (x["page_age"] + "+00:00") if x.get("page_age") else None}
+            for x in data.get("results", [])[:limit] if x.get("url", "").startswith("http")]
+
+
+def searxng_news(query, limit):
+    """SearXNG's news category (bing news, brave.news...), last day only."""
+    params = {"q": query, "format": "json", "categories": "news", "time_range": "day"}
+    with urllib.request.urlopen(f"{SEARXNG}/search?" + urllib.parse.urlencode(params), timeout=25) as r:
+        data = json.load(r)
+    results = [{"url": x["url"], "title": x.get("title") or x["url"], "desc": x.get("content") or "",
+                "published": x.get("publishedDate")}
+               for x in data.get("results", [])[:limit] if x.get("url", "").startswith("http")]
+    down = data.get("unresponsive_engines") or []
+    if not results and down:
+        raise SearchUnavailable("; ".join(f"{e[0]}: {e[1]}" for e in down))
+    return results
+
+
+def news(query, limit=20):
+    """Today's news articles: [{"url", "title", "desc", "published"}], published = date text or None.
+    Brave News when BRAVE_API_KEY is set, SearXNG's news category when it is not or Brave refuses
+    (same pause as search()). Paced like search(); raises SearchUnavailable when both refused."""
+    with _search_lock:
+        wait = SEARCH_GAP - (time.time() - _last_search[0])
+        if wait > 0:
+            time.sleep(wait)
+        results, errors = [], []
+        try:
+            if BRAVE_KEY and time.time() >= _brave_off[0]:
+                try:
+                    results = brave_news(query, limit)
+                except urllib.error.HTTPError as e:
+                    if e.code in (401, 403, 422, 429):
+                        _brave_off[0] = time.time() + BRAVE_PAUSE
+                    errors.append(f"brave news: HTTP {e.code}")
+                except (OSError, ValueError) as e:
+                    errors.append(f"brave news: {e}")
+            if not results:
+                try:
+                    results = searxng_news(query, limit)
+                except (SearchUnavailable, OSError, ValueError) as e:
+                    errors.append(f"searxng news: {e}")
+        finally:
+            _last_search[0] = time.time()
+    if not results and errors:
+        raise SearchUnavailable("; ".join(errors))
+    return results
+
+
+def feed(url):
+    """An RSS feed -> [{"url", "title", "desc", "published"}], published = the pubDate text.
+    Only for the fixed list of news sites in news.py (never a URL from a page or the user)."""
+    import xml.etree.ElementTree as ET
+    check_url(url)
+    req = urllib.request.Request(url, headers={"User-Agent": UA, "Accept": "application/rss+xml,application/xml,*/*"})
+    with _opener.open(req, timeout=FETCH_TIMEOUT) as r:
+        raw = r.read(MAX_BYTES)
+    items = []
+    for it in ET.fromstring(raw).iter("item"):
+        link = (it.findtext("link") or "").strip()
+        title = " ".join(html.unescape(it.findtext("title") or "").split())
+        if not link.startswith("http") or not title:
+            continue
+        desc = plain_text(html.unescape(it.findtext("description") or ""))
+        items.append({"url": link, "title": title, "desc": " ".join(desc.split()),
+                      "published": (it.findtext("pubDate") or "").strip() or None})
+    return items
+
+
 def public_host(host):
     """True only if every address the name resolves to is a public one."""
     try:
