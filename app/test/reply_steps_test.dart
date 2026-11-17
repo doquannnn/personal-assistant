@@ -149,7 +149,7 @@ void main() {
     expect(ReplyStep.tool('memory', args: const {'target': 'user'}).label, 'Cập nhật hồ sơ');
   });
 
-  testWidgets('chat shows the activity live, then folds it into a summary', (tester) async {
+  testWidgets('chat shows the activity live, then keeps every step listed', (tester) async {
     final store = ConversationStore(MockAssistantClient());
     final c = store.create();
     await tester.pumpWidget(MaterialApp(
@@ -170,11 +170,8 @@ void main() {
     }
     await tester.pump();
     expect(find.text('Đã suy nghĩ · 2 công cụ · 3 nguồn'), findsOneWidget);
-    expect(find.textContaining('VnExpress'), findsNothing); // folded
-    expect(find.text('Kết quả'), findsNothing);
-
-    await tester.tap(find.text('Đã suy nghĩ · 2 công cụ · 3 nguồn'));
-    await tester.pump();
+    // Still open: all thinking, tools and sources stay listed.
+    expect(find.textContaining('Cần tìm trên web'), findsOneWidget);
     expect(find.textContaining('Thời tiết - VnExpress'), findsOneWidget);
     expect(find.text('Kết quả'), findsOneWidget);
     expect(find.textContaining('Đã tìm trên web'), findsOneWidget);
