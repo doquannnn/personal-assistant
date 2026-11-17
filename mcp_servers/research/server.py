@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """MCP server "research": web lookup tools for Hermes (Streamable HTTP on 127.0.0.1:8720/mcp).
 
-    search_web(question)  the whole search -> read -> extract -> search-again loop (loop.py);
+    search_web(question)  the whole search -> read -> extract -> search-again loop (loop.py), or for
+                          news questions a digest of the most-carried stories (news.py);
                           returns checked facts with sources, as a table when it fits
     read_page(url)        the readable text of one page the user pasted
 
@@ -16,6 +17,7 @@ import sys
 import threading
 
 import loop
+import news
 import web
 
 HOST = os.environ.get("PA_RESEARCH_HOST", "127.0.0.1")
@@ -29,10 +31,12 @@ def log(msg):
 
 
 def lookup(question):
+    today = f"{datetime.date.today():%Y-%m-%d}"
     with _one_at_a_time:
         log(f"search_web: {question!r}")
-        return loop.Research(question, web.search, web.fetch, web.llm,
-                             today=f"{datetime.date.today():%Y-%m-%d}", log=log).run()
+        if news.is_news(question):  # headlines: many sites, one entry per event (news.py)
+            return news.Digest(question, web.news, web.feed, web.llm, today=today, log=log).run()
+        return loop.Research(question, web.search, web.fetch, web.llm, today=today, log=log).run()
 
 
 def page(url):
@@ -57,7 +61,10 @@ def main():
         "(new products, specs, prices, news, schedules, software versions) or that you are not sure "
         "about. It searches, reads the pages and returns checked facts with sources (a ready table "
         "for comparisons). It can take a few minutes. question: one complete question that stands on "
-        "its own (name the product or topic in full; mention a website if the user asked for one)."))
+        "its own (name the product or topic in full; mention a website if the user asked for one). "
+        "News: when the user asks for news, headlines or what happened today (tin tức, bản tin, tin "
+        "bóng đá...), start question with \"tin tức\" plus the topic, e.g. \"tin tức bóng đá hôm nay\": "
+        "it then returns a digest of the day's most-covered stories from many news sites."))
     async def search_web(question: str) -> str:
         return await asyncio.to_thread(lookup, question)
 

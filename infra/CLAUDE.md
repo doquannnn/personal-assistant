@@ -105,6 +105,11 @@ Chỉ một profile Hermes (default, `~/.hermes`); không có bản dev/preview.
   `mcp__research__read_page`.
 - `loop.py` giữ vòng lặp (ngân sách, điều kiện dừng, kiểm chứng trích dẫn); model chỉ điền JSON theo schema
   (`response_format` của llama-server), gọi qua `llm-proxy` với `reasoning_effort: none`.
+- Câu hỏi tin tức (`news.is_news`: "tin tức", "bản tin", "headlines", "tin X hôm nay"…) không vào `loop.py` mà
+  vào `news.py`: lấy tiêu đề từ RSS các báo (`FEEDS`, gồm "xem nhiều" của VnExpress) + Brave News API
+  (`web.news`, dự phòng SearXNG `categories=news`), code gom tin trùng (TF-IDF cặp từ), xếp theo số trang đưa
+  tin; model chỉ chọn số thứ tự rồi chỉ ra tin nào cùng một sự việc (code chặn nhóm không chung tên riêng).
+  Ra 6–8 tin, mỗi tin ≤ 2 nguồn. Feed hỏng/đổi địa chỉ: sửa `FEEDS` (ghi ngày đã kiểm tra).
 - Sửa code xong: `./check py`, rồi `./dc build mcp && ./dc up -d mcp` (service `mcp`, mục dưới).
   Chạy thử không qua Hermes: `./dc run --rm --no-deps -e PA_LLM=http://agent:8080 mcp python -u /app/mcp_servers/research/server.py "<câu hỏi>"`.
 - Log từng vòng: `./dc logs -f mcp`.

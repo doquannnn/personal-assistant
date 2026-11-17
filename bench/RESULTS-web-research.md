@@ -120,10 +120,32 @@ có link). Mỗi cấu hình mới chạy 1 lượt: chênh lệch 1-2 câu gi�
       `app_session_search_suite.py`) giờ dùng chung `bench/mem0_cleanup.py` để xoá ký ức mem0 chúng sinh
       ra. `bench/memprov` chạy stack riêng (`pa-membench`, qdrant riêng) nên không đụng mem0 của app.
 
+13. **Tin tức: nhánh riêng `news.py` (2026-11-17).** Câu "tìm kiếm về bản tin headlines Việt Nam hôm nay" đi
+    qua `loop.py` chỉ ra 2 tin: kế hoạch thành 1 ô (đối tượng "tin tức" × khía cạnh "tin nổi bật"), có 2 dữ
+    kiện là dừng; đổi model sang Gemini 3.5 Flash cũng vẫn 2 tin, nên lỗi ở vòng lặp chứ không ở model.
+    - Nhánh mới: tiêu đề từ RSS 9 feed báo Việt (gồm "xem nhiều" và "nổi bật" của VnExpress) + Brave News
+      API, bỏ bài cũ theo ngày đăng và ngày trong URL (feed hay đưa lại bài cũ), gom tin trùng bằng TF-IDF
+      cặp từ (ngưỡng 0,4; 0,3 gộp nhầm "X giữ chức Bí thư Đảng ủy" với "Y giữ chức…"), xếp theo số trang
+      đưa tin. Model local chỉ chọn số thứ tự, rồi một lượt riêng chỉ ra tin nào cùng một sự việc (trận
+      đấu: nhận định / lịch / kết quả có ít từ chung nên phép so từ không bắt được); code chỉ nhận nhóm có
+      ≥ 2 tên riêng chung. Để model vừa chọn vừa gộp trong một lượt thì nó gộp nhầm (lễ đón Tổng thống
+      Chile vào chuyến đi APEC) và vẫn để 3 bài cùng một trận đấu.
+    - Tool: 22–34 s, 400+ tiêu đề từ 28–35 trang (tin chung), 50–75 tiêu đề từ 20–31 trang (bóng đá,
+      công nghệ).
+    - `-k news- -n 2` (`runs/web-news.jsonl`, lượt cuối): **4/4**, 6–7 tin, dẫn 7–9 trang, 97–112 s cả
+      lượt (tool ~25 s, phần còn lại là model viết câu trả lời). Hai lỗi đã sửa trong lúc đo: agent đổi
+      "tin bóng đá hôm nay" thành "lịch thi đấu bóng đá…" (thêm câu vào SOUL và mô tả tool: câu hỏi tin
+      tức bắt đầu bằng "tin tức"); model chat bỏ bớt 1 trong 6 tin (bù lên 8 tin, báo cáo ghi "viết đủ N tin").
+    - Hồi quy `-k oppo-specs,gold-today,general-capital,fake-product` (`runs/web-news-regress.jsonl`): 3/4;
+      oppo-specs không tìm, lỗi cũ do 2 ký ức Oppo trong mem0 (mục 12).
+    - Hạn chế: hoạt động của cùng một lãnh đạo trong hai ngày (đón Tổng thống Chile, đi APEC) đôi khi
+      thành một tin vì chung tên riêng; tin theo chủ đề đôi khi lọt một tin lạc đề do model chọn.
+
 ## Chạy lại
 
 ```bash
 bench/app_web_research_suite.py --log bench/runs/x.jsonl          # cả 15 câu, ~35 phút với tool riêng
 bench/app_web_research_suite.py -k oppo,iphone -n 2
 bench/app_web_research_suite.py -k oppo-specs,gold -n 2 --keep-mem0   # giữ ký ức mem0 giữa các lượt (đo mục 12)
+bench/app_web_research_suite.py -k news- -n 2                    # bản tin (mục 13)
 ```

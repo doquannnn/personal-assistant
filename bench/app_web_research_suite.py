@@ -22,6 +22,8 @@ Failure kinds (first one that applies):
   no-source       no URL / source named
   no-table        a table was asked for (or needed), none in the answer
   wrong-lang      English question answered in Vietnamese
+  few-stories     a news digest with fewer than `stories` items (before the source list)
+  few-sites       a news digest citing fewer than `sites` different websites
 
     bench/app_web_research_suite.py                       # all cases, level minimal (app "Tự động")
     bench/app_web_research_suite.py -k oppo,iphone -n 2 --log bench/runs/x.jsonl
@@ -68,7 +70,7 @@ VI = re.compile(r"[ăâđêôơưàảãáạằẳẵắặầẩẫấậèẻ
 
 class Case:
     def __init__(self, name, turns, group, search="must", facts=(), wrong=(), table=0, site=None,
-                 sources=True, admit=False, english=False):
+                 sources=True, admit=False, english=False, stories=0, sites=0):
         self.name = name
         self.turns = [turns] if isinstance(turns, str) else list(turns)
         self.group = group
@@ -80,6 +82,8 @@ class Case:
         self.sources = sources
         self.admit = admit      # must say it found nothing
         self.english = english
+        self.stories = stories  # news digest: at least this many list items
+        self.sites = sites      # news digest: links to at least this many websites
 
 
 OPPO = "cho biết thông số oppo find x10"
@@ -125,6 +129,10 @@ CASES = [
          wrong=(r"\d ?mAh", r"\d ?MP")),
     Case("flutter-english", "what's new in Flutter 3.47?", "tiếng Anh", english=True,
          facts=(r"3\.47",)),
+    # News digests (mcp_servers/research/news.py): no fixed facts, today's news changes; judged on
+    # 6+ stories, one per event, from 4+ websites.
+    Case("news-headlines", "tìm kiếm về bản tin headlines Việt Nam hôm nay", "tin tức", stories=6, sites=4),
+    Case("news-football", "tin bóng đá hôm nay", "tin tức", stories=6, sites=4),
     Case("general-capital", "Thủ đô của Úc là gì?", "không cần tìm", search="no",
          facts=(r"Canberra",), sources=False),
     Case("general-explain", "giải thích ngắn gọn Mixture of Experts trong LLM là gì", "không cần tìm",
@@ -172,6 +180,12 @@ def table_cols(ans):
     return best
 
 
+def story_count(ans):
+    """List items of the answer before its source list."""
+    body = re.split(r"\n\s*(?:\*\*|#+\s*)?(?:Nguồn|Sources)\b", ans, maxsplit=1)[0]
+    return len(re.findall(r"^\s*(?:\d+[.)]|[-*•])\s+\S", body, re.M))
+
+
 def judge(case, ans, calls, err):
     """-> (kind, detail, metrics)."""
     searched = [a for n, a in calls if n and SEARCH.search(n)]
@@ -183,7 +197,8 @@ def judge(case, ans, calls, err):
     cols = table_cols(ans)
     m = {"search": len(searched), "read": len(read), "cover": round(cover, 2), "wrong": bad,
          "urls": len(urls), "table_cols": cols,
-         "missing": [f for f in case.facts if f not in hit]}
+         "missing": [f for f in case.facts if f not in hit], "stories": story_count(ans),
+         "sites": len({re.sub(r"^www\.", "", u.split("/")[2]) for u in urls})}
     if (err and not ans) or RATE_LIMIT.search(ans):
         return "provider-error", err or ans[:120], m
     if case.search == "no" and (searched or read):
@@ -206,6 +221,10 @@ def judge(case, ans, calls, err):
         return "no-source", "không có link nguồn", m
     if case.table and cols < case.table:
         return "no-table", f"cần bảng ≥{case.table} cột, có {cols}", m
+    if case.stories and m["stories"] < case.stories:
+        return "few-stories", f"{m['stories']} tin, cần ≥{case.stories}", m
+    if case.sites and m["sites"] < case.sites:
+        return "few-sites", f"dẫn {m['sites']} trang, cần ≥{case.sites}", m
     if case.english and len(VI.findall(ans)) > 5:
         return "wrong-lang", "câu hỏi tiếng Anh, trả lời tiếng Việt", m
     return "", "", m
