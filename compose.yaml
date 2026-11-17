@@ -5,9 +5,8 @@
 #
 #   llm (:8090) ← llm-proxy (:8080) ← agent (:8642) ← web (:8700) ← tunnel (ngrok)
 #   watch (:8710, chỉ nội bộ): web gửi /_report tới; canary đi vào qua tunnel như iPhone.
-#   research (:8720, chung namespace với agent): MCP server tra cứu web, gọi searxng + llm-proxy.
-#   google-tasks (:8730, chung namespace với agent): MCP server Google Tasks (list + nhắc nhở).
-#   google (:8740, chung namespace với agent): MCP server Gmail + Google Calendar.
+#   mcp (chung namespace với agent): một tiến trình, 3 MCP server — research :8720 (tra cứu web, gọi
+#   searxng + llm-proxy), gtasks :8730 (Google Tasks), google :8740 (Gmail + Google Calendar).
 #   searxng (:8080, chỉ nội bộ): máy tìm kiếm cho tool tra cứu web, trả JSON; không publish cổng.
 #   qdrant (:6333) + embed (:8091, llama-server bge-m3 trên CPU) chỉ nội bộ: bộ nhớ dài hạn mem0 (plugin trong agent);
 #   mem0 tách sự thật qua llm-proxy /bg (tắt suy nghĩ, chờ chat rảnh). Cài plugin: infra/mem0.sh.
@@ -267,14 +266,21 @@ services:
     restart: unless-stopped
     logging: *logging
 
-  # --- MCP server tra cứu web (mcp_servers/research): vòng lặp tìm → đọc → rút dữ kiện.
-  #     Chung network namespace với agent như llm-proxy: Hermes gọi 127.0.0.1:8720/mcp, nó gọi
-  #     llm-proxy ở 127.0.0.1:8080 và searxng theo tên. Tạo lại agent thì nó được tạo lại theo. ---
-  research:
-    image: pa-research:py${PYTHON_VERSION}-uv${UV_VERSION}
+  # --- Các MCP server trong MỘT tiến trình (mcp_servers/main.py), mỗi server một cổng:
+  #       research :8720  tra cứu web (vòng lặp tìm → đọc → rút dữ kiện; gọi llm-proxy + searxng/Brave)
+  #       gtasks   :8730  Google Tasks (list + nhắc nhở)
+  #       google   :8740  Gmail + Google Calendar
+  #     Chung network namespace với agent như llm-proxy: Hermes gọi 127.0.0.1:<cổng>/mcp, không publish
+  #     cổng nào. Tạo lại agent thì nó được tạo lại theo. Đăng nhập Google (một lần cho cả ba dịch vụ
+  #     Google): infra/google-auth.py ghi credentials.json + token.json vào
+  #     ~/.config/personal-assistant/google/ (mount chỉ đọc; server tự đọc lại khi token đổi). Chưa đăng
+  #     nhập thì server vẫn chạy, mỗi tool trả lời cách đăng nhập. PA_GTASKS_MOCK=1: Google Tasks giả
+  #     trong RAM, để thử khi chưa có tài khoản. ---
+  mcp:
+    image: pa-mcp:py${PYTHON_VERSION}-uv${UV_VERSION}
     build:
       <<: *python-build
-      target: research
+      target: mcp
     init: true
     network_mode: service:agent
     depends_on:
@@ -288,70 +294,10 @@ services:
       PA_LLM: http://127.0.0.1:8080
       PA_SEARCH: ${PA_SEARCH:-fallback}   # merge = hỏi cả Brave lẫn SearXNG mỗi truy vấn
       BRAVE_API_KEY: ${BRAVE_API_KEY:-}   # ~/.config/personal-assistant/research.env; rỗng = chỉ SearXNG
-    restart: unless-stopped
-    logging: *logging
-
-  # --- MCP server Google Tasks (mcp_servers/google-tasks, Node): tạo/sửa list và nhắc nhở.
-  #     Chung network namespace với agent như research: Hermes gọi 127.0.0.1:8730/mcp, không
-  #     publish cổng nào. Đăng nhập Google: ~/.config/personal-assistant/google-tasks/ (chỉ đọc;
-  #     tạo bằng infra/google-tasks.sh auth). Chưa đăng nhập thì server vẫn chạy, mỗi tool trả lời
-  #     cách đăng nhập. PA_GTASKS_MOCK=1: Google Tasks giả trong RAM, để thử khi chưa có tài khoản. ---
-  google-tasks:
-    image: pa-google-tasks:node${NODE_VERSION:?chạy qua ./dc}
-    build:
-      context: .
-      dockerfile: infra/docker/google-tasks.Dockerfile
-      args:
-        NODE_VERSION: ${NODE_VERSION}
-    user: "${PA_UID}:${PA_GID}"
-    command: ["node", "${PA_GTASKS_ENTRY:-src/server.ts}", "--http"]
-    init: true
-    network_mode: service:agent
-    depends_on:
-      agent:
-        condition: service_started
-        restart: true
-    environment:
-      GOOGLE_CREDENTIALS_FILE: /conf/credentials.json
-      GOOGLE_TOKEN_FILE: /conf/token.json
-    volumes:
-      - ${PA_GTASKS_DIR}:/conf:ro
-    restart: unless-stopped
-    logging: *logging
-
-  # Đăng nhập Google (OAuth loopback): chạy trên mạng của máy để trình duyệt trên máy gọi được
-  # callback http://127.0.0.1:<cổng>/callback. Ghi token.json nên mount có quyền ghi.
-  # Chỉ gọi qua infra/google-tasks.sh (auth | check).
-  google-tasks-auth:
-    profiles: [tools]
-    image: pa-google-tasks:node${NODE_VERSION}
-    user: "${PA_UID}:${PA_GID}"
-    network_mode: host
-    environment:
-      GOOGLE_CREDENTIALS_FILE: /conf/credentials.json
-      GOOGLE_TOKEN_FILE: /conf/token.json
-    volumes:
-      - ${PA_GTASKS_DIR}:/conf
-
-  # --- MCP server Gmail + Google Calendar (mcp_servers/google): gọi thẳng REST API của Google.
-  #     Chung network namespace với agent như research: Hermes gọi 127.0.0.1:8740/mcp, không
-  #     publish cổng. Đăng nhập: infra/google-auth.py ghi credentials.json + token.json vào
-  #     ~/.config/personal-assistant/google/ (mount chỉ đọc; server tự đọc lại khi token đổi). ---
-  google:
-    image: pa-google:py${PYTHON_VERSION}-uv${UV_VERSION}
-    build:
-      <<: *python-build
-      target: google
-    init: true
-    network_mode: service:agent
-    depends_on:
-      agent:
-        condition: service_started
-        restart: true
-    environment:
       TZ: ${PA_TZ:-Asia/Ho_Chi_Minh}
+      PA_GTASKS_MOCK: ${PA_GTASKS_MOCK:-}
     volumes:
-      - ${HOME}/.config/personal-assistant/google:/data:ro
+      - ${PA_CONF_DIR}/google:/data:ro
     restart: unless-stopped
     logging: *logging
 

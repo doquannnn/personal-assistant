@@ -775,3 +775,20 @@ Cùng model bge-m3. Service `embed` = `llama-server --embedding --device none` t
 - 8 câu truy vấn trên collection thật (`hermes`): thứ tự kết quả giống hệt giữa hai embedder. Collection lúc
   đo chỉ có 2 ký ức nên đây là phép thử yếu; căn cứ chính là cosine ở trên. Bộ khó `bench/memprov` chưa chạy lại.
 - Q8_0 tạo bằng `llama-quantize` từ chính file F16 Ollama đã tải (2 s), nên không phải embed lại ký ức cũ.
+
+## Gộp 3 MCP server vào một tiến trình, Google Tasks từ Node sang Python (2026-11-16)
+
+| | Trước | Sau |
+|---|---|---|
+| Container | `research` + `google` + `google-tasks` | `mcp` |
+| RAM (`docker stats`) | 57 + 56 + 50 MiB lúc đo mốc (18 + 20 + 33 MiB khi rảnh lâu) | 63 MiB ngay sau khi gọi cả ba server |
+| Image | `pa-research` 410 MB, `pa-google` 318 MB, `pa-google-tasks` 390 MB | `pa-mcp` (một image Python) |
+| Ngôn ngữ / công cụ ghim | Python + Node 26 (`package-lock.json`) | Python |
+| Đăng nhập Google | 2 token (Tasks; Gmail + Calendar), mỗi cái hết hạn sau 7 ngày | 1 token |
+
+- `tools/list` của `gtasks` bản Python giống hệt bản Node (12 tool: tên, mô tả, schema, annotations), nên
+  prefix prompt không đổi.
+- Test: `mcp_servers/google/test_tasks.py` (port từ `test/e2e.ts`, chạy với Google giả trong RAM);
+  `reminders.py` cho kết quả giống hệt `parse-reminders.ts` trên file export thật (6 list, 45 task gốc).
+- Đã gọi thử tool đọc (`find-tasklists`, `get-overview`, `find-tasks-by-date`, `find-tasks`) với tài khoản
+  thật: chạy đúng. Tool ghi chỉ thử với Google giả. `bench/app_google_tasks_suite.py` (qua model) chưa chạy lại.

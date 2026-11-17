@@ -1,0 +1,433 @@
+[
+ {
+  "name": "find-tasklists",
+  "title": "Find task lists",
+  "description": "List all Google Tasks lists, optionally filtered by a title substring.",
+  "inputSchema": {
+   "$schema": "http://json-schema.org/draft-07/schema#",
+   "type": "object",
+   "properties": {
+    "search": {
+     "type": "string"
+    }
+   }
+  },
+  "annotations": {
+   "readOnlyHint": true
+  }
+ },
+ {
+  "name": "add-tasklists",
+  "title": "Add task lists",
+  "description": "Create one or more task lists. Skips titles that already exist unless allowDuplicates=true.",
+  "inputSchema": {
+   "$schema": "http://json-schema.org/draft-07/schema#",
+   "type": "object",
+   "properties": {
+    "titles": {
+     "minItems": 1,
+     "type": "array",
+     "items": {
+      "type": "string",
+      "minLength": 1
+     }
+    },
+    "allowDuplicates": {
+     "type": "boolean"
+    }
+   },
+   "required": [
+    "titles"
+   ]
+  }
+ },
+ {
+  "name": "update-tasklists",
+  "title": "Rename task lists",
+  "description": "Rename one or more task lists.",
+  "inputSchema": {
+   "$schema": "http://json-schema.org/draft-07/schema#",
+   "type": "object",
+   "properties": {
+    "lists": {
+     "minItems": 1,
+     "type": "array",
+     "items": {
+      "type": "object",
+      "properties": {
+       "tasklist": {
+        "type": "string",
+        "description": "Task list ID, or its exact title (case-insensitive). \"@default\" = default list."
+       },
+       "title": {
+        "type": "string",
+        "minLength": 1
+       }
+      },
+      "required": [
+       "tasklist",
+       "title"
+      ]
+     }
+    }
+   },
+   "required": [
+    "lists"
+   ]
+  },
+  "annotations": {
+   "idempotentHint": true
+  }
+ },
+ {
+  "name": "find-tasks",
+  "title": "Find tasks",
+  "description": "Find tasks in one list (or all lists if tasklist is omitted). Filters: title/notes substring, parentId, includeCompleted. Follows pagination.",
+  "inputSchema": {
+   "$schema": "http://json-schema.org/draft-07/schema#",
+   "type": "object",
+   "properties": {
+    "tasklist": {
+     "type": "string",
+     "description": "Task list ID, or its exact title (case-insensitive). \"@default\" = default list."
+    },
+    "search": {
+     "type": "string"
+    },
+    "parentId": {
+     "description": "Only subtasks of this task",
+     "type": "string"
+    },
+    "includeCompleted": {
+     "description": "Default false",
+     "type": "boolean"
+    },
+    "limit": {
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 1000
+    }
+   }
+  },
+  "annotations": {
+   "readOnlyHint": true
+  }
+ },
+ {
+  "name": "find-tasks-by-date",
+  "title": "Find tasks by due date",
+  "description": "Open tasks due in [startDate, endDate] across all lists (or one list). overdue=true returns tasks due before today. Google Tasks stores dates only (no time).",
+  "inputSchema": {
+   "$schema": "http://json-schema.org/draft-07/schema#",
+   "type": "object",
+   "properties": {
+    "startDate": {
+     "description": "Default: today",
+     "type": "string",
+     "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+    },
+    "endDate": {
+     "description": "Default: startDate",
+     "type": "string",
+     "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+    },
+    "overdue": {
+     "type": "boolean"
+    },
+    "tasklist": {
+     "type": "string",
+     "description": "Task list ID, or its exact title (case-insensitive). \"@default\" = default list."
+    }
+   }
+  },
+  "annotations": {
+   "readOnlyHint": true
+  }
+ },
+ {
+  "name": "add-tasks",
+  "title": "Add tasks",
+  "description": "Create one or more tasks, in order. Put subtasks in `subtasks` (created under the task in the same call), or pass parentId of an existing task.",
+  "inputSchema": {
+   "$schema": "http://json-schema.org/draft-07/schema#",
+   "type": "object",
+   "properties": {
+    "tasks": {
+     "minItems": 1,
+     "maxItems": 100,
+     "type": "array",
+     "items": {
+      "type": "object",
+      "properties": {
+       "tasklist": {
+        "type": "string",
+        "description": "Task list ID, or its exact title (case-insensitive). \"@default\" = default list."
+       },
+       "title": {
+        "type": "string",
+        "minLength": 1
+       },
+       "notes": {
+        "type": "string"
+       },
+       "dueDate": {
+        "description": "YYYY-MM-DD. Keep it even if the date is already past (overdue). Time is not supported by Google Tasks; put it in notes",
+        "type": "string",
+        "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+       },
+       "parentId": {
+        "description": "Create as subtask of this existing task (same list)",
+        "type": "string"
+       },
+       "previousId": {
+        "description": "Insert after this sibling",
+        "type": "string"
+       },
+       "subtasks": {
+        "description": "Subtasks created under this task, in order, in the same call",
+        "maxItems": 100,
+        "type": "array",
+        "items": {
+         "type": "object",
+         "properties": {
+          "title": {
+           "type": "string",
+           "minLength": 1
+          },
+          "notes": {
+           "type": "string"
+          },
+          "dueDate": {
+           "description": "YYYY-MM-DD. Keep it even if the date is already past (overdue). Time is not supported by Google Tasks; put it in notes",
+           "type": "string",
+           "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+          }
+         },
+         "required": [
+          "title"
+         ]
+        }
+       }
+      },
+      "required": [
+       "tasklist",
+       "title"
+      ]
+     }
+    }
+   },
+   "required": [
+    "tasks"
+   ]
+  }
+ },
+ {
+  "name": "update-tasks",
+  "title": "Update tasks",
+  "description": "Edit title / notes / due date of tasks. Pass dueDate=null or notes=null to clear. Use move-task to re-parent.",
+  "inputSchema": {
+   "$schema": "http://json-schema.org/draft-07/schema#",
+   "type": "object",
+   "properties": {
+    "tasks": {
+     "minItems": 1,
+     "type": "array",
+     "items": {
+      "type": "object",
+      "properties": {
+       "tasklist": {
+        "type": "string",
+        "description": "Task list ID, or its exact title (case-insensitive). \"@default\" = default list."
+       },
+       "id": {
+        "type": "string"
+       },
+       "title": {
+        "type": "string",
+        "minLength": 1
+       },
+       "notes": {
+        "type": [
+         "string",
+         "null"
+        ]
+       },
+       "dueDate": {
+        "anyOf": [
+         {
+          "type": "string",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+         },
+         {
+          "type": "null"
+         }
+        ]
+       }
+      },
+      "required": [
+       "tasklist",
+       "id"
+      ]
+     }
+    }
+   },
+   "required": [
+    "tasks"
+   ]
+  },
+  "annotations": {
+   "idempotentHint": true
+  }
+ },
+ {
+  "name": "complete-tasks",
+  "title": "Complete tasks",
+  "description": "Mark tasks as completed.",
+  "inputSchema": {
+   "$schema": "http://json-schema.org/draft-07/schema#",
+   "type": "object",
+   "properties": {
+    "tasks": {
+     "minItems": 1,
+     "type": "array",
+     "items": {
+      "type": "object",
+      "properties": {
+       "tasklist": {
+        "type": "string",
+        "description": "Task list ID, or its exact title (case-insensitive). \"@default\" = default list."
+       },
+       "id": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "tasklist",
+       "id"
+      ]
+     }
+    }
+   },
+   "required": [
+    "tasks"
+   ]
+  },
+  "annotations": {
+   "idempotentHint": true
+  }
+ },
+ {
+  "name": "uncomplete-tasks",
+  "title": "Reopen tasks",
+  "description": "Mark completed tasks as not completed.",
+  "inputSchema": {
+   "$schema": "http://json-schema.org/draft-07/schema#",
+   "type": "object",
+   "properties": {
+    "tasks": {
+     "minItems": 1,
+     "type": "array",
+     "items": {
+      "type": "object",
+      "properties": {
+       "tasklist": {
+        "type": "string",
+        "description": "Task list ID, or its exact title (case-insensitive). \"@default\" = default list."
+       },
+       "id": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "tasklist",
+       "id"
+      ]
+     }
+    }
+   },
+   "required": [
+    "tasks"
+   ]
+  },
+  "annotations": {
+   "idempotentHint": true
+  }
+ },
+ {
+  "name": "move-task",
+  "title": "Move task",
+  "description": "Reorder a task, make it a subtask (parentId), un-nest it (parentId omitted), or move it to another list.",
+  "inputSchema": {
+   "$schema": "http://json-schema.org/draft-07/schema#",
+   "type": "object",
+   "properties": {
+    "tasklist": {
+     "type": "string",
+     "description": "Task list ID, or its exact title (case-insensitive). \"@default\" = default list."
+    },
+    "id": {
+     "type": "string"
+    },
+    "parentId": {
+     "type": "string"
+    },
+    "previousId": {
+     "type": "string"
+    },
+    "destinationTasklist": {
+     "type": "string",
+     "description": "Task list ID, or its exact title (case-insensitive). \"@default\" = default list."
+    }
+   },
+   "required": [
+    "tasklist",
+    "id"
+   ]
+  }
+ },
+ {
+  "name": "delete-object",
+  "title": "Delete task or list",
+  "description": "Permanently delete a task (type=\"task\", needs id) or a whole task list (type=\"tasklist\"). The default list cannot be deleted.",
+  "inputSchema": {
+   "$schema": "http://json-schema.org/draft-07/schema#",
+   "type": "object",
+   "properties": {
+    "type": {
+     "type": "string",
+     "enum": [
+      "task",
+      "tasklist"
+     ]
+    },
+    "tasklist": {
+     "type": "string",
+     "description": "Task list ID, or its exact title (case-insensitive). \"@default\" = default list."
+    },
+    "id": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "type",
+    "tasklist"
+   ]
+  },
+  "annotations": {
+   "destructiveHint": true
+  }
+ },
+ {
+  "name": "get-overview",
+  "title": "Overview",
+  "description": "Per-list counts of open, overdue and due-today tasks.",
+  "inputSchema": {
+   "$schema": "http://json-schema.org/draft-07/schema#",
+   "type": "object",
+   "properties": {}
+  },
+  "annotations": {
+   "readOnlyHint": true
+  }
+ }
+]

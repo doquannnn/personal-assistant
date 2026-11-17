@@ -37,10 +37,10 @@ chat (GET) nhưng gửi tin (POST) bị 403 → app báo "Không kết nối đ�
 Cấu hình riêng của máy (không commit) nằm ở `~/.config/personal-assistant/`:
 `api_key`, `web.env` (`PA_REPO=...`, install.sh tự ghi), `tunnel.env` (`NGROK_DOMAIN=...`, bạn điền) và
 `searxng.env` (`SEARXNG_SECRET=...`, `./dc` tự sinh lần đầu, quyền 600).
-`google-tasks/` (`credentials.json` + `token.json` của Google Tasks, quyền 600, mục 4e).
+`google/` (`credentials.json` + `token.json` của Google: Tasks, Gmail, Calendar; quyền 600, mục 4e).
 `research.env` (`BRAVE_API_KEY=...`, tuỳ chọn, tự tạo, quyền 600): có thì tool tra cứu tìm bằng Brave Search
 API, chỉ gọi SearXNG khi Brave từ chối hoặc hết hạn mức (2.000 truy vấn/tháng ở gói miễn phí); không có thì chỉ
-dùng SearXNG. `PA_SEARCH=merge ./dc up -d research` để hỏi cả hai mỗi truy vấn.
+dùng SearXNG. `PA_SEARCH=merge ./dc up -d mcp` để hỏi cả hai mỗi truy vấn.
 
 ## 1. Bật API server của Hermes
 
@@ -156,7 +156,7 @@ lại những sự thật liên quan và chèn vào tin nhắn trong `<memory-co
 - Không dùng `mem0ai[nlp]` (spaCy/BM25): model spaCy tiếng Anh đọc sai tiếng Việt, bench 34/36.
 - Chỉ chạy được trong container: `mem0.json` gọi `qdrant` / `embed` theo tên trong mạng compose.
 - Tắt: `PA_MEM0=0 ./start.sh` chỉ bỏ bước cài. Tắt hẳn: `memory.provider: ''` trong
-  `~/.hermes/config.yaml` rồi `./dc up -d agent llm-proxy research`.
+  `~/.hermes/config.yaml` rồi `./dc up -d agent llm-proxy mcp`.
 - Xem kho: `./dc exec -T agent /opt/hermes/.venv/bin/python -c "import urllib.request as u;
   print(u.urlopen('http://qdrant:6333/collections/hermes').read())"`.
 - Biết trước: mem0 chỉ cộng dồn (giữ cả giá trị cũ lẫn mới, model tự chọn cái mới). Luật trên là
@@ -191,65 +191,53 @@ Dữ liệu ở `~/.local/share/personal-assistant/watch/` (`PA_WATCH_DIR`). `~/
 - Tắt gửi Telegram khi thử: `PA_WATCH_DRY=1 ./dc up -d watch`.
 - Test: `python3 -m unittest discover -s infra -p 'test_*.py'`.
 
-## 4e. Google Tasks (list + nhắc nhở)
+## 4e. Google: Tasks, Gmail, Calendar (một lần đăng nhập)
 
-Service `google-tasks` (`mcp_servers/google-tasks/`) là MCP server cho Hermes. Nó nghe ở `127.0.0.1:8730/mcp`
-trong network namespace của `agent` và không publish cổng. `./start.sh` bật nó cùng stack, Ctrl+C tắt cùng
-stack. Hermes: `mcp_servers.gtasks` + toolset `mcp-gtasks` trong `platform_toolsets.api_server`
-(`agent/hermes-config.example.yaml`), luật dùng tool ở `agent/SOUL.md`.
+Service `mcp` chạy mọi MCP server của repo trong **một tiến trình** (`mcp_servers/main.py`), mỗi server một
+cổng trong network namespace của `agent`, không publish cổng nào:
+
+| Server (Hermes: `mcp_servers.<tên>`, toolset `mcp-<tên>`) | Cổng | Code |
+|---|---|---|
+| `research`: tra cứu web (`search_web`, `read_page`) | 8720 | `mcp_servers/research/` |
+| `gtasks`: Google Tasks, 12 tool (`find-*`, `add-*`, `update-*`, `complete/uncomplete-tasks`, `move-task`, `delete-object`, `get-overview`) | 8730 | `mcp_servers/google/tasks*.py`, `tasks_tools.json` |
+| `google`: Gmail + Calendar (`calendar_*`, `gmail_search/read/send/draft`; `to: ["me"]` = chính bạn) | 8740 | `mcp_servers/google/server.py`, `google_api.py` |
+
+Hermes khai báo ở `agent/hermes-config.example.yaml`, luật dùng tool ở `agent/SOUL.md`. Trước 16/11 là ba
+container (Google Tasks viết bằng Node, đăng nhập riêng); tên tool, mô tả và schema của `gtasks` giữ nguyên
+từng byte (`tasks_tools.json` chép từ server cũ). Google Tasks chỉ lưu **ngày**: giờ và kiểu lặp lại ghi
+vào `notes` (`Giờ: 10:00 · Lặp lại: Hằng tuần`).
+
+Không dùng MCP hosted của Google (`gmailmcp.googleapis.com`, `calendarmcp.googleapis.com`): mọi tool trả về "project
+must be enrolled in the Google Workspace Developer Preview Program" (đo 2026-11-16), và bản Gmail không gửi được mail.
 
 Kết nối tài khoản Google, làm một lần, khoảng 5 phút. Bước này cần bạn đăng nhập Google Cloud Console nên
 phải tự làm:
 
 1. Vào <https://console.cloud.google.com/> và tạo project, vd `personal-mcp`.
-2. Vào **APIs & Services → Library** và bật **Google Tasks API**.
-3. Vào **Google Auth Platform → Audience**: chọn User type **External**. Ở **Test users**, thêm Gmail của bạn.
-4. Vào **Data Access → Add scope** và thêm `https://www.googleapis.com/auth/tasks`.
-5. Vào **Clients → Create client**, chọn loại **Desktop app**, rồi **Download JSON**. Lưu file thành
-   `~/.config/personal-assistant/google-tasks/credentials.json`. Đừng dán nội dung vào chat.
-6. Chạy `infra/google-tasks.sh auth`, mở link in ra **trong trình duyệt trên máy này** (callback về
-   `127.0.0.1`) rồi đồng ý quyền. Lệnh tạo `token.json` (quyền 600) và tự khởi động lại server nếu stack
-   đang chạy.
+2. **APIs & Services → Library**: bật **Google Tasks API**, **Gmail API**, **Google Calendar API**.
+3. **Google Auth Platform → Audience**: chọn User type **External**. Ở **Test users**, thêm Gmail của bạn.
+4. **Data Access → Add scope**: `tasks`, `gmail.readonly`, `gmail.compose` (nháp + gửi), `calendar.events`,
+   `calendar.calendarlist.readonly`.
+5. **Clients → Create client**, loại **Desktop app**, rồi **Download JSON**. Lưu thành
+   `~/.config/personal-assistant/google/credentials.json` (quyền 600). Đừng dán nội dung vào chat.
+   (Máy đã có `google-tasks/credentials.json` từ bản cũ: script tự chép sang.)
+6. Chạy `python3 infra/google-auth.py`, mở link in ra **trong trình duyệt trên máy này** (callback về
+   `127.0.0.1`), tick đủ mọi quyền rồi đồng ý. Script ghi `~/.config/personal-assistant/google/token.json`
+   (quyền 600); server tự đọc lại token khi file đổi, không cần restart.
 
-App Google ở chế độ **Testing** thì refresh token hết hạn sau 7 ngày. Khi đó `./start.sh` cảnh báo và
-tool trả lời "Chưa kết nối…", bạn chạy lại `infra/google-tasks.sh auth`. Muốn token dùng lâu dài, bấm
+App Google ở chế độ **Testing** thì refresh token hết hạn sau 7 ngày. Khi đó `./start.sh` cảnh báo và tool
+trả lời lỗi đăng nhập: chạy lại bước 6 (một lần cho cả Tasks, Gmail, Calendar). Muốn token dùng lâu dài, bấm
 **Publish app** (In production). App cá nhân chưa xác minh chỉ hiện thêm cảnh báo "unverified" lúc đăng nhập.
+Thư mục `~/.config/personal-assistant/google-tasks/` của bản cũ không còn dùng, xoá được sau khi đăng nhập lại.
 
 ```bash
-infra/google-tasks.sh check                       # 0 = đã kết nối, 2 = cần đăng nhập lại, 3 = chưa có credentials.json
-./dc exec -T google-tasks node scripts/dump.ts    # mọi list/task (đọc qua MCP server)
-./dc logs -f google-tasks
+python3 infra/google-auth.py --check              # 0 = đã kết nối, 2 = cần đăng nhập (lại) / thiếu quyền, 3 = thiếu credentials.json
+./check py                                        # test không cần Google (Google Tasks giả trong RAM: fake_tasks.py)
+./dc build mcp && ./dc up -d mcp                  # sửa code xong
+./dc logs -f mcp                                  # mỗi lần gọi tool một dòng (cả ba server)
+./dc exec -T mcp python /app/mcp_servers/google/tasks_cli.py   # mọi list/task (đọc qua MCP server); --count
 PA_GTASKS_MOCK=1 ./start.sh                       # thử khi chưa có tài khoản: Google Tasks giả trong RAM
 bench/app_google_tasks_suite.py --mock            # model local tạo list/nhắc nhở từ một export Apple Reminders
-```
-
-## 4f. Gmail + Google Calendar
-
-Service `google` (`mcp_servers/google/`, Python) là MCP server cho Hermes, nghe ở `127.0.0.1:8740/mcp` trong network
-namespace của `agent`, không publish cổng. Nó gọi thẳng Gmail API và Calendar API. Hermes: `mcp_servers.google` +
-toolset `mcp-google` (`agent/hermes-config.example.yaml`), luật dùng tool ở `agent/SOUL.md`. Tool:
-`calendar_list_events`, `calendar_create_event`, `calendar_update_event`, `calendar_delete_event`, `gmail_search`,
-`gmail_read`, `gmail_send` (`to: ["me"]` = chính bạn), `gmail_draft`.
-
-Không dùng MCP hosted của Google (`gmailmcp.googleapis.com`, `calendarmcp.googleapis.com`): mọi tool trả về "project
-must be enrolled in the Google Workspace Developer Preview Program" (đo 2026-11-16), và bản Gmail không gửi được mail.
-
-Kết nối, làm một lần (dùng chung project Google Cloud và client Desktop app với Google Tasks, mục 4e):
-
-1. **APIs & Services → Library**: bật **Gmail API** và **Google Calendar API**.
-2. **Data Access → Add scope**: `gmail.readonly`, `gmail.compose` (nháp + gửi), `calendar.events`,
-   `calendar.calendarlist.readonly`.
-3. Chạy `python3 infra/google-auth.py`, mở link **trên máy này**, đồng ý quyền. Script chép `credentials.json` từ
-   `google-tasks/` nếu chưa có, ghi `~/.config/personal-assistant/google/token.json` (quyền 600). Server tự đọc lại
-   token khi file đổi, không cần restart.
-
-App Google ở chế độ Testing thì refresh token hết hạn sau 7 ngày; tool sẽ trả lời lỗi đăng nhập, chạy lại bước 3.
-
-```bash
-python3 infra/google-auth.py --check                  # 0 = có token, 2 = chưa đăng nhập, 3 = thiếu credentials.json
-./dc build google && ./dc up -d google                # sửa code xong
-cd mcp_servers/google && python3 -m unittest          # test không cần Google
-./dc logs -f google                                   # mỗi lần gọi tool một dòng
 ```
 
 ## 5. Cài PWA trên iPhone
@@ -324,8 +312,7 @@ Cần Docker Engine + Compose và user thuộc nhóm `docker`. Dữ liệu ở `
 | `searxng` | `searxng/searxng` (máy tìm kiếm cho tool tra cứu web, JSON) | — (chỉ `http://searxng:8080` trong mạng compose) |
 | `qdrant` | `qdrant/qdrant` (vector store của mem0) | — (chỉ `http://qdrant:6333` trong mạng compose) |
 | `embed` | `pa-llm` (llama-server `--embedding`, bge-m3 cho mem0, CPU) | — (chỉ `http://embed:8091`) |
-| `research` | `pa-research` (MCP server tra cứu web, `mcp_servers/research/`; chung network namespace với `agent`) | 8720 (chỉ trong namespace của `agent`, không publish) |
-| `google-tasks` | `pa-google-tasks` (MCP server Google Tasks, `mcp_servers/google-tasks/`; chung network namespace với `agent`) | 8730 (chỉ trong namespace của `agent`, không publish) |
+| `mcp` | `pa-mcp` (một tiến trình, 3 MCP server: tra cứu web, Google Tasks, Gmail + Calendar; `mcp_servers/`; chung network namespace với `agent`) | 8720, 8730, 8740 (chỉ trong namespace của `agent`, không publish) |
 | `tunnel` | `ngrok/ngrok` | — |
 
 ```bash

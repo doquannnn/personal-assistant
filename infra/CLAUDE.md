@@ -67,7 +67,7 @@ Chỉ một profile Hermes (default, `~/.hermes`); không có bản dev/preview.
 
 - Compose 2.40.3, luôn gọi qua `../dc` (thêm `--env-file versions.env`, `PA_UID/PA_GID`).
 - `compose.yaml`: `llm`, `agent`, `llm-proxy` (chung network namespace với `agent`), `llm-warmup`,
-  `web`, `watch` (canh lỗi, `pa-watch.py`), `searxng` (tìm kiếm web, không publish cổng), `research` + `google-tasks` + `google` (MCP server, chung namespace với `agent`), `qdrant` + `embed` (mem0, không publish cổng), `tunnel` (profile `tunnel`), công cụ `flutter` / `python` (profile `tools`). Dockerfile ở `docker/`.
+  `web`, `watch` (canh lỗi, `pa-watch.py`), `searxng` (tìm kiếm web, không publish cổng), `mcp` (3 MCP server trong một tiến trình, chung namespace với `agent`), `qdrant` + `embed` (mem0, không publish cổng), `tunnel` (profile `tunnel`), công cụ `flutter` / `python` (profile `tools`). Dockerfile ở `docker/`.
 - `../start.sh` chạy cả stack (Ctrl+C = `down`). systemd chỉ còn `pa-deploy.timer`, `pa-backup.timer`.
   Thử thay đổi hạ tầng bằng project khác (`./dc -p pa-test ...` + cổng `PA_*_PORT` khác) để không tranh cổng với bản thật.
 - `llm-proxy` chung network namespace với `agent`: tạo lại agent thì luôn kèm proxy
@@ -97,7 +97,7 @@ Chỉ một profile Hermes (default, `~/.hermes`); không có bản dev/preview.
 - Nén ngữ cảnh của Hermes gọi model không kèm effort; phải giữ `auxiliary.compression.reasoning_effort: none`
   (config Hermes), nếu không Gemma suy nghĩ không giới hạn và lần nén chạm trần 600 s.
 
-## Tool tra cứu web (`mcp_servers/research/`, service `research`)
+## Tool tra cứu web (`mcp_servers/research/`, trong service `mcp`)
 
 - MCP server (gói `mcp` 2.x: `from mcp.server.mcpserver import MCPServer`, không còn `FastMCP`), Streamable
   HTTP ở `127.0.0.1:8720/mcp` trong network namespace của `agent` (như `llm-proxy`). Hermes: `mcp_servers.research`
@@ -105,32 +105,36 @@ Chỉ một profile Hermes (default, `~/.hermes`); không có bản dev/preview.
   `mcp__research__read_page`.
 - `loop.py` giữ vòng lặp (ngân sách, điều kiện dừng, kiểm chứng trích dẫn); model chỉ điền JSON theo schema
   (`response_format` của llama-server), gọi qua `llm-proxy` với `reasoning_effort: none`.
-- Sửa code xong: `cd mcp_servers/research && python3 -m unittest`, rồi `./dc build research && ./dc up -d research`.
-  Chạy thử không qua Hermes: `./dc run --rm --no-deps -e PA_LLM=http://agent:8080 research python -u /app/mcp_servers/research/server.py "<câu hỏi>"`.
-- Thêm gói: `./dc run --rm python uv add --package research <gói>`. Log từng vòng: `./dc logs -f research`.
+- Sửa code xong: `./check py`, rồi `./dc build mcp && ./dc up -d mcp` (service `mcp`, mục dưới).
+  Chạy thử không qua Hermes: `./dc run --rm --no-deps -e PA_LLM=http://agent:8080 mcp python -u /app/mcp_servers/research/server.py "<câu hỏi>"`.
+- Log từng vòng: `./dc logs -f mcp`.
 - Bench: `bench/app_web_research_suite.py` (kết quả ở `bench/RESULTS-web-research.md`).
 
-## Google Tasks (`mcp_servers/google-tasks/`, service `google-tasks`, `google-tasks.sh`)
+## MCP server (`mcp_servers/`, service `mcp`)
 
-- Node `NODE_VERSION` chạy thẳng `.ts` (type stripping, không build); `@modelcontextprotocol/sdk` 1.x + zod, khoá bằng
-  `package-lock.json` (`npm ci`). API SDK: `node_modules/@modelcontextprotocol/sdk/` trong image.
-- Streamable HTTP stateless ở `127.0.0.1:8730/mcp`, chung network namespace với `agent` (không publish, không token).
-  Hermes: `mcp_servers.gtasks` + toolset `mcp-gtasks`; tool phía model `mcp__gtasks__<tên>` (gạch ngang → gạch dưới).
-  Gateway tự nạp lại `mcp_servers` khi config.yaml đổi (~1 phút), không cần restart.
-- Đăng nhập: `~/.config/personal-assistant/google-tasks/` mount chỉ đọc. Server đọc token lúc khởi động;
-  `google-tasks.sh auth` (service `google-tasks-auth`, profile tools, `network_mode: host` cho callback loopback)
-  ghi token rồi `restart` server. Thiếu đăng nhập: server vẫn chạy, mỗi tool báo cách đăng nhập (không crash-loop).
-- `PA_GTASKS_MOCK=1` (qua `./dc`): entry `scripts/serve-mock.ts`, Google giả trong RAM; restart = rỗng.
-- Google Tasks chỉ lưu ngày (giờ bị bỏ), không lặp lại/ưu tiên: ghi vào notes. Test: `node test/e2e.ts` trong image
-  (cần `data/reminders.md`, gitignore). Qua model: `bench/app_google_tasks_suite.py --mock|--real`.
-
-## Gmail + Calendar (`mcp_servers/google/`, service `google`)
-
-- MCP server Python (gói `mcp` 2.x như research), Streamable HTTP ở `127.0.0.1:8740/mcp` trong namespace của `agent`.
-  Gọi thẳng REST (`google_api.py`, stdlib). Tool phía model: `mcp__google__gmail_search`, `mcp__google__calendar_create_event`…
-- Token: `~/.config/personal-assistant/google/token.json` (mount `/data:ro`), do `infra/google-auth.py` ghi; giờ theo `TZ`
-  (`PA_TZ`, mặc định Asia/Ho_Chi_Minh). MCP hosted của Google cần Workspace Developer Preview, đừng chuyển lại.
-- Sửa code: `cd mcp_servers/google && python3 -m unittest`, rồi `./dc build google && ./dc up -d google`.
+- Một tiến trình (`mcp_servers/main.py`) chạy 3 server, mỗi cái một thread + event loop riêng, một cổng:
+  `research` :8720, `gtasks` :8730, `google` :8740 (Streamable HTTP stateless, `/mcp`, namespace của `agent`).
+  URL trong config Hermes không đổi so với thời 3 container. Một server chết → cả tiến trình thoát → Docker bật lại.
+  `main.py` import sẵn `mcp.*`, `uvicorn` trước khi mở thread: import lười từ nhiều thread cùng lúc bị
+  `_DeadlockError` (đã gặp). Chạy riêng một server: `python main.py research`.
+- Sửa code xong: `./check py`, rồi `./dc build mcp && ./dc up -d mcp`. Log cả ba: `./dc logs -f mcp`.
+  Thêm gói: `./dc run --rm python uv add --package research|google <gói>`; thành viên workspace khai tường minh
+  trong `pyproject.toml` gốc.
+- `gtasks` (Google Tasks): `google/tasks.py` (12 tool, logic) + `tasks_server.py` (MCP low-level `Server`, vì
+  `MCPServer` tự sinh schema từ chữ ký Python). Tên, mô tả, schema tool nằm ở `google/tasks_tools.json`, chép
+  nguyên từ server Node cũ; muốn rút gọn mô tả thì sửa file đó rồi đo lại `bench/app_google_tasks_suite.py`.
+  Tool phía model: `mcp__gtasks__<tên>` (gạch ngang → gạch dưới). Tham số sai schema bị từ chối bằng `jsonschema`.
+  Google Tasks chỉ lưu ngày, không giờ/lặp lại/ưu tiên: ghi vào notes.
+- `google` (Gmail + Calendar): `google/server.py` (gói `mcp` 2.x `MCPServer`) + `google_api.py` (REST, stdlib).
+  Tool: `mcp__google__gmail_search`, `mcp__google__calendar_create_event`… MCP hosted của Google cần Workspace
+  Developer Preview, đừng chuyển lại.
+- Một lần đăng nhập cho cả Tasks, Gmail, Calendar: `python3 infra/google-auth.py` ghi
+  `~/.config/personal-assistant/google/token.json` (mount `/data:ro`, `google_client.py` tự đọc lại khi file đổi);
+  `--check` hỏi Google thật và kiểm đủ scope (start.sh gọi). Thiếu đăng nhập / thiếu scope Tasks: server vẫn
+  chạy, tool trả lời cách đăng nhập. Giờ theo `TZ` (`PA_TZ`, mặc định Asia/Ho_Chi_Minh).
+- `PA_GTASKS_MOCK=1` (qua `./dc`): Google Tasks giả trong RAM (`google/fake_tasks.py`, cũng là nền của
+  `test_tasks.py`); restart `mcp` = rỗng. Qua model: `bench/app_google_tasks_suite.py --mock|--real`
+  (cần `mcp_servers/google/data/reminders.md`, gitignore; `reminders.py` đọc file đó).
 
 ## mem0 (`mem0.sh`, `mem0-patch-queue.py`, `mem0-patch-instructions.py`, `mem0-instructions.txt`)
 

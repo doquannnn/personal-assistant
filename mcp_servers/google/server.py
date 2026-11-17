@@ -6,43 +6,17 @@ hosted MCP servers need a Workspace Developer Preview enrollment and cannot send
 
 Env: PA_GOOGLE_HOST (127.0.0.1), PA_GOOGLE_PORT (8740), PA_GOOGLE_DIR (/data: credentials.json +
 token.json, written by infra/google-auth.py), TZ (IANA name, e.g. Asia/Ho_Chi_Minh).
+Runs inside the one MCP process (mcp_servers/main.py) next to "research" and "gtasks"; alone:
+python server.py.
 """
 import asyncio
-import datetime
-import json
 import os
-import pathlib
 
 from google_api import AuthError, ApiError, Google
+from google_client import DIR, TZ, client, log
 
 HOST = os.environ.get("PA_GOOGLE_HOST", "127.0.0.1")
 PORT = int(os.environ.get("PA_GOOGLE_PORT", "8740"))
-DIR = pathlib.Path(os.environ.get("PA_GOOGLE_DIR", "/data"))
-TZ = os.environ.get("TZ", "UTC")
-NOT_CONNECTED = ("Gmail/Calendar is not connected yet. Tell the user to run on the server machine: "
-                 "python3 infra/google-auth.py")
-
-
-def log(msg):
-    print(f"{datetime.datetime.now():%H:%M:%S} {msg}", flush=True)
-
-
-_client = {"g": None, "mtime": None}
-
-
-def client():
-    """Re-read token.json when it changes (re-login without restarting the container)."""
-    tok = DIR / "token.json"
-    try:
-        mtime = tok.stat().st_mtime
-    except FileNotFoundError:
-        raise AuthError(NOT_CONNECTED)
-    if _client["g"] is None or _client["mtime"] != mtime:
-        c = json.loads((DIR / "credentials.json").read_text())
-        c = c.get("installed") or c.get("web")
-        _client["g"] = Google(c["client_id"], c["client_secret"], json.loads(tok.read_text())["refresh_token"], TZ)
-        _client["mtime"] = mtime
-    return _client["g"]
 
 
 async def run(name, fn, *args, **kw):
