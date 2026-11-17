@@ -1,13 +1,13 @@
-"""infra/mem0-patch-instructions.py: forwards oss.custom_instructions, idempotent, refuses other sources.
+"""infra/mem0/patch-instructions.py: forwards oss.custom_instructions, idempotent, refuses other sources.
 
-    python3 -m unittest discover -s infra -p 'test_*.py'
+    python3 -m unittest discover -s infra/mem0 -p 'test_*.py'
 """
 import importlib.util
 import pathlib
 import unittest
 
 HERE = pathlib.Path(__file__).parent
-spec = importlib.util.spec_from_file_location("mem0_patch_instructions", HERE / "mem0-patch-instructions.py")
+spec = importlib.util.spec_from_file_location("mem0_patch_instructions", HERE / "patch-instructions.py")
 mod = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(mod)
 
@@ -44,7 +44,7 @@ class PatchTest(unittest.TestCase):
             mod.patch("config = {}\n")
 
     def test_instructions_file(self):
-        text = (HERE / "mem0-instructions.txt").read_text().strip()
+        text = (HERE / "instructions.txt").read_text().strip()
         self.assertTrue(text)
         self.assertIn('{"memory": []}', text)  # the empty answer mem0's extraction prompt expects
 

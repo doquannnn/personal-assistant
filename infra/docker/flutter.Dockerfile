@@ -39,8 +39,19 @@ RUN v="$(md5sum build/web/main.dart.js | cut -c1-12)" \
          build/web/flutter_bootstrap.js \
     && grep -q "main.dart.js?v=$v" build/web/flutter_bootstrap.js
 
+# Nén sẵn (.br mức 11, .gz mức 9) để Caddy gửi thẳng (`precompressed` trong Caddyfile). Safari
+# không nhận zstd, còn `encode` của Caddy chỉ nén gzip mức thấp lúc phục vụ: phần app tải từ máy này
+# (main.dart.js + font) 1,14 MB → 0,84 MB; CanvasKit thì Flutter tải từ CDN www.gstatic.com.
+# Stage riêng để gói brotli không vào image.
+FROM caddy:${CADDY_VERSION}-alpine AS web-compress
+RUN apk add --no-cache brotli
+COPY --from=web-build /work/app/build/web /web
+RUN find /web -type f -size +1k \( -name '*.js' -o -name '*.mjs' -o -name '*.wasm' -o -name '*.json' \
+      -o -name '*.html' -o -name '*.css' -o -name '*.otf' -o -name '*.ttf' -o -name '*.svg' \) \
+      -exec brotli -q 11 -k {} \; -exec gzip -9 -k -n {} \;
+
 FROM caddy:${CADDY_VERSION}-alpine AS web
-COPY --from=web-build /work/app/build/web /srv/app/build/web
+COPY --from=web-compress /web /srv/app/build/web
 COPY infra/Caddyfile /etc/caddy/Caddyfile
 ENV PA_REPO=/srv PA_BIND=0.0.0.0
 EXPOSE 8700

@@ -1,8 +1,9 @@
 """Google Tasks tools for the MCP server "gtasks" (lists + reminders), on top of google_api.Google.
 
 Ported from the former Node server (mcp_servers/google-tasks, removed 2026-11-16). The tool names,
-descriptions and input schemas the model sees are kept byte for byte in tasks_tools.json (dumped
-from that server's tools/list): SOUL.md and bench/app_google_tasks_suite.py are tuned to them.
+descriptions and input schemas the model sees are kept in tasks_tools.json (dumped from that
+server's tools/list; only the unused "$schema" keys dropped since): SOUL.md and
+bench/app_google_tasks_suite.py are tuned to them.
 A "task list" is addressed by ID or exact title (case-insensitive); "@default" = the default list.
 Google Tasks keeps only the DATE of `due`; time and recurrence go into notes.
 

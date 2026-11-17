@@ -30,7 +30,7 @@ chat (GET) nhưng gửi tin (POST) bị 403 → app báo "Không kết nối đ�
 | `autodeploy.sh` + `systemd/pa-deploy.{service,timer}` | Mỗi 2 phút kiểm tra `origin/main`; có commit mới → build image `pa-web`, thay container `web` |
 | `deploy.sh` | Deploy ngay, không chờ timer |
 | `backup.sh` + `systemd/pa-backup.{service,timer}` | Backup `~/.hermes` + snapshot mem0 (qdrant) hằng ngày |
-| `mem0.sh`, `mem0-patch-queue.py`, `mem0-patch-instructions.py`, `mem0-instructions.txt` | Cài plugin bộ nhớ dài hạn mem0 vào `~/.hermes` (start.sh gọi mỗi lần bật), vá để không bỏ lượt và để chỉ lưu sự thật về người dùng — mục 4d |
+| `mem0.sh`, `mem0/patch-queue.py`, `mem0/patch-instructions.py`, `mem0/instructions.txt` | Cài plugin bộ nhớ dài hạn mem0 vào `~/.hermes` (start.sh gọi mỗi lần bật), vá để không bỏ lượt và để chỉ lưu sự thật về người dùng — mục 4d |
 | `searxng/settings.yml` | Cấu hình SearXNG: bật `format=json`, tắt limiter / autocomplete / image proxy |
 | `llama-server.sh`, `llm-proxy.py`, `llm-warmup.py`, `pa-watch.py` | Chạy trong container `llm`, `llm-proxy`, `llm-warmup`, `watch` |
 
@@ -40,7 +40,9 @@ Cấu hình riêng của máy (không commit) nằm ở `~/.config/personal-assi
 `google/` (`credentials.json` + `token.json` của Google: Tasks, Gmail, Calendar; quyền 600, mục 4e).
 `research.env` (`BRAVE_API_KEY=...`, tuỳ chọn, tự tạo, quyền 600): có thì tool tra cứu tìm bằng Brave Search
 API, chỉ gọi SearXNG khi Brave từ chối hoặc hết hạn mức (2.000 truy vấn/tháng ở gói miễn phí); không có thì chỉ
-dùng SearXNG. `PA_SEARCH=merge ./dc up -d mcp` để hỏi cả hai mỗi truy vấn.
+dùng SearXNG. `PA_SEARCH=merge ./dc up -d mcp` để hỏi cả hai mỗi truy vấn. Container `searxng` (profile
+`searxng`) chỉ được `start.sh` bật khi không có khoá Brave, khi `PA_SEARCH=merge` hoặc `PA_SEARXNG_FALLBACK=1`;
+có khoá mà không bật thì Brave hết hạn mức là tra cứu web báo lỗi.
 
 ## 1. Bật API server của Hermes
 
@@ -124,7 +126,7 @@ lại những sự thật liên quan và chèn vào tin nhắn trong `<memory-co
 20/36; câu hỏi ~3 s).
 
 - `start.sh` gọi `infra/mem0.sh` trước khi bật agent: `hermes plugins install mem0` (bản
-  `HERMES_MEM0_PLUGIN`), vá `sync_turn` (`mem0-patch-queue.py`: hàng đợi; bản gốc bỏ luôn lượt nào
+  `HERMES_MEM0_PLUGIN`), vá `sync_turn` (`mem0/patch-queue.py`: hàng đợi; bản gốc bỏ luôn lượt nào
   đến khi lượt trước còn chạy quá 5 s), thêm `qdrant-client` vào `pyproject.toml` của
   plugin (Hermes dựng venv của plugin từ đó), ghi `~/.hermes/mem0.json` nếu chưa có, đặt
   `memory.provider: mem0` nếu đang trống, trỏ `oss.embedder` về service `embed`, tạo/tải file model
@@ -139,9 +141,9 @@ lại những sự thật liên quan và chèn vào tin nhắn trong `<memory-co
   sự thật của mem0 (mem0ai 2.2.1) bảo lưu cả "information researched": thông số, giá, tin tức tra
   được bị lưu lại, lượt sau agent thấy ký ức đó và trả lời luôn bằng số liệu cũ, không gọi
   `search_web`. Sửa bằng khoá `custom_instructions` của mem0 (được nối vào prompt tách, ưu tiên cao
-  nhất): luật nằm ở `infra/mem0-instructions.txt`, `mem0.sh` chép vào `oss.custom_instructions`
+  nhất): luật nằm ở `infra/mem0/instructions.txt`, `mem0.sh` chép vào `oss.custom_instructions`
   trong `~/.hermes/mem0.json` (khoá duy nhất script ghi đè ở file này; sửa luật thì sửa file trong
-  repo, file rỗng = bỏ luật), và `mem0-patch-instructions.py` vá `_backend.py` của plugin để khoá
+  repo, file rỗng = bỏ luật), và `mem0/patch-instructions.py` vá `_backend.py` của plugin để khoá
   đó tới được mem0 (bản gốc chỉ truyền `vector_store` / `llm` / `embedder`). Đang chạy mà đổi luật:
   `infra/mem0.sh` rồi `./dc restart agent`. Không chọn cách bỏ hẳn câu trả lời của trợ lý trong
   `sync_turn`: plugin không biết lượt nào là tra cứu, và mem0 cần câu của trợ lý để hiểu những câu
@@ -152,7 +154,7 @@ lại những sự thật liên quan và chèn vào tin nhắn trong `<memory-co
   `bge-m3` Q8_0 (1024 chiều, đa ngôn ngữ) trên CPU, không cấp GPU; mem0 gọi `http://embed:8091/v1/embeddings`.
   Dữ liệu: `~/.local/share/personal-assistant/mem0/{qdrant,models}`. Trước 16/11 là Ollama (bản F16):
   ~0,9-1,3 GiB RAM, image 8,5 GB; nay ~0,15-0,4 GiB, vector lệch cosine >= 0,999 nên ký ức cũ dùng tiếp.
-  Thư mục `mem0/ollama` cũ (1,1 GB) và image `ollama/ollama` không còn dùng, xoá được.
+  Thư mục `mem0/ollama` cũ đã xoá (2026-11-17); image `ollama/ollama` chỉ còn cho `bench/memprov`.
 - Không dùng `mem0ai[nlp]` (spaCy/BM25): model spaCy tiếng Anh đọc sai tiếng Việt, bench 34/36.
 - Chỉ chạy được trong container: `mem0.json` gọi `qdrant` / `embed` theo tên trong mạng compose.
 - Tắt: `PA_MEM0=0 ./start.sh` chỉ bỏ bước cài. Tắt hẳn: `memory.provider: ''` trong
@@ -189,7 +191,7 @@ Dữ liệu ở `~/.local/share/personal-assistant/watch/` (`PA_WATCH_DIR`). `~/
 - Chạy tay: `docker exec personal-assistant-watch-1 python /app/infra/pa-watch.py --once canary`
   (hoặc `--once digest`).
 - Tắt gửi Telegram khi thử: `PA_WATCH_DRY=1 ./dc up -d watch`.
-- Test: `python3 -m unittest discover -s infra -p 'test_*.py'`.
+- Test: `python3 -m unittest discover -s infra -p 'test_*.py'` và `… -s infra/mem0` (hoặc `./check py`).
 
 ## 4e. Google: Tasks, Gmail, Calendar (một lần đăng nhập)
 
@@ -220,7 +222,6 @@ phải tự làm:
    `calendar.calendarlist.readonly`.
 5. **Clients → Create client**, loại **Desktop app**, rồi **Download JSON**. Lưu thành
    `~/.config/personal-assistant/google/credentials.json` (quyền 600). Đừng dán nội dung vào chat.
-   (Máy đã có `google-tasks/credentials.json` từ bản cũ: script tự chép sang.)
 6. Chạy `python3 infra/google-auth.py`, mở link in ra **trong trình duyệt trên máy này** (callback về
    `127.0.0.1`), tick đủ mọi quyền rồi đồng ý. Script ghi `~/.config/personal-assistant/google/token.json`
    (quyền 600); server tự đọc lại token khi file đổi, không cần restart.
@@ -228,7 +229,6 @@ phải tự làm:
 App Google ở chế độ **Testing** thì refresh token hết hạn sau 7 ngày. Khi đó `./start.sh` cảnh báo và tool
 trả lời lỗi đăng nhập: chạy lại bước 6 (một lần cho cả Tasks, Gmail, Calendar). Muốn token dùng lâu dài, bấm
 **Publish app** (In production). App cá nhân chưa xác minh chỉ hiện thêm cảnh báo "unverified" lúc đăng nhập.
-Thư mục `~/.config/personal-assistant/google-tasks/` của bản cũ không còn dùng, xoá được sau khi đăng nhập lại.
 
 ```bash
 python3 infra/google-auth.py --check              # 0 = đã kết nối, 2 = cần đăng nhập (lại) / thiếu quyền, 3 = thiếu credentials.json
@@ -309,7 +309,7 @@ Cần Docker Engine + Compose và user thuộc nhóm `docker`. Dữ liệu ở `
 | `llm-proxy` | `pa-python` (chung network namespace với `agent`) | 8080 |
 | `web` | `pa-web` (Caddy + bản web release) | 8700 |
 | `watch` | `pa-python` | — |
-| `searxng` | `searxng/searxng` (máy tìm kiếm cho tool tra cứu web, JSON) | — (chỉ `http://searxng:8080` trong mạng compose) |
+| `searxng` | `searxng/searxng` (dự phòng của Brave cho tool tra cứu web, JSON; profile `searxng`) | — (chỉ `http://searxng:8080` trong mạng compose) |
 | `qdrant` | `qdrant/qdrant` (vector store của mem0) | — (chỉ `http://qdrant:6333` trong mạng compose) |
 | `embed` | `pa-llm` (llama-server `--embedding`, bge-m3 cho mem0, CPU) | — (chỉ `http://embed:8091`) |
 | `mcp` | `pa-mcp` (một tiến trình, 3 MCP server: tra cứu web, Google Tasks, Gmail + Calendar; `mcp_servers/`; chung network namespace với `agent`) | 8720, 8730, 8740 (chỉ trong namespace của `agent`, không publish) |

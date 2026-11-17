@@ -215,9 +215,11 @@ services:
     restart: unless-stopped
     logging: *logging
 
-  # --- SearXNG: máy tìm kiếm tổng hợp cho tool tra cứu web. Không publish cổng nào: service
-  #     khác trong mạng compose gọi http://searxng:8080/search?q=...&format=json. ---
+  # --- SearXNG: nguồn tìm kiếm dự phòng khi Brave lỗi (~100 MiB RAM). Không publish cổng: mcp gọi
+  #     http://searxng:8080/search?q=...&format=json. start.sh chỉ bật profile này khi không có
+  #     BRAVE_API_KEY, PA_SEARCH=merge hoặc PA_SEARXNG_FALLBACK=1. ---
   searxng:
+    profiles: [searxng]
     image: searxng/searxng:${SEARXNG_VERSION}
     environment:
       # Khoá ký cookie; ./dc sinh một lần vào ~/.config/personal-assistant/searxng.env.
@@ -287,8 +289,7 @@ services:
       agent:
         condition: service_started
         restart: true
-      searxng:
-        condition: service_started
+    # Không phụ thuộc searxng: nó chỉ là nguồn dự phòng (profile `searxng`), gọi lúc có truy vấn.
     environment:
       PA_SEARXNG: http://searxng:8080
       PA_LLM: http://127.0.0.1:8080

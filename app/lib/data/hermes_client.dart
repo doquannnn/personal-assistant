@@ -47,7 +47,7 @@ class HermesAssistantClient extends AssistantClient {
   /// Caddy → infra/pa-watch.py → llm-proxy: same origin on every build.
   final Uri _contextBase;
   /// Caddy → infra/pa-watch.py: per-conversation mem0 switch (flag file the
-  /// patched mem0 plugin reads, infra/mem0-patch-toggle.py).
+  /// patched mem0 plugin reads, infra/mem0/patch-toggle.py).
   final Uri _memoryBase;
   final http.Client _http;
 

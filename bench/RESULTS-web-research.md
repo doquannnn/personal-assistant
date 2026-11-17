@@ -99,8 +99,8 @@ có link). Mỗi cấu hình mới chạy 1 lượt: chênh lệch 1-2 câu gi�
     nội dung trợ lý tra cứu được; chưa sửa (plugin không truyền `custom_instructions` của mem0 xuống).
 
 12. **mem0 chỉ lưu sự thật về người dùng (`custom_instructions`).** Sửa gốc của mục 11:
-    `infra/mem0-patch-instructions.py` vá plugin để chuyển `oss.custom_instructions` trong
-    `~/.hermes/mem0.json` xuống mem0; nội dung luật ở `infra/mem0-instructions.txt` (`infra/mem0.sh` chép
+    `infra/mem0/patch-instructions.py` vá plugin để chuyển `oss.custom_instructions` trong
+    `~/.hermes/mem0.json` xuống mem0; nội dung luật ở `infra/mem0/instructions.txt` (`infra/mem0.sh` chép
     vào). Không chọn cách bỏ phần trả lời của trợ lý ở lượt tra cứu: `sync_turn` chỉ nhận hai chuỗi, không
     biết lượt nào là tra cứu, và bỏ hẳn thì mất ngữ cảnh của câu như "ừ đúng rồi".
     - Thử riêng lời nhắc tách của mem0 trên Gemma local (lane `/bg/v1`, không ghi vào mem0), số ký ức tách

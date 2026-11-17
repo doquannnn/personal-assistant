@@ -41,7 +41,9 @@ def wait_ok(url, deadline, auth=False):
 def warm_once():
     sid = f"warmup-{uuid.uuid4().hex[:12]}"
     try:
-        call("POST", "/api/sessions", {"id": sid, "title": "warmup", "source": "api_server"}).read()
+        # Title must be unique in Hermes: a fixed "warmup" left behind by a killed run (DELETE never
+        # ran) made every later warmup fail with 400 invalid_title.
+        call("POST", "/api/sessions", {"id": sid, "title": sid, "source": "api_server"}).read()
         call("POST", f"/api/sessions/{sid}/chat",
              {"message": "ping", "model_options": {"reasoning": {"enabled": False}}}, timeout=600).read()
     finally:

@@ -8,16 +8,16 @@
 #
 # Làm gì, trong ~/.hermes (dữ liệu của bạn, nên chỉ thêm, không ghi đè thứ đã có):
 #   1. `hermes plugins install mem0` (bản phải là HERMES_MEM0_PLUGIN trong versions.env)
-#   2. vá sync_turn bằng infra/mem0-patch-queue.py: hàng đợi, không bỏ lượt nào
+#   2. vá sync_turn bằng infra/mem0/patch-queue.py: hàng đợi, không bỏ lượt nào
 #   2b. nâng timeout client LLM của plugin 120 s -> 900 s (request /bg chờ chat rảnh)
-#   2c. vá _backend.py bằng infra/mem0-patch-instructions.py: đưa oss.custom_instructions xuống mem0
-#   2d. vá __init__.py bằng infra/mem0-patch-toggle.py: nút bật/tắt bộ nhớ theo hội thoại của app
+#   2c. vá _backend.py bằng infra/mem0/patch-instructions.py: đưa oss.custom_instructions xuống mem0
+#   2d. vá __init__.py bằng infra/mem0/patch-toggle.py: nút bật/tắt bộ nhớ theo hội thoại của app
 #   3. thêm `qdrant-client` vào pyproject của plugin (Hermes dựng venv của plugin từ đó)
 #   4. mem0.json nếu chưa có: LLM = llm-proxy /bg (tắt suy nghĩ, chờ chat rảnh), embedding =
 #      service embed (llama-server bge-m3, API kiểu OpenAI), vector store = qdrant
 #   4a. oss.embedder trong mem0.json luôn trỏ về service embed (bản cũ dùng ollama: tự đổi; vector
 #      cũ dùng tiếp được, cùng model bge-m3, đo cosine >= 0,999 giữa bản F16 của Ollama và Q8_0)
-#   4b. oss.custom_instructions trong mem0.json = infra/mem0-instructions.txt (chỉ lưu sự thật về
+#   4b. oss.custom_instructions trong mem0.json = infra/mem0/instructions.txt (chỉ lưu sự thật về
 #      người dùng, không lưu thứ trợ lý tra cứu / giải thích). File rỗng = bỏ khoá. Đây là khoá duy
 #      nhất script ghi đè trong mem0.json: sửa luật thì sửa file trong repo, không sửa mem0.json.
 #   5. memory.provider: mem0 trong config.yaml nếu đang trống; `plugins enable mem0`
@@ -52,7 +52,7 @@ fi
 HAVE="$(sed -n 's/^version: *//p' "$P/plugin.yaml")"
 [[ "$HAVE" == "$WANT" ]] || warn "mem0: plugin là $HAVE, versions.env ghim $WANT — kiểm tra lại bản vá hàng đợi"
 
-case "$(python3 "$ROOT/infra/mem0-patch-queue.py" "$P/__init__.py" 2>&1)" in
+case "$(python3 "$ROOT/infra/mem0/patch-queue.py" "$P/__init__.py" 2>&1)" in
   patched*) changed=1 ;;
   "already patched") ;;
   *) warn "mem0: không vá được sync_turn — lượt nào đến khi lượt trước còn tách sự thật sẽ bị bỏ" ;;
@@ -65,7 +65,7 @@ grep -q 'timeout=900.0)' "$P/_openai_llm.py" || warn "mem0: không nâng đượ
 
 # Plugin dựng config mem0 chỉ từ vector_store / llm / embedder: khoá custom_instructions (luật tách
 # sự thật, mục 4b) không tới được mem0 nếu không vá.
-case "$(python3 "$ROOT/infra/mem0-patch-instructions.py" "$P/_backend.py" 2>&1)" in
+case "$(python3 "$ROOT/infra/mem0/patch-instructions.py" "$P/_backend.py" 2>&1)" in
   patched*) reload=1 ;;
   "already patched") ;;
   *) warn "mem0: không vá được _backend.py — mem0 sẽ lưu cả dữ kiện trợ lý tra cứu (thông số, giá…)" ;;
@@ -73,7 +73,7 @@ esac
 
 # Nút bộ nhớ của app (từng hội thoại): pa-watch ghi cờ vào $H/pa-mem0-off/<id>, plugin bỏ qua
 # recall / lưu / tool mem0 của hội thoại đó. USER.md / MEMORY.md không bị ảnh hưởng.
-case "$(python3 "$ROOT/infra/mem0-patch-toggle.py" "$P/__init__.py" 2>&1)" in
+case "$(python3 "$ROOT/infra/mem0/patch-toggle.py" "$P/__init__.py" 2>&1)" in
   patched*) reload=1 ;;
   "already patched") ;;
   *) warn "mem0: không vá được __init__.py cho nút bật/tắt bộ nhớ — nút trên app sẽ không có tác dụng" ;;
@@ -124,7 +124,7 @@ p.write_text(json.dumps(cfg, indent=2, ensure_ascii=False) + "\n")
 PY
 
 # Luật tách sự thật: mem0.json theo file trong repo (so nội dung, giống thì không ghi).
-python3 - "$H/mem0.json" "$ROOT/infra/mem0-instructions.txt" <<'PY' && reload=1 || true
+python3 - "$H/mem0.json" "$ROOT/infra/mem0/instructions.txt" <<'PY' && reload=1 || true
 import json, pathlib, sys
 p = pathlib.Path(sys.argv[1]); cfg = json.loads(p.read_text())
 want = pathlib.Path(sys.argv[2]).read_text().strip()

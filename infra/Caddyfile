@@ -61,8 +61,12 @@
 	route {
 		try_files {path} /index.html
 		header @nocache Cache-Control "no-cache"
+		# File nén sẵn lúc build (infra/docker/flutter.Dockerfile, stage web-compress): br cho
+		# Safari/Chrome, gz cho phần còn lại; `encode` chỉ còn nén những file không có bản nén sẵn.
 		encode zstd gzip
-		file_server
+		file_server {
+			precompressed br gzip
+		}
 	}
 }
 

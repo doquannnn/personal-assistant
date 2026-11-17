@@ -8,7 +8,7 @@ The app's memory toggle (icon above the composer) turns mem0 off for one convers
 Compression continues a conversation in a child session (parent_session_id in state.db), so the
 parents of the session are checked too.
 
-    mem0-patch-toggle.py <home>/plugins/mem0/__init__.py      (idempotent; run by infra/mem0.sh)
+    patch-toggle.py <home>/plugins/mem0/__init__.py      (idempotent; run by infra/mem0.sh)
 """
 import pathlib
 import sys

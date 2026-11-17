@@ -9,6 +9,7 @@
 #   llm (llama.cpp Vulkan :8090) ← llm-proxy (:8080) ← agent (Hermes :8642) ← web (Caddy :8700)
 #   ← tunnel (ngrok, nếu đã cấu hình); llm-warmup chạy một lần rồi thoát.
 #   qdrant + embed: bộ nhớ dài hạn mem0 (infra/mem0.sh cài plugin vào ~/.hermes; PA_MEM0=0 bỏ qua).
+#   searxng: chỉ bật khi không có khoá Brave (hoặc PA_SEARCH=merge / PA_SEARXNG_FALLBACK=1).
 #   mcp: các MCP server cho Hermes trong một tiến trình (tra cứu web, Google Tasks, Gmail + Calendar);
 #   đăng nhập Google một lần cho cả ba: python3 infra/google-auth.py.
 #   PA_GTASKS_MOCK=1 ./start.sh = Google Tasks giả trong RAM để thử.
@@ -67,11 +68,18 @@ fi
 
 # ngrok chỉ chạy được khi có authtoken + static domain (xem infra/README.md).
 NGROK_DOMAIN="$( [[ -f "$CONF_DIR/tunnel.env" ]] && . "$CONF_DIR/tunnel.env"; echo "${NGROK_DOMAIN:-}")"
-PROFILES=()
+PROFILES=(); EXTRA=(); TUNNEL=0
 if [[ -n "$NGROK_DOMAIN" ]] && grep -qs '^ *authtoken:' "$HOME/.config/ngrok/ngrok.yml"; then
-  PROFILES+=(--profile tunnel)
+  PROFILES+=(--profile tunnel); EXTRA+=(tunnel); TUNNEL=1
 else
   warn "ngrok chưa cấu hình (authtoken/NGROK_DOMAIN) — bỏ qua tunnel, xem infra/README.md mục 2."
+fi
+# SearXNG chỉ là dự phòng khi Brave lỗi (~100 MiB RAM): bật khi không có khoá Brave, khi trộn hai
+# nguồn (PA_SEARCH=merge) hoặc khi yêu cầu (PA_SEARXNG_FALLBACK=1). Không bật thì Brave hết hạn mức
+# là tra cứu web báo lỗi cho tới khi Brave nhận lại.
+BRAVE_KEY="$( [[ -f "$CONF_DIR/research.env" ]] && . "$CONF_DIR/research.env"; echo "${BRAVE_API_KEY:-}")"
+if [[ -z "$BRAVE_KEY" || "${PA_SEARCH:-}" == merge || "${PA_SEARXNG_FALLBACK:-}" == 1 ]]; then
+  PROFILES+=(--profile searxng); EXTRA+=(searxng)
 fi
 dc() { "$ROOT/dc" "${PROFILES[@]}" "$@"; }
 
@@ -97,8 +105,8 @@ cleanup() {
   say "Đang dừng toàn bộ container…"
   systemctl --user stop "$DEPLOY_TIMER" pa-deploy.service 2>/dev/null
   # --remove-orphans: container `run` lẻ.
-  setsid -w "$ROOT/dc" --profile tunnel down --remove-orphans 9>&- \
-    || warn "down lỗi — xem ./dc ps; dừng tay: ./dc --profile tunnel down"
+  setsid -w "$ROOT/dc" --profile tunnel --profile searxng down --remove-orphans 9>&- \
+    || warn "down lỗi — xem ./dc ps; dừng tay: ./dc --profile tunnel --profile searxng down"
   ok "Đã dừng toàn bộ dịch vụ."
 }
 
@@ -141,7 +149,7 @@ case $? in
   *) warn "Google: $GOOGLE_MSG — vẫn bật" ;;
 esac
 
-say "Bật container: llm, agent, llm-proxy, web, watch, searxng, mcp, qdrant, embed${PROFILES:+, tunnel}…"
+say "Bật container: llm, agent, llm-proxy, web, watch, mcp, qdrant, embed$( (( ${#EXTRA[@]} )) && printf ', %s' "${EXTRA[@]}")…"
 dc up -d --remove-orphans || die "Không bật được container (xem ./dc logs)"
 systemctl --user start "$DEPLOY_TIMER" 2>/dev/null \
   || warn "Không bật được $DEPLOY_TIMER — bản web sẽ không tự cập nhật (chạy infra/install.sh)."
@@ -151,8 +159,7 @@ systemctl --user start "$DEPLOY_TIMER" 2>/dev/null \
 #    restart khi container tự chết, không khi bị dừng chủ động;
 #  - cổng :8080 không kết nối được 2 lần liền trong khi llm-proxy vẫn "running" → proxy mất
 #    network namespace (agent bị tạo lại) → tạo lại proxy.
-SERVICES=(llm agent llm-proxy web watch searxng mcp qdrant embed)
-(( ${#PROFILES[@]} )) && SERVICES+=(tunnel)
+SERVICES=(llm agent llm-proxy web watch mcp qdrant embed "${EXTRA[@]}")
 supervise() {
   local misses=0 svc state
   while sleep 20; do
@@ -224,7 +231,7 @@ wait_gateway() {
 wait_gateway
 wait_http "PWA + /api qua Caddy (:8700)" http://127.0.0.1:8700/api/health 30 \
   || warn "Xem log: ./dc logs web"
-if (( ${#PROFILES[@]} )); then
+if (( TUNNEL )); then
   # Header này bỏ qua trang cảnh báo của ngrok free.
   WAIT_HTTP_HEADER="ngrok-skip-browser-warning: 1" \
     wait_http "ngrok (https://$NGROK_DOMAIN)" "https://$NGROK_DOMAIN/api/health" 30 \

@@ -52,9 +52,16 @@ Chỉ một profile Hermes (default, `~/.hermes`); không có bản dev/preview.
 - Tốc độ: log proxy mỗi lượt có `prefill=N cached=M` (token llama phải tính lại / lấy từ prompt cache);
   `prefill` lớn ở lượt `agent` = lượt lạnh (mất prefix, ~340 token/s). `GET :8080/_stats?since=<unix>` trả
   các lượt gần đây (chỉ trong RAM); `pa-watch.py` `digest()` đọc nó cho dòng "Tốc độ" của báo cáo 24 h.
+- Prefix của app ~8,9K token (system prompt + tool, đo 2026-11-17), ~26 s khi lạnh. Ngày giờ nằm cuối system
+  prompt và `--cache-ram` giữ prefix qua việc nền (`/bg`), nên lượt lạnh chỉ còn lúc khởi động (`llm-warmup`
+  lo) và khi đổi SOUL / tool. Thêm tool nào cũng đo lại `ctx=`; `tool_search` phải tắt (xem config mẫu).
+- `llm-warmup.py`: tiêu đề phiên phải khác nhau mỗi lần (Hermes bắt tiêu đề duy nhất; một phiên `warmup`
+  sót lại từng làm mọi lần warmup sau lỗi 400).
 
 ## Caddy (`Caddyfile`)
 
+- Bản web được nén sẵn lúc build (stage `web-compress` của `docker/flutter.Dockerfile`: `.br` mức 11, `.gz`
+  mức 9) và Caddy gửi thẳng qua `file_server { precompressed br gzip }`. Safari không nhận zstd.
 - Biến môi trường có giá trị mặc định: `{$TÊN:mặc_định}` (thay lúc parse).
 - SSE qua `reverse_proxy` cần `flush_interval -1` (đã có); đừng bỏ.
 
@@ -127,7 +134,8 @@ Chỉ một profile Hermes (default, `~/.hermes`); không có bản dev/preview.
   trong `pyproject.toml` gốc.
 - `gtasks` (Google Tasks): `google/tasks.py` (12 tool, logic) + `tasks_server.py` (MCP low-level `Server`, vì
   `MCPServer` tự sinh schema từ chữ ký Python). Tên, mô tả, schema tool nằm ở `google/tasks_tools.json`, chép
-  nguyên từ server Node cũ; muốn rút gọn mô tả thì sửa file đó rồi đo lại `bench/app_google_tasks_suite.py`.
+  từ server Node cũ (chỉ bỏ khoá `$schema`); muốn rút gọn mô tả thì sửa file đó rồi đo lại
+  `bench/app_google_tasks_suite.py`.
   Tool phía model: `mcp__gtasks__<tên>` (gạch ngang → gạch dưới). Tham số sai schema bị từ chối bằng `jsonschema`.
   Google Tasks chỉ lưu ngày, không giờ/lặp lại/ưu tiên: ghi vào notes.
 - `google` (Gmail + Calendar): `google/server.py` (gói `mcp` 2.x `MCPServer`) + `google_api.py` (REST, stdlib).
@@ -141,7 +149,7 @@ Chỉ một profile Hermes (default, `~/.hermes`); không có bản dev/preview.
   `test_tasks.py`); restart `mcp` = rỗng. Qua model: `bench/app_google_tasks_suite.py --mock|--real`
   (cần `mcp_servers/google/data/reminders.md`, gitignore; `reminders.py` đọc file đó).
 
-## mem0 (`mem0.sh`, `mem0-patch-queue.py`, `mem0-patch-instructions.py`, `mem0-instructions.txt`)
+## mem0 (`mem0.sh`, `mem0/patch-queue.py`, `mem0/patch-instructions.py`, `mem0/instructions.txt`)
 
 - Plugin catalog `mem0` 1.3.0 (`HERMES_MEM0_PLUGIN`), chế độ OSS: `~/.hermes/mem0.json` (LLM
   `http://127.0.0.1:8080/bg/v1`, embedder `openai` → `http://embed:8091/v1` (llama-server `--embedding`, file `MEM0_EMBED_MODEL`), vector store `qdrant`
@@ -153,8 +161,8 @@ Chỉ một profile Hermes (default, `~/.hermes`); không có bản dev/preview.
   phụ thuộc trong `pyproject.toml` rồi `plugins enable mem0`.
 - Nâng plugin: `plugins install` đè `__init__.py`, `_backend.py` → hai bản vá mất; `mem0.sh` vá
   lại, và báo nếu `sync_turn` / `OSSBackend.__init__` không còn đúng dạng bản 1.3.0 (khi đó sửa
-  `mem0-patch-queue.py` / `mem0-patch-instructions.py`; test: `test_mem0_patch.py`).
-- mem0 chỉ lưu sự thật về người dùng: luật ở `mem0-instructions.txt` → `oss.custom_instructions`
+  `mem0/patch-queue.py` / `mem0/patch-instructions.py`; test: `mem0/test_patch.py`).
+- mem0 chỉ lưu sự thật về người dùng: luật ở `mem0/instructions.txt` → `oss.custom_instructions`
   trong `mem0.json` (do `mem0.sh` đồng bộ, đừng sửa tay ở `mem0.json`) → `MemoryConfig.custom_instructions`
   của mem0ai 2.2.1 (`mem0/configs/base.py`; nối vào prompt ở `generate_additive_extraction_prompt`,
   `mem0/configs/prompts.py`). Ví dụ trong luật không lấy từ bench. Đổi luật xong: `infra/mem0.sh`,
@@ -162,9 +170,9 @@ Chỉ một profile Hermes (default, `~/.hermes`); không có bản dev/preview.
   và `bench/app_web_research_suite.py --keep-mem0 -n 2`.
 - Nút bộ nhớ của app (icon cạnh "Suy nghĩ", theo từng hội thoại, hội thoại mới luôn bật): app →
   `PUT /_mem/<id>` `{"on": bool}` → Caddy → `pa-watch.py` ghi/xoá file rỗng `~/.hermes/pa-mem0-off/<id>`
-  (thư mục do `./dc` tạo, mount rw vào `watch`). Plugin mem0 được `mem0-patch-toggle.py` vá: hội thoại
+  (thư mục do `./dc` tạo, mount rw vào `watch`). Plugin mem0 được `mem0/patch-toggle.py` vá: hội thoại
   có cờ (hoặc hội thoại cha của nó sau khi nén, `parent_session_id` trong `state.db`) thì không recall,
-  không lưu, tool `mem0_*` trả lỗi. USER.md / MEMORY.md không liên quan. Test: `test_mem0_toggle.py`.
+  không lưu, tool `mem0_*` trả lỗi. USER.md / MEMORY.md không liên quan. Test: `mem0/test_toggle.py`.
 - Embedding: service `embed` = image `pa-llm`, `llama-server --embedding --device none` (chỉ CPU), bge-m3 Q8_0
   ở `~/.local/share/personal-assistant/mem0/models/` (`mem0.sh` tạo từ bản F16 cũ của Ollama hoặc tải ggml-org).
   Đổi model/lượng tử hoá khác: so cosine với vector đang có trước (Q8_0 so với F16: >= 0,999, không phải embed
@@ -185,11 +193,13 @@ Chỉ một profile Hermes (default, `~/.hermes`); không có bản dev/preview.
 - Nguồn tìm chính: Brave Search API khi có `BRAVE_API_KEY` (`~/.config/personal-assistant/research.env`,
   `./dc` nạp nếu có). SearXNG là dự phòng: `web.search` chỉ gọi nó khi không có khoá, Brave trả
   401/403/422/429 (rồi nghỉ Brave 10 phút) hoặc không kết nối được. `PA_SEARCH=merge` hỏi cả hai và trộn xen kẽ.
-  Đo ở `bench/RESULTS-web-research.md` mục 10. Container `searxng` vẫn luôn chạy.
+  Đo ở `bench/RESULTS-web-research.md` mục 10. Container `searxng` nằm trong profile `searxng`: `start.sh`
+  chỉ bật khi không có `BRAVE_API_KEY`, `PA_SEARCH=merge` hoặc `PA_SEARXNG_FALLBACK=1` (không bật thì Brave
+  hết hạn mức là tra cứu web báo lỗi). `mcp` không `depends_on` nó.
 - Đã đo 2026-11-14 (`oppo find x10`): `google cse` + `brave` trả kết quả; `duckduckgo` bị CAPTCHA
   (nằm trong `unresponsive_engines`).
 - `settings.yml` bỏ (`use_default_settings.engines.remove`) `wikipedia`, `wikidata`, `openstreetmap`
   (bắt buộc `general.contact_url` / `SEARXNG_CONTACT_URL` = địa chỉ liên hệ thật) và `ahmia`, `torch`
   (cần Tor). Log khởi động chỉ còn cảnh báo thiếu `limiter.toml` (vô hại khi limiter tắt).
-- `start.sh`: `searxng` nằm trong `SERVICES` của vòng tự sửa. Đổi `settings.yml` xong:
-  `./dc restart searxng` (file mount, `up -d` không tạo lại).
+- Khi đã bật, `searxng` nằm trong `SERVICES` của vòng tự sửa. Đổi `settings.yml` xong:
+  `./dc --profile searxng restart searxng` (file mount, `up -d` không tạo lại).

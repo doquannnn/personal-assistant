@@ -1,107 +1,90 @@
 # Personal Assistant — Kiến trúc tổng thể
 
 ```
-┌──────────────────────────────────────────────────┐
-│ 1. CLIENT: Flutter app (iOS/Android/Web/Desktop) │
-└──────────────────────────────────────────────────┘
-                         │ HTTPS + SSE, https://<tên>.ngrok-free.app
-                         ▼  Bearer API_SERVER_KEY
-┌──────────────────────────────────────────────────┐
-│ ngrok tunnel → Caddy 127.0.0.1:8700              │
-│   /api/* → :8642   ·   /* → bản web (PWA)        │
-└──────────────────────────────────────────────────┘
-                         │
+ iPhone (PWA trên Safari) · trình duyệt · Telegram
+        │ HTTPS + SSE, https://<tên>.ngrok-free.app, Bearer API_SERVER_KEY
+        ▼
+ tunnel (ngrok) ──▶ web (Caddy :8700) ── /*        → bản web Flutter (nén sẵn br/gz)
+                         │              ── /_report, /_ctx, /_mem → watch (pa-watch.py :8710)
+                         │ /api/*
                          ▼
-┌──────────────────────────────────────────────────┐
-│ 2. AGENT: Máy Linux — Hermes Agent (Python)      │
-│    gateway + API server (FastAPI, :8642)         │
-│    SOUL.md, memories/, skills/, cron/            │
-└──────────────────────────────────────────────────┘
-          │                          │ MCP (stdio/HTTP)
-          ▼                          ▼
-┌─────────────────────┐   ┌──────────────────────────────┐
-│ 3. MODEL            │   │ 4. MCP SERVERS (Python, tự viết)│
-│ Ollama/llama.cpp    │   │ lịch, ghi chú, smarthome…    │
-│ hoặc cloud API      │   └──────────────────────────────┘
-└─────────────────────┘
-
-5. HẠ TẦNG: ngrok + Caddy, Docker, systemd timer, backup
+                   agent (Hermes Agent v0.23.0 :8642) ◀── Telegram (gateway của Hermes)
+                     │  SOUL.md, state.db, USER.md / MEMORY.md, plugin mem0
+          ┌──────────┼───────────────────────────┬──────────────────────┐
+          ▼          ▼                           ▼                      ▼
+   llm-proxy :8080   mcp (một tiến trình Python)   qdrant :6333           embed :8091
+   (effort, giờ,     research :8720 → Brave/       (vector mem0)          (llama-server
+    /bg, _stats)     searxng, gtasks :8730,                                --embedding, bge-m3)
+          │          google :8740 → Google API
+          ▼
+   llm (llama-server b12207 :8090, Vulkan, Gemma 4 26B A4B, 1 slot, ctx 64K)
 ```
+
+Mọi thứ chạy bằng Docker Compose trên một máy Linux (`compose.yaml`, gọi qua `./dc`; `./start.sh` bật,
+Ctrl+C tắt hết). Chỉ `web` publish cổng (127.0.0.1:8700); ngrok là cửa ra Internet duy nhất.
+`llm-proxy`, `mcp`, `llm-warmup` dùng chung network namespace với `agent`, nên Hermes gọi chúng qua
+`127.0.0.1`. Phiên bản ghim ở `versions.env`, vận hành ở [`infra/README.md`](infra/README.md).
 
 ## Thành phần
 
-1. **Client — Flutter (Dart), đa nền tảng**
-   - Một codebase cho iOS, Android, Web, macOS/Windows/Linux.
-   - Chat UI, nhận streaming qua SSE; gọi REST cho các thao tác khác.
-   - Trên iPhone dùng dạng PWA (Safari → Thêm vào MH chính), serve từ máy Linux.
-   - Bản web gọi API cùng origin qua `/api/...` (không cần CORS); mọi request gửi
-     `Authorization: Bearer <API_SERVER_KEY>`.
+1. **App — Flutter (`app/`), client mỏng**
+   - Bản chính là PWA trên iPhone (Safari → Thêm vào MH chính); cùng codebase build được Android/desktop.
+   - Gọi API cùng origin `/api/...` (không cần CORS), header `Authorization: Bearer <API_SERVER_KEY>`;
+     chat nhận SSE từ `POST /api/sessions/{id}/chat/stream`.
+   - Chỉ lưu API key và mức suy nghĩ (localStorage); hội thoại nằm ở Hermes, mọi thiết bị đồng bộ theo server.
+   - Image `pa-web` (Caddy + bản build) do `pa-deploy.timer` build lại khi `origin/main` có commit mới.
 
-2. **Agent — Hermes Agent (Python)**
-   - API server: FastAPI + uvicorn, cổng `8642`; endpoint chat trả SSE.
-   - Gateway: auth (Bearer `API_SERVER_KEY`), điều phối request → vòng lặp agent (LLM ↔ tool).
-   - `SOUL.md`: tính cách / system prompt. Bản gốc ở `agent/SOUL.md` (chép vào `~/.hermes/SOUL.md`); có danh sách công cụ đang có / chưa kết nối để agent trả lời
-     "chưa được kết nối" / "chưa có công cụ" ngay thay vì đi tìm.
-   - `memories/`: bộ nhớ dài hạn của người dùng.
-   - `skills/`: kỹ năng/quy trình agent dùng lại. App không nạp skill nào (toolset `skills` tắt ở `api_server`, xem `agent/hermes-config.example.yaml`).
-   - `cron/`: tác vụ định kỳ (nhắc việc, tóm tắt ngày…).
+2. **Agent — Hermes Agent (service `agent`, image chính chủ `nousresearch/hermes-agent`)**
+   - API server `:8642` cho app, gateway Telegram, cron của Hermes. Dữ liệu ở `~/.hermes` (bind mount):
+     `state.db` (SQLite, hội thoại), `config.yaml`, `SOUL.md`.
+   - `agent/SOUL.md`: tính cách và luật dùng tool (bản gốc, chép vào `~/.hermes/SOUL.md`).
+   - `agent/hermes-config.example.yaml`: các khoá đã chỉnh (toolset của app, `tool_search` tắt, MCP server,
+     `context_length` = `CTX`…). Toolset của app chỉ gồm `memory`, `session_search` và 3 MCP server
+     (prefix system prompt + tool ~8,9K token).
+   - Bộ nhớ: USER.md / MEMORY.md của Hermes + plugin mem0 (chế độ OSS): tách sự thật về người dùng
+     bằng Gemma qua `llm-proxy /bg` (chạy khi chat rảnh), vector ở `qdrant`, embedding ở `embed`.
+     Bản vá plugin và luật tách sự thật: `infra/mem0/`, cài bằng `infra/mem0.sh` (`infra/README.md` mục 4d).
 
-3. **Model**
-   - Local: Ollama hoặc llama.cpp (API tương thích OpenAI).
-   - Hoặc cloud API. Trừu tượng hoá qua một lớp provider để đổi dễ dàng.
+3. **Model — llama.cpp (service `llm`, image `pa-llm`)**
+   - `llama-server` Vulkan trên iGPU AMD (RAM dùng chung), Gemma 4 26B A4B QAT Q4_0 + mmproj (ảnh),
+     một slot, context 64K, prompt cache trong RAM (`--cache-ram`). Tham số: `infra/llama-server.sh`.
+   - `llm-proxy` (`infra/llm-proxy.py`) đứng trước: đổi mức suy nghĩ của app thành ngân sách suy nghĩ,
+     chèn giờ địa phương, cho việc nền (`/bg`) chờ chat rảnh, ghi `prefill=/cached=` mỗi lượt,
+     `GET /_stats`. `llm-warmup` chạy một lượt lúc khởi động để nạp prefix vào cache.
 
-4. **MCP servers (Python, tự viết)**
-   - Mỗi domain một server: lịch, ghi chú, smarthome…
-   - Giao tiếp với agent qua MCP (stdio cho local, HTTP cho remote).
+4. **MCP server (service `mcp`, `mcp_servers/`, Python)** — một tiến trình (`mcp_servers/main.py`), ba server:
+   - `research` (`mcp_servers/research/`): tra cứu web nhiều vòng (tìm → đọc → rút dữ kiện có kiểm chứng
+     → tìm tiếp), tin tức từ RSS + Brave News. Nguồn tìm: Brave Search API; SearXNG (service `searxng`,
+     profile `searxng`) chỉ bật làm dự phòng khi không có khoá Brave.
+   - `gtasks` (`mcp_servers/google/tasks.py`): list và nhắc nhở Google Tasks.
+   - `google` (`mcp_servers/google/server.py`): Gmail + Google Calendar.
+   - Một lần đăng nhập Google cho cả ba: `python3 infra/google-auth.py` (`infra/README.md` mục 4e).
 
-5. **Hạ tầng**
-   - ngrok (static domain miễn phí `*.ngrok-free.app`): HTTPS công khai, truy cập từ
-     mọi nơi, không cần mở cổng router hay mua tên miền.
-   - Caddy (`127.0.0.1:8700`): serve Flutter web + reverse proxy `/api/*` → Hermes `:8642`
-     (`flush_interval -1` để SSE không bị buffer).
-   - Chi tiết cài đặt: [`infra/README.md`](infra/README.md).
-   - Docker Compose (`compose.yaml`, gọi qua `./dc`): mỗi dịch vụ một container — `llm`, `llm-proxy`,
-     `agent`, `web`, `watch`, `searxng`, `mcp`, `qdrant`, `embed`, `tunnel`; `./start.sh` bật, Ctrl+C tắt hết. Phiên bản ghim ở `versions.env`.
-   - Service `mcp` chạy ba MCP server dưới đây trong một tiến trình Python (`mcp_servers/main.py`), mỗi server một cổng.
-   - Tra cứu web: MCP server `research` (`mcp_servers/research/`) chạy vòng lặp tìm → đọc trang → rút
-     dữ kiện có kiểm chứng → tìm tiếp phần còn thiếu, trả bảng kèm nguồn cho agent (tool `search_web`, `read_page`);
-     câu hỏi tin tức đi nhánh `news.py`: tiêu đề từ RSS nhiều báo + Brave News, gộp tin trùng, xếp theo số
-     trang cùng đưa tin, trả 6–8 tin kèm nguồn.
-   - Google Tasks: MCP server `gtasks` (`mcp_servers/google/tasks.py`) để tạo/sửa list và nhắc nhở
-     của tài khoản Google (OAuth, một lần đăng nhập chung với Gmail + Calendar, `infra/README.md` mục 4e).
-   - Gmail + Google Calendar: MCP server `google` (`mcp_servers/google/`) gọi thẳng Gmail/Calendar API
-     (tìm, đọc, gửi mail; xem, tạo, sửa, xoá lịch).
-   - Tìm kiếm web: Brave Search API khi có `BRAVE_API_KEY`; dự phòng (không có khoá, Brave từ chối
-     hoặc hết hạn mức) là service `searxng` (SearXNG, `infra/searxng/settings.yml`) trả JSON tại
-     `http://searxng:8080/search?format=json`, chỉ nghe trong mạng compose, không publish cổng.
-   - Bộ nhớ dài hạn: plugin mem0 của Hermes (chế độ OSS, `infra/mem0.sh`) chạy kèm USER.md /
-     MEMORY.md: vector ở `qdrant`, embedding bge-m3 ở `embed` (llama-server thứ hai, CPU), tách sự thật bằng Gemma qua
-     llm-proxy `/bg` (tắt suy nghĩ, chỉ chạy khi chat rảnh). Chi tiết: `infra/README.md` mục 4d.
-   - systemd chỉ còn giữ lịch: `pa-deploy.timer` (build image web khi `main` đổi), `pa-backup.timer`.
-   - Backup: `pa-backup.timer` mỗi ngày zip toàn bộ `~/.hermes` + snapshot qdrant của mem0 (`infra/backup.sh`).
-   - Canh lỗi: service `watch` (`infra/pa-watch.py`) nhận lỗi Dart qua `/_report`, chạy canary
-     qua ngrok mỗi 15 phút, báo cáo lượt hỏng hằng ngày → Telegram (`infra/README.md` mục 4c).
+5. **Canh lỗi và định kỳ**
+   - `watch` (`infra/pa-watch.py`): nhận lỗi Dart (`/_report`), canary qua ngrok mỗi 15 phút, báo cáo
+     24 h (có dòng "Tốc độ") qua Telegram; phục vụ `/_ctx` (đồng hồ context) và `/_mem` (nút bộ nhớ).
+   - `start.sh` tự bật lại service bị dừng, canh bộ nhớ GPU để desktop không sập.
+   - systemd: `pa-deploy.timer` (auto-deploy bản web), `pa-backup.timer` (zip `~/.hermes` + snapshot qdrant).
 
-6. **Dữ liệu và phát hành: chỉ một bản**
-   - Mọi dữ liệu nằm ở Hermes (SQLite `state.db` + file trong `~/.hermes`), app chỉ lưu API key
-     và mức suy nghĩ.
-   - Không có bản dev/preview: merge vào `main` là deploy lên app chính, thử trực tiếp ở đó
-     (`infra/README.md` mục 4).
-
-## Gợi ý cấu trúc repo
+## Cấu trúc repo
 
 ```
-app/          # Flutter client
-agent/        # Hermes Agent (Python): api/, core/, providers/, SOUL.md, memories/, skills/, cron/
-mcp_servers/  # calendar/, notes/, smarthome/ …
-infra/        # Caddyfile, docker/ (Dockerfile), systemd units, install/deploy, backup
-docs-index/   # chỉ mục documentation đúng phiên bản cho Claude (raw/ không commit)
+app/          Flutter client (lib/data: API Hermes, lib/features: chat, hội thoại, kết nối)
+agent/        SOUL.md + hermes-config.example.yaml (cấu hình mẫu của Hermes)
+mcp_servers/  main.py; research/ (tra cứu web), google/ (Tasks, Gmail, Calendar)
+infra/        Caddyfile, docker/ (Dockerfile), llm-proxy, pa-watch, llama-server.sh, mem0/ (vá plugin),
+              searxng/, systemd/, cài đặt / deploy / backup
+bench/        bench và số đo (RESULTS*.md)
+docs/         kế hoạch và lịch sử quyết định
+docs-index/   chỉ mục documentation đúng phiên bản (raw/ không commit)
 ```
 
 ## Nguyên tắc
 
 - Client mỏng: mọi logic AI nằm ở agent.
-- Tool mới = thêm MCP server, không sửa core agent.
-- Chỉ một cửa ra Internet: ngrok → Caddy. Hermes và các dịch vụ khác chỉ nghe
-  `127.0.0.1`; `API_SERVER_KEY` là lớp bảo vệ của agent nên phải dài, ngẫu nhiên.
-- Secrets để trong `.env` / `~/.config/...`, không commit.
+- Tool mới = thêm MCP server (trong `mcp`), không sửa Hermes. Mỗi tool thêm vào làm dài prefix của
+  mọi lượt chat: đo `ctx=` trong log `llm-proxy` trước và sau.
+- Chỉ một cửa ra Internet: ngrok → Caddy. Service khác không publish cổng; `API_SERVER_KEY` là lớp bảo vệ
+  của agent nên phải dài, ngẫu nhiên.
+- Secrets để trong `~/.config/personal-assistant/` và `~/.hermes/.env`, không commit.
+- Chỉ một bản: merge vào `main` là deploy lên app chính (`infra/README.md` mục 4).

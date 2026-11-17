@@ -89,8 +89,8 @@ BENCH_CFG=hard-mem0-nlp "$HERE/dcb" run --rm --no-deps --user "$(id -u):$(id -g)
 # facts about the user only (custom_instructions forwarded to mem0, text from infra/).
 INFRA="$HERE/../../infra"
 rm -rf "${D:?}/hard-mem0-userfacts"; cp -a "$D/hard-mem0" "$D/hard-mem0-userfacts"
-python3 "$INFRA/mem0-patch-instructions.py" "$D/hard-mem0-userfacts/plugins/mem0/_backend.py"
-python3 - "$D/hard-mem0-userfacts/mem0.json" "$INFRA/mem0-instructions.txt" <<'PY'
+python3 "$INFRA/mem0/patch-instructions.py" "$D/hard-mem0-userfacts/plugins/mem0/_backend.py"
+python3 - "$D/hard-mem0-userfacts/mem0.json" "$INFRA/mem0/instructions.txt" <<'PY'
 import json, pathlib, sys
 p = pathlib.Path(sys.argv[1]); cfg = json.loads(p.read_text())
 cfg["oss"]["custom_instructions"] = pathlib.Path(sys.argv[2]).read_text().strip()

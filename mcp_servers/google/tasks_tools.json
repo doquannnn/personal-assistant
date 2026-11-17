@@ -4,7 +4,6 @@
   "title": "Find task lists",
   "description": "List all Google Tasks lists, optionally filtered by a title substring.",
   "inputSchema": {
-   "$schema": "http://json-schema.org/draft-07/schema#",
    "type": "object",
    "properties": {
     "search": {
@@ -21,7 +20,6 @@
   "title": "Add task lists",
   "description": "Create one or more task lists. Skips titles that already exist unless allowDuplicates=true.",
   "inputSchema": {
-   "$schema": "http://json-schema.org/draft-07/schema#",
    "type": "object",
    "properties": {
     "titles": {
@@ -46,7 +44,6 @@
   "title": "Rename task lists",
   "description": "Rename one or more task lists.",
   "inputSchema": {
-   "$schema": "http://json-schema.org/draft-07/schema#",
    "type": "object",
    "properties": {
     "lists": {
@@ -84,7 +81,6 @@
   "title": "Find tasks",
   "description": "Find tasks in one list (or all lists if tasklist is omitted). Filters: title/notes substring, parentId, includeCompleted. Follows pagination.",
   "inputSchema": {
-   "$schema": "http://json-schema.org/draft-07/schema#",
    "type": "object",
    "properties": {
     "tasklist": {
@@ -118,7 +114,6 @@
   "title": "Find tasks by due date",
   "description": "Open tasks due in [startDate, endDate] across all lists (or one list). overdue=true returns tasks due before today. Google Tasks stores dates only (no time).",
   "inputSchema": {
-   "$schema": "http://json-schema.org/draft-07/schema#",
    "type": "object",
    "properties": {
     "startDate": {
@@ -149,7 +144,6 @@
   "title": "Add tasks",
   "description": "Create one or more tasks, in order. Put subtasks in `subtasks` (created under the task in the same call), or pass parentId of an existing task.",
   "inputSchema": {
-   "$schema": "http://json-schema.org/draft-07/schema#",
    "type": "object",
    "properties": {
     "tasks": {
@@ -226,7 +220,6 @@
   "title": "Update tasks",
   "description": "Edit title / notes / due date of tasks. Pass dueDate=null or notes=null to clear. Use move-task to re-parent.",
   "inputSchema": {
-   "$schema": "http://json-schema.org/draft-07/schema#",
    "type": "object",
    "properties": {
     "tasks": {
@@ -284,7 +277,6 @@
   "title": "Complete tasks",
   "description": "Mark tasks as completed.",
   "inputSchema": {
-   "$schema": "http://json-schema.org/draft-07/schema#",
    "type": "object",
    "properties": {
     "tasks": {
@@ -321,7 +313,6 @@
   "title": "Reopen tasks",
   "description": "Mark completed tasks as not completed.",
   "inputSchema": {
-   "$schema": "http://json-schema.org/draft-07/schema#",
    "type": "object",
    "properties": {
     "tasks": {
@@ -358,7 +349,6 @@
   "title": "Move task",
   "description": "Reorder a task, make it a subtask (parentId), un-nest it (parentId omitted), or move it to another list.",
   "inputSchema": {
-   "$schema": "http://json-schema.org/draft-07/schema#",
    "type": "object",
    "properties": {
     "tasklist": {
@@ -390,7 +380,6 @@
   "title": "Delete task or list",
   "description": "Permanently delete a task (type=\"task\", needs id) or a whole task list (type=\"tasklist\"). The default list cannot be deleted.",
   "inputSchema": {
-   "$schema": "http://json-schema.org/draft-07/schema#",
    "type": "object",
    "properties": {
     "type": {
@@ -422,7 +411,6 @@
   "title": "Overview",
   "description": "Per-list counts of open, overdue and due-today tasks.",
   "inputSchema": {
-   "$schema": "http://json-schema.org/draft-07/schema#",
    "type": "object",
    "properties": {}
   },

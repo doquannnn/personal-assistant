@@ -60,7 +60,7 @@ CONFIGS = {  # name -> (template home, built-in memory on)
     "hard-baseline": ("hard-baseline", True),
     "hard-mem0": ("hard-mem0", True),          # + patch-mem0-queue.py (no dropped turns)
     "hard-mem0-nlp": ("hard-mem0-nlp", True),  # + spaCy en_core_web_sm + fastembed (BM25)
-    # hard-mem0 + infra/mem0-patch-instructions.py + infra/mem0-instructions.txt (what the app runs):
+    # hard-mem0 + infra/mem0/patch-instructions.py + infra/mem0/instructions.txt (what the app runs):
     # store facts about the user only, nothing the assistant looked up or explained
     "hard-mem0-userfacts": ("hard-mem0-userfacts", True),
     "mem0": ("mem0", True),
