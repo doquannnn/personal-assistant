@@ -4,10 +4,10 @@
 mem0 (mem0ai 2.2.1) appends `MemoryConfig.custom_instructions` to its fact-extraction prompt as
 "## Custom Instructions" (highest priority). The plugin builds the mem0 config from
 `mem0.json` -> `oss` with only vector_store / llm / embedder, so the key never reaches mem0.
-This forwards `oss.custom_instructions`; infra/mem0.sh fills it from infra/mem0-instructions.txt
+This forwards `oss.custom_instructions`; infra/mem0.sh fills it from infra/mem0/instructions.txt
 (store facts about the user, not what the assistant looked up).
 
-    mem0-patch-instructions.py <home>/plugins/mem0/_backend.py   (idempotent; run by infra/mem0.sh)
+    patch-instructions.py <home>/plugins/mem0/_backend.py   (idempotent; run by infra/mem0.sh)
 """
 import pathlib
 import sys

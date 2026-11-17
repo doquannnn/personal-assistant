@@ -44,14 +44,15 @@ auxiliary:
 platform_toolsets:
   # The app goes through Hermes' API server. Its default toolset (hermes-api-server) adds
   # terminal/file/code/browser tools: ~9.3K prompt tokens, ~20s of prefill on a cold cache.
-  # Assistant tools only. todo/cronjob load via tool_search (Hermes' own lazy loading);
-  # session_search is eager (see tools.tool_search.defer below). No skills toolset: its index of
-  # ~40 bundled skills plus skill_* tools cost ~2.4K tokens on every chat.
+  # Assistant tools only; session_search is eager (see tools.tool_search.defer below). No skills
+  # toolset: its index of ~40 bundled skills plus skill_* tools cost ~2.4K tokens on every chat.
+  # No todo / cronjob (2026-11-17): ~2.3K tokens on every chat, the app had called cronjob_manage
+  # 0 times and todo_list once; reminders go to Google Tasks. Telegram keeps its own toolset.
   # mcp-research = our web lookup tools (mcp_servers/research); Hermes' own `web` toolset is off
   # so the model cannot pick the one-shot web_search instead.
   # mcp-gtasks = Google Tasks lists and reminders (mcp_servers/google/tasks.py).
   # mcp-google = Gmail + Calendar (mcp_servers/google).
-  api_server: [memory, mcp-research, mcp-gtasks, mcp-google, session_search, todo, cronjob]
+  api_server: [memory, mcp-research, mcp-gtasks, mcp-google, session_search]
 
 tools:
   tool_search:
@@ -92,6 +93,9 @@ mcp_servers:
     # A lookup takes 1-4 minutes; the default tool timeout is 300 s.
     url: http://127.0.0.1:8720/mcp
     timeout: 900
+    # No list_/get_prompt, list_/read_resource wrappers (FastMCP advertises both, we serve neither):
+    # ~300 prompt tokens per server.
+    tools: {prompts: false, resources: false}
   gtasks:
     # Google Tasks: lists + reminders (mcp_servers/google/tasks.py, compose service `mcp`,
     # same network namespace as the agent). Tool names on the model side: mcp_gtasks_add_tasks, ...
@@ -103,3 +107,4 @@ mcp_servers:
     # enrollment and cannot send mail.
     url: http://127.0.0.1:8740/mcp
     timeout: 120
+    tools: {prompts: false, resources: false}

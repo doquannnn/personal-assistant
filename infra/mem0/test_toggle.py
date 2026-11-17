@@ -1,6 +1,6 @@
-"""infra/mem0-patch-toggle.py: per-conversation mem0 off switch (app memory toggle).
+"""infra/mem0/patch-toggle.py: per-conversation mem0 off switch (app memory toggle).
 
-    python3 -m unittest discover -s infra -p 'test_*.py'
+    python3 -m unittest discover -s infra/mem0 -p 'test_*.py'
 """
 import importlib.util
 import pathlib
@@ -9,7 +9,7 @@ import tempfile
 import unittest
 
 HERE = pathlib.Path(__file__).parent
-spec = importlib.util.spec_from_file_location("mem0_patch_toggle", HERE / "mem0-patch-toggle.py")
+spec = importlib.util.spec_from_file_location("mem0_patch_toggle", HERE / "patch-toggle.py")
 mod = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(mod)
 

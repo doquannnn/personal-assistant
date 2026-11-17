@@ -707,7 +707,7 @@ stack chính không đổi; vẫn hàng đợi mem0 + hoãn LLM khi rảnh (`SID
 
 ## mem0 chỉ lưu sự thật về người dùng: bộ khó (2026-11-16)
 
-Luật `custom_instructions` (`infra/mem0-instructions.txt`, vá bằng `infra/mem0-patch-instructions.py`;
+Luật `custom_instructions` (`infra/mem0/instructions.txt`, vá bằng `infra/mem0/patch-instructions.py`;
 lý do và phép đo phần tra cứu web ở `RESULTS-web-research.md` mục 12). Cấu hình `hard-mem0-userfacts`
 = `hard-mem0` + luật này, 4 lượt, stack bench riêng (`pa-membench`), `SIDE_IDLE=20`.
 Log: `runs/20261116-memprov-hard-userfacts{,-b}.{jsonl,log}`.
@@ -792,3 +792,48 @@ Cùng model bge-m3. Service `embed` = `llama-server --embedding --device none` t
   `reminders.py` cho kết quả giống hệt `parse-reminders.ts` trên file export thật (6 list, 45 task gốc).
 - Đã gọi thử tool đọc (`find-tasklists`, `get-overview`, `find-tasks-by-date`, `find-tasks`) với tài khoản
   thật: chạy đúng. Tool ghi chỉ thử với Google giả. `bench/app_google_tasks_suite.py` (qua model) chưa chạy lại.
+
+## Tốc độ sau refactor: lượt lạnh, prefix, tải PWA (2026-11-17)
+
+Log `prefill=`/`cached=` của `llm-proxy` (stack vừa bật, `bench/latency.py` + việc nền mem0 sau mỗi lượt):
+
+- **Lượt lạnh do việc nền hay qua nửa đêm: không có.** Ngay sau một lượt `/bg` (prefill 9 330 token của
+  prompt mem0), lượt chat kế tiếp vẫn `cached=10478`: `--cache-ram` giữ prefix agent. Ngày giờ nằm cuối
+  system prompt (tầng volatile của Hermes, sau SOUL và tool), nên đổi ngày không làm mất phần đầu.
+  Mỗi lượt chỉ tính lại ~700 token cuối (~2 s). Không làm cơ chế "làm nóng lại" trong proxy.
+- **Lượt lạnh thật: `llm-warmup` hỏng.** `POST /api/sessions` với tiêu đề cố định "warmup" trả 400
+  `invalid_title` vì một phiên warmup cũ còn sót (lần tắt trước chưa kịp xoá) — từ đó không lần khởi động
+  nào làm nóng cache, lượt chat đầu tiên luôn chờ ~30 s. Sửa: tiêu đề = id phiên.
+- Lượt chat gửi đúng lúc lượt nền mem0 đầu tiên đang chạy vẫn phải chờ nó (~30 s, một slot). Chỉ xảy ra
+  một lần sau khi bật; sau đó prompt mem0 nằm trong cache (`cached=8135`, ~5 s).
+
+Prefix (system prompt + tool) của app, đếm token bằng `/tokenize` trên request thật (`PA_PROXY_DUMP`):
+
+| | Token (`ctx=` sau warmup) | Lượt lạnh |
+|---|---:|---:|
+| Trước | 11 196 (tool ~9 060: Hermes 4 480, gtasks 2 280, google 1 680, research 620) | ~31 s |
+| Bỏ toolset `todo` + `cronjob` khỏi app (`cronjob_manage` ~2K token, app chưa gọi lần nào; `todo_list` 1 lần) | | |
+| + `tools: {prompts: false, resources: false}` cho MCP `research`, `google` (8 tool bọc không dùng) | | |
+| + bỏ khoá `$schema` trong `tasks_tools.json` | | |
+| **Sau** | **8 921** | **~26 s** |
+
+`bench/app_google_tasks_suite.py --mock` sau khi rút gọn: 65/65 task, hạn 11/11, việc con 8/8, lặp 6/6, giờ
+6/7, 199 s (`RESULTS-google-tasks.md`, lần 4). `tool_search` vẫn phải tắt (`RESULTS-web-research.md`).
+
+Tải PWA: Flutter tải CanvasKit từ CDN `www.gstatic.com`, máy này chỉ phục vụ `main.dart.js`, font và vài
+file nhỏ. Caddy `encode` nén gzip lúc phục vụ, không có brotli; Safari không nhận zstd. Nén sẵn lúc build
+(`.br` mức 11 + `.gz` mức 9, `precompressed br gzip`):
+
+| File | gzip lúc phục vụ (trước) | br nén sẵn (sau) |
+|---|---:|---:|
+| `main.dart.js` (2,97 MB) | 944 KB | 680 KB |
+| Font (Geist, GeistMono, MaterialIcons, Cupertino) | 191 KB | 159 KB |
+| **Tổng phần từ máy này** | **1,14 MB** | **0,84 MB (−26%)** |
+
+Đã kiểm: Content-Type `application/wasm` giữ nguyên, `Vary: Accept-Encoding`, link sâu SPA trả `index.html`
+bản br, nội dung giải nén trùng md5 bản gốc, app khởi động không lỗi. Không dùng `flutter build web --wasm`:
+Flutter 3.47 chỉ chạy wasm trên Safari khi iOS 26.2+ và bật `wasmAllowList.webkit`, còn lại Safari vẫn tải
+bản JS. Image `pa-web` 149 → 195 MB (file nén kèm).
+
+RAM container (`docker stats`, stack chạy bình thường): `llm` 3,38 GiB, `agent` 446 MiB, `embed` 152 MiB,
+`qdrant` 75 MiB, `mcp` 59 MiB, `searxng` 57 MiB (từ nay chỉ bật khi không có khoá Brave), còn lại ≤ 20 MiB.

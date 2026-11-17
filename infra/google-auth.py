@@ -5,8 +5,7 @@ Luồng OAuth loopback + PKCE, access_type=offline để Google cấp refresh to
 `~/.config/personal-assistant/google/token.json` (quyền 600); container `mcp` mount thư mục
 này chỉ đọc và tự đọc lại token khi file đổi, không cần restart.
 
-Client OAuth: `credentials.json` (loại Desktop app) trong cùng thư mục. Chưa có thì script chép
-từ `../google-tasks/credentials.json` nếu có (cùng project Google Cloud, infra/README.md mục 4e).
+Client OAuth: `credentials.json` (loại Desktop app) trong cùng thư mục (infra/README.md mục 4e).
 
     python3 infra/google-auth.py            # đăng nhập
     python3 infra/google-auth.py --check    # 0 = đã kết nối, 2 = cần đăng nhập (lại), 3 = thiếu credentials.json,
@@ -18,7 +17,6 @@ import http.server
 import json
 import os
 import secrets
-import shutil
 import sys
 import time
 import urllib.error
@@ -41,13 +39,7 @@ TOKEN_URL = "https://oauth2.googleapis.com/token"
 def credentials():
     f = DIR / "credentials.json"
     if not f.exists():
-        old = DIR.parent / "google-tasks" / "credentials.json"
-        if not old.exists():
-            return None
-        DIR.mkdir(mode=0o700, parents=True, exist_ok=True)
-        shutil.copy2(old, f)
-        f.chmod(0o600)
-        print(f"Đã chép client OAuth từ {old}")
+        return None
     c = json.loads(f.read_text())
     return c.get("installed") or c.get("web")
 

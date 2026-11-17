@@ -21,7 +21,7 @@ then forwards to llm-proxy (PA_PROXY), which tracks each conversation's context 
 
 And GET / PUT /_mem/<conversation id> ({"on": bool}) for the app's memory toggle: "off" is an
 empty file named after the conversation in PA_MEM0_OFF (~/.hermes/pa-mem0-off), which the patched
-mem0 plugin reads (infra/mem0-patch-toggle.py). No file = on, so a new conversation starts on.
+mem0 plugin reads (infra/mem0/patch-toggle.py). No file = on, so a new conversation starts on.
 
 Data (append-only JSONL, in PA_WATCH_DATA): reports.jsonl, canary.jsonl.
 
@@ -226,7 +226,7 @@ def memory_on(session, root=None):
 
 
 def set_memory(session, on, root=None):
-    """Turns mem0 on/off for one conversation (see infra/mem0-patch-toggle.py)."""
+    """Turns mem0 on/off for one conversation (see infra/mem0/patch-toggle.py)."""
     root = root or MEM0_OFF
     flag = root / session
     if on:

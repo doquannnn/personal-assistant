@@ -6,7 +6,7 @@ RETURNS: that turn is never sent for extraction. One extraction on the local Gem
 prompt) takes longer than 5 s, and with llm-proxy holding provider calls until the user is idle
 every sync outlives the next turn (llm-proxy /bg lane, PA_BG_IDLE). This replaces it with one worker draining a FIFO queue.
 
-    mem0-patch-queue.py <home>/plugins/mem0/__init__.py      (idempotent; run by infra/mem0.sh)
+    patch-queue.py <home>/plugins/mem0/__init__.py      (idempotent; run by infra/mem0.sh)
 """
 import pathlib
 import sys
