@@ -32,6 +32,7 @@ chat (GET) nhưng gửi tin (POST) bị 403 → app báo "Không kết nối đ�
 | `backup.sh` + `systemd/pa-backup.{service,timer}` | Backup `~/.hermes` + snapshot mem0 (qdrant) hằng ngày |
 | `systemd/pa-simlife*.{service,timer}` | Người dùng mô phỏng mỗi đêm và báo cáo 7h30, cài bằng `bench/simlife/install.sh` (xem `bench/simlife/README.md`) |
 | `mem0.sh`, `mem0/patch-queue.py`, `mem0/patch-instructions.py`, `mem0/instructions.txt` | Cài plugin bộ nhớ dài hạn mem0 vào `~/.hermes` (start.sh gọi mỗi lần bật), vá để không bỏ lượt và để chỉ lưu sự thật về người dùng — mục 4d |
+| `memkeep/` | Màn hình Ký ức (API `/_memories`) và job dọn ký ức chỉ đề xuất — mục 4f |
 | `searxng/settings.yml` | Cấu hình SearXNG: bật `format=json`, tắt limiter / autocomplete / image proxy |
 | `llama-server.sh`, `llm-proxy.py`, `llm-warmup.py`, `pa-watch.py` | Chạy trong container `llm`, `llm-proxy`, `llm-warmup`, `watch` |
 
@@ -168,6 +169,35 @@ lại những sự thật liên quan và chèn vào tin nhắn trong `<memory-co
   API của qdrant).
 - Bench chat với stack chính (`bench/app_*_suite.py`) tự xoá ký ức mem0 do nó tạo ra
   (`bench/mem0_cleanup.py`); `bench/memprov` dùng qdrant riêng, không đụng kho thật.
+
+## 4f. Quản lý và dọn ký ức (`memkeep`)
+
+Service `memkeep` (`infra/memkeep/`, chỉ stdlib, không publish cổng) phục vụ màn hình Ký ức của app qua
+`/_memories` (Caddy chuyển vào, tự kiểm Bearer `API_SERVER_KEY`). Dữ liệu ở `~/.hermes/pa-memory/`:
+`memkeep.db` (thùng rác, hàng chờ duyệt, checkpoint), `journal.jsonl` (chỉ id và số đếm), `spool/`.
+
+- **Xoá mềm:** bản đầy đủ (id, payload, vector) vào thùng rác rồi mới xoá khỏi qdrant. Khôi phục ghi lại đúng
+  id và vector. Quá 30 ngày thì xoá hẳn, chỉ giữ hash để nhận ra ký ức bị học lại. Nội dung cũ vẫn có thể còn trong
+  lịch sử chat, `~/.hermes/.mem0/history.db` và các bản backup.
+- **Op có nhật ký:** kế hoạch ghi vào SQLite trước, rồi ghi qdrant theo thứ tự thêm trước, xoá sau. Tắt máy giữa
+  chừng thì lần sau chạy tiếp; ký ức đã đổi trong lúc đó thì huỷ op.
+- **Lần đổi dữ liệu đầu tiên:** chụp snapshot `hermes`, khôi phục sang collection `memkeep_restore_check`, so từng
+  điểm rồi xoá collection thử. Không đạt thì API trả 503 và không đổi gì.
+- **Job quét:** khi chat rảnh ≥ 90 s (`GET llm-proxy /_idle`) và đã quá 24 giờ từ lần quét thành công. Code lọc ứng
+  viên, LLM qua `/bg` xét từng nhóm nhỏ, code kiểm tra lại rồi ghi hàng chờ. Checkpoint sau mỗi nhóm. Job không
+  có đường ghi vào qdrant.
+- **Duyệt:** app gửi `fingerprint` của nội dung đã thấy. Ký ức đổi sau lúc đề xuất thì huỷ đề xuất (409).
+- **Học lại:** ký ức tạo sau khi một ký ức giống hệt đã bị xoá sẽ thành đề xuất "Học lại", không tự xoá.
+- **Tool của trợ lý:** `mem0/patch-trash.py` vá plugin để `mem0_delete` / `mem0_update` ghi bản sao vào `spool/`
+  trước khi đổi; không ghi được thì tool báo lỗi và ký ức giữ nguyên.
+
+```bash
+./dc logs -f memkeep                               # log, không chứa nội dung ký ức
+python3 infra/memkeep/report.py                    # số liệu theo docs/danh-gia-don-ky-uc.md
+bench/memprov/dcb up -d qdrant ollama              # stack thử riêng
+python3 bench/memclean/integration.py              # thử xoá mềm, snapshot, hoàn tác gộp trên qdrant thật của bench
+python3 bench/memclean/run.py --label <tên>        # chấm job trên bộ thử có đáp án
+```
 
 ## 4c. Canh lỗi (`watch`)
 
@@ -310,6 +340,7 @@ Cần Docker Engine + Compose và user thuộc nhóm `docker`. Dữ liệu ở `
 | `llm-proxy` | `pa-python` (chung network namespace với `agent`) | 8080 |
 | `web` | `pa-web` (Caddy + bản web release) | 8700 |
 | `watch` | `pa-python` | — |
+| `memkeep` | `pa-python` (quản lý ký ức mem0, `infra/memkeep/`) | — (chỉ `http://memkeep:8750` trong mạng compose) |
 | `searxng` | `searxng/searxng` (dự phòng của Brave cho tool tra cứu web, JSON; profile `searxng`) | — (chỉ `http://searxng:8080` trong mạng compose) |
 | `qdrant` | `qdrant/qdrant` (vector store của mem0) | — (chỉ `http://qdrant:6333` trong mạng compose) |
 | `embed` | `pa-llm` (llama-server `--embedding`, bge-m3 cho mem0, CPU) | — (chỉ `http://embed:8091`) |

@@ -159,7 +159,7 @@ systemctl --user start "$DEPLOY_TIMER" 2>/dev/null \
 #    restart khi container tự chết, không khi bị dừng chủ động;
 #  - cổng :8080 không kết nối được 2 lần liền trong khi llm-proxy vẫn "running" → proxy mất
 #    network namespace (agent bị tạo lại) → tạo lại proxy.
-SERVICES=(llm agent llm-proxy web watch mcp qdrant embed "${EXTRA[@]}")
+SERVICES=(llm agent llm-proxy web watch memkeep mcp qdrant embed "${EXTRA[@]}")
 supervise() {
   local misses=0 svc state
   while sleep 20; do

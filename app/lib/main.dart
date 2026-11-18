@@ -5,6 +5,7 @@ import 'data/conversation_store.dart';
 import 'data/crash_reporter.dart';
 import 'data/hermes_client.dart';
 import 'data/local_store.dart';
+import 'data/memory_api.dart';
 import 'features/connect/connect_screen.dart';
 import 'features/conversations/conversations_screen.dart';
 import 'theme/app_theme.dart';
@@ -34,15 +35,17 @@ Future<void> main() async {
     // Without a key the connect screen shows first; it loads after submit.
     if (local.apiKey != null) store.load();
   }
-  runApp(AssistantApp(store: store, local: _useMock ? null : local));
+  final MemoryApi memory = _useMock ? MockMemoryApi() : HttpMemoryApi(local);
+  runApp(AssistantApp(store: store, local: _useMock ? null : local, memory: memory));
 }
 
 class AssistantApp extends StatefulWidget {
   /// With [local] set, the app requires an API key (real server); without it
   /// (mock / tests) it goes straight to the conversation list.
-  const AssistantApp({super.key, required this.store, this.local});
+  const AssistantApp({super.key, required this.store, this.local, this.memory});
   final ConversationStore store;
   final LocalStore? local;
+  final MemoryApi? memory;
 
   @override
   State<AssistantApp> createState() => _AssistantAppState();
@@ -96,7 +99,7 @@ class _AssistantAppState extends State<AssistantApp> with WidgetsBindingObserver
         listenable: Listenable.merge([store, ?local]),
         builder: (context, _) {
           final needsKey = local != null && (local.apiKey == null || store.authError);
-          if (!needsKey) return ConversationsScreen(store: store);
+          if (!needsKey) return ConversationsScreen(store: store, memory: widget.memory);
           return ConnectScreen(
             rejected: store.authError,
             onSubmit: (key) async {

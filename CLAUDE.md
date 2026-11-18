@@ -38,6 +38,11 @@ chạy `python3 docs-index/build.py`).
 Sổ bug: `~/.local/share/pa-simlife/BUGS.md`. Khi người dùng nói **"fix bug SIM-xxx"**: đọc mục đó trong sổ, tái hiện, sửa theo quy trình
 chỉ-main, rồi chạy `bench/simlife/bugs.py status SIM-xxx fixed`. Không tự sửa bug khi chưa được yêu cầu. Vận hành: [bench/simlife/README.md](bench/simlife/README.md).
 
+## Đánh giá dọn ký ức
+
+Khi người dùng nói **"đánh giá dọn ký ức"**: làm theo mục "Quy trình đánh giá" trong
+[docs/danh-gia-don-ky-uc.md](docs/danh-gia-don-ky-uc.md).
+
 ## Luật
 
 - Không chắc một API, tham số, khoá cấu hình có tồn tại ở bản đang ghim: grep `docs-index/raw/`
