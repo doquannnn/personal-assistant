@@ -1,0 +1,9 @@
+[Unit]
+Description=Personal Assistant: gửi báo cáo simlife qua Telegram
+
+[Service]
+Type=oneshot
+Environment=PYTHONUNBUFFERED=1
+EnvironmentFile=%h/.config/personal-assistant/simlife.env
+ExecStart=/usr/bin/env python3 "${PA_SIMLIFE_REPO}/bench/simlife/report.py"
+TimeoutStartSec=5min

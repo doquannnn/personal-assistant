@@ -1,0 +1,10 @@
+[Unit]
+Description=Chạy người dùng mô phỏng mỗi đêm
+
+[Timer]
+OnCalendar=*-*-* 00:30
+# Máy tắt lúc 00:30 thì bỏ qua đêm đó, không chạy bù vào ban ngày.
+Persistent=false
+
+[Install]
+WantedBy=timers.target
