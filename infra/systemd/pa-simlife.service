@@ -6,6 +6,7 @@ Type=oneshot
 Environment=PATH=%h/.local/bin:/usr/local/bin:/usr/bin:/bin
 Environment=PYTHONUNBUFFERED=1
 EnvironmentFile=%h/.config/personal-assistant/simlife.env
+EnvironmentFile=-%h/.config/personal-assistant/claude-token.env
 ExecStart=/usr/bin/env python3 "${PA_SIMLIFE_REPO}/bench/simlife/night.py"
 Nice=5
 TimeoutStartSec=6h

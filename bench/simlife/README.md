@@ -36,3 +36,8 @@ bench/simlife/bugs.py status SIM-003 fixed
 ```
 
 Dữ liệu ở `~/.local/share/pa-simlife/`: `BUGS.md` (sổ bug), `nights/<ngày>/` (hội thoại, log agent), `guard/guard.jsonl` (mọi thao tác trên Google).
+
+## Đăng nhập Claude cho agent đêm
+
+Tạo token 1 năm bằng `claude setup-token`, rồi lưu vào `~/.config/personal-assistant/claude-token.env` (quyền 600, ngoài git)
+với một dòng `CLAUDE_CODE_OAUTH_TOKEN=<token>`. Service `pa-simlife` tự nạp file này; không có file thì dùng đăng nhập sẵn của máy.

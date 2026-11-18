@@ -72,11 +72,16 @@ def prompt(name, turns):
         today=now.date().isoformat(), weekday=WEEKDAYS[now.weekday()], turns=turns, coverage=cover)
 
 
+def agent_env(environ):
+    """Drop the settings of any Claude Code session that started us, but keep the long-lived sign-in token."""
+    return {k: v for k, v in environ.items() if k == "CLAUDE_CODE_OAUTH_TOKEN" or not k.startswith(("CLAUDECODE", "CLAUDE_CODE_"))}
+
+
 def run_claude(phase, turns, turn_cap, deadline, day):
     """One agent, allowed to run nothing but simctl. No MCP connectors, no user settings, no access to this repo's context."""
     work = simlib.night_dir(day) / "work"
     work.mkdir(exist_ok=True)
-    env = {k: v for k, v in os.environ.items() if not k.startswith(("CLAUDECODE", "CLAUDE_CODE_"))}
+    env = agent_env(os.environ)
     env.update(PATH=f"{simlib.HERE / 'bin'}:{env.get('PATH', '')}", SIM_DAY=day, SIM_PHASE=phase, SIM_DEADLINE=str(deadline),
                SIM_MAX_TURNS=str(turn_cap))
     cmd = [shutil.which("claude") or "claude", "-p", "Bắt đầu.", "--model", MODEL, "--system-prompt", prompt(phase, turns),
