@@ -6,6 +6,7 @@
         ▼
  tunnel (ngrok) ──▶ web (Caddy :8700) ── /*        → bản web Flutter (nén sẵn br/gz)
                          │              ── /_report, /_ctx, /_mem → watch (pa-watch.py :8710)
+                         │              ── /_memories → memkeep :8750 (xem, thùng rác, duyệt đề xuất)
                          │ /api/*
                          ▼
                    agent (Hermes Agent v0.23.0 :8642) ◀── Telegram (gateway của Hermes)
@@ -60,7 +61,13 @@ Ctrl+C tắt hết). Chỉ `web` publish cổng (127.0.0.1:8700); ngrok là cử
    - `google` (`mcp_servers/google/server.py`): Gmail + Google Calendar.
    - Một lần đăng nhập Google cho cả ba: `python3 infra/google-auth.py` (`infra/README.md` mục 4e).
 
-5. **Canh lỗi và định kỳ**
+5. **Quản lý ký ức (service `memkeep`, `infra/memkeep/`, Python stdlib)**
+   - API `/_memories` cho màn hình Ký ức của app: xem, tìm, xoá mềm, khôi phục trong 30 ngày, duyệt đề xuất.
+   - Job dọn ký ức: khi chat rảnh và đã quá 24 giờ từ lần quét trước, tìm ký ức trùng, mâu thuẫn hoặc không phải
+     về người dùng, rồi chỉ ghi vào hàng chờ duyệt. Dữ liệu chỉ đổi sau khi người dùng bấm Duyệt.
+   - Thùng rác, hàng chờ và nhật ký ở `~/.hermes/pa-memory/`. Vận hành: `infra/README.md` mục 4f.
+
+6. **Canh lỗi và định kỳ**
    - `watch` (`infra/pa-watch.py`): nhận lỗi Dart (`/_report`), canary qua ngrok mỗi 15 phút, báo cáo
      24 h (có dòng "Tốc độ") qua Telegram; phục vụ `/_ctx` (đồng hồ context) và `/_mem` (nút bộ nhớ).
    - `start.sh` tự bật lại service bị dừng, canh bộ nhớ GPU để desktop không sập.

@@ -12,6 +12,7 @@
 #   2b. nâng timeout client LLM của plugin 120 s -> 900 s (request /bg chờ chat rảnh)
 #   2c. vá _backend.py bằng infra/mem0/patch-instructions.py: đưa oss.custom_instructions xuống mem0
 #   2d. vá __init__.py bằng infra/mem0/patch-toggle.py: nút bật/tắt bộ nhớ theo hội thoại của app
+#   2e. vá __init__.py bằng infra/mem0/patch-trash.py: mem0_delete / mem0_update của trợ lý vào thùng rác
 #   3. thêm `qdrant-client` vào pyproject của plugin (Hermes dựng venv của plugin từ đó)
 #   4. mem0.json nếu chưa có: LLM = llm-proxy /bg (tắt suy nghĩ, chờ chat rảnh), embedding =
 #      service embed (llama-server bge-m3, API kiểu OpenAI), vector store = qdrant
@@ -77,6 +78,13 @@ case "$(python3 "$ROOT/infra/mem0/patch-toggle.py" "$P/__init__.py" 2>&1)" in
   patched*) reload=1 ;;
   "already patched") ;;
   *) warn "mem0: không vá được __init__.py cho nút bật/tắt bộ nhớ — nút trên app sẽ không có tác dụng" ;;
+esac
+
+# Tool mem0_delete / mem0_update của trợ lý: lưu bản đầy đủ vào spool trước khi đổi, memkeep đưa vào thùng rác.
+case "$(python3 "$ROOT/infra/mem0/patch-trash.py" "$P/__init__.py" 2>&1)" in
+  patched*) reload=1 ;;
+  "already patched") ;;
+  *) warn "mem0: không vá được __init__.py cho thùng rác — ký ức trợ lý xoá qua chat sẽ không khôi phục được" ;;
 esac
 
 python3 - "$P/pyproject.toml" <<'PY' && changed=1 || true

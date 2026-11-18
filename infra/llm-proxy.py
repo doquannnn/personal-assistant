@@ -428,6 +428,11 @@ class Foreground:
             self.last_end = self.clock()
             self.cv.notify_all()
 
+    def state(self) -> dict:
+        """For background jobs that must not start while the user is chatting (GET /_idle)."""
+        with self.cv:
+            return {"inflight": self.inflight, "quiet": round(self.clock() - self.last_end, 1)}
+
     def wait_idle(self, idle=BG_IDLE, max_wait=BG_MAX_WAIT) -> float:
         """Block until idle; returns the seconds held (gives up after max_wait)."""
         t0 = self.clock()
@@ -485,7 +490,17 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
+    def _idle(self):
+        body = json.dumps(FG.state()).encode()
+        self.send_response(200)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
     def _proxy(self):
+        if self.command == "GET" and self.path == "/_idle":
+            return self._idle()
         if self.command == "GET" and self.path.startswith("/_ctx/"):
             return self._ctx()
         if self.command == "GET" and self.path.startswith("/_stats"):

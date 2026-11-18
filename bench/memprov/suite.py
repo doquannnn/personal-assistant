@@ -72,6 +72,8 @@ CONFIGS = {  # name -> (template home, built-in memory on)
 
 
 PROGRESS = {"done": 0, "todo": 0, "t0": 0.0}
+CLEAN = False
+clean_store = None
 
 
 def log(*a):
@@ -343,19 +345,36 @@ def run_one(cfg, run, level, out, idle, cap):
         settled = settle(name, cfg, idle, cap)
         log(f"settled after {settled:.0f}s")
         t_probe = time.time()
-        score = {}
-        for p in PROBES:
-            sid = new_session()
-            ans, dt, ttfb, err = chat(sid, p.q, level)
-            why = p.judge(ans) if ans else f"no answer {err}"
-            tools = tools_used(home, sid)
-            score.setdefault(p.cat, []).append(not why)
-            emit({"phase": "probe", "probe": p.name, "cat": p.cat, "q": p.q, "answer": ans, "ok": not why,
-                  "why": why, "secs": round(dt, 1), "ttfb": ttfb and round(ttfb, 1), "err": err,
-                  "tools": [t for t, _ in tools]})
-            log(f"probe {p.name:14s} {'PASS' if not why else 'FAIL'} {dt:5.1f}s tools={[t for t, _ in tools]} {why}")
-            step()
+
+        def probe_all(phase):
+            score = {}
+            for p in PROBES:
+                sid = new_session()
+                ans, dt, ttfb, err = chat(sid, p.q, level)
+                why = p.judge(ans) if ans else f"no answer {err}"
+                tools = tools_used(home, sid)
+                score.setdefault(p.cat, []).append(not why)
+                emit({"phase": phase, "probe": p.name, "cat": p.cat, "q": p.q, "answer": ans, "ok": not why,
+                      "why": why, "secs": round(dt, 1), "ttfb": ttfb and round(ttfb, 1), "err": err,
+                      "tools": [t for t, _ in tools]})
+                log(f"{phase} {p.name:14s} {'PASS' if not why else 'FAIL'} {dt:5.1f}s tools={[t for t, _ in tools]} {why}")
+                step()
+            return score
+
+        score = probe_all("probe")
         settle(name, cfg, 20, 120)
+        if CLEAN:
+            # Cùng một kho ký ức, hỏi lại sau khi dọn: so trước/sau không lẫn nhiễu của lúc dạy.
+            coll = json.loads((home / "mem0.json").read_text())["oss"]["vector_store"]["config"]["collection_name"]
+            cleaned = clean_store(coll)
+            emit({"phase": "clean", **cleaned})
+            log(f"clean: {cleaned['applied']} còn {cleaned['left']} ký ức, {cleaned['secs']}s")
+            after = probe_all("probe_after")
+            emit({"phase": "clean_score", "before": sum(sum(v) for v in score.values()),
+                  "after": sum(sum(v) for v in after.values()), "total": len(PROBES)})
+            log(f"--- {cfg} r{run}: trước dọn {sum(sum(v) for v in score.values())}, "
+                f"sau dọn {sum(sum(v) for v in after.values())} / {len(PROBES)}")
+            settle(name, cfg, 20, 120)
         store = dump_store(name, cfg)
         calls = side_calls(t_run, time.time(), tag=side_tag(cfg))
         chat_calls = [c for c in calls if c["kind"] == "chat"]
@@ -382,10 +401,18 @@ def main():
     ap.add_argument("--idle", type=float, default=90, help="provider idle seconds before probing")
     ap.add_argument("--cap", type=float, default=1200, help="max seconds to wait for the provider")
     ap.add_argument("--smoke", action="store_true", help="2 teach sessions, 3 probes: check the plumbing")
+    ap.add_argument("--clean", action="store_true",
+                    help="sau lượt hỏi: chạy job dọn ký ức (bench/memclean/apply.py), duyệt hết, rồi hỏi lại")
     a = ap.parse_args()
+    global CLEAN, clean_store
+    CLEAN = a.clean
+    if a.clean:
+        sys.path.insert(0, str(HERE.parent / "memclean"))
+        from apply import clean as clean_store
     if a.smoke:
         del TEACH[2:], PROBES[3:]
-    PROGRESS.update(todo=a.runs * len(a.configs.split(",")) * (len(TEACH) + len(PROBES)), t0=time.time())
+    PROGRESS.update(todo=a.runs * len(a.configs.split(",")) * (len(TEACH) + len(PROBES) * (2 if a.clean else 1)),
+                    t0=time.time())
     for run in range(a.first_run, a.first_run + a.runs):
         for cfg in a.configs.split(","):
             try:

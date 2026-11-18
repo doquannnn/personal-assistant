@@ -4,18 +4,23 @@ import 'package:flutter/material.dart';
 import 'package:flutter/physics.dart';
 
 import '../../data/conversation_store.dart';
+import '../../data/memory_api.dart';
 import '../../data/models.dart';
 import '../../theme/tokens.dart';
 import '../../theme/typography.dart';
 import '../../widgets/bolt_mark.dart';
 import '../../widgets/primitives.dart';
 import '../chat/chat_screen.dart';
+import '../memory/memory_screen.dart';
 
 /// Home: large-title conversation history grouped by recency, with floating
 /// search (bottom-left) and compose (bottom-right) — Siri-app flow.
 class ConversationsScreen extends StatefulWidget {
-  const ConversationsScreen({super.key, required this.store});
+  const ConversationsScreen({super.key, required this.store, this.memory});
   final ConversationStore store;
+
+  /// Server of the memory screen; null hides its button (tests).
+  final MemoryApi? memory;
 
   @override
   State<ConversationsScreen> createState() => _ConversationsScreenState();
@@ -57,6 +62,15 @@ class _ConversationsScreenState extends State<ConversationsScreen> {
     }
   }
 
+  VoidCallback? get _openMemory {
+    final api = widget.memory;
+    if (api == null) return null;
+    return () {
+      _closeSearch();
+      Navigator.of(context).push(_fadeRoute(MemoryScreen(api: api)));
+    };
+  }
+
   void _openSearch() {
     setState(() => _searching = true);
     _searchFocus.requestFocus();
@@ -85,7 +99,7 @@ class _ConversationsScreenState extends State<ConversationsScreen> {
                 slivers: [
                   SliverSafeArea(
                     bottom: false,
-                    sliver: SliverToBoxAdapter(child: _Header(onMenu: () {})),
+                    sliver: SliverToBoxAdapter(child: _Header(onMemory: _openMemory)),
                   ),
                   if (widget.store.loading)
                     const SliverFillRemaining(
@@ -378,8 +392,8 @@ class _Group {
 }
 
 class _Header extends StatelessWidget {
-  const _Header({required this.onMenu});
-  final VoidCallback onMenu;
+  const _Header({required this.onMemory});
+  final VoidCallback? onMemory;
 
   @override
   Widget build(BuildContext context) {
@@ -395,11 +409,12 @@ class _Header extends StatelessWidget {
               const SizedBox(width: 8),
               Text('ASSISTANT', style: AppType.eyebrow.copyWith(color: p.textPrimary)),
               const Spacer(),
-              CircleButton(
-                semanticLabel: 'Tuỳ chọn',
-                onPressed: onMenu,
-                icon: const Icon(Icons.sort_rounded),
-              ),
+              if (onMemory != null)
+                CircleButton(
+                  semanticLabel: 'Ký ức',
+                  onPressed: onMemory,
+                  icon: const Icon(Icons.psychology_outlined),
+                ),
             ],
           ),
           const SizedBox(height: 28),

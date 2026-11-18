@@ -182,6 +182,18 @@ Chỉ một profile Hermes (default, `~/.hermes`); không có bản dev/preview.
 - llm-proxy `/bg/...`: tắt suy nghĩ + chờ chat rảnh (`PA_BG_IDLE`, `PA_BG_MAX_WAIT`); chat thường
   (POST chat/completions không có tiền tố) mới tính là "đang chat".
 
+## memkeep (`memkeep/`: quản lý và dọn ký ức mem0)
+
+- Service riêng, chỉ stdlib, không publish cổng. Caddy `/_memories*` → `memkeep:8750`, tự kiểm Bearer. Vận hành: `README.md` mục 4f.
+- Luật an toàn phải giữ: `scan.py` chỉ đọc qdrant và ghi hàng chờ, không gọi `upsert` / `delete`. Mọi thay đổi qua
+  `Keeper._remove` / `_restore_rows` (kế hoạch ghi SQLite trước, ghi qdrant trước khi xoá). Log và `journal.jsonl`
+  không chứa nội dung ký ức.
+- Trước lần đổi dữ liệu đầu tiên `ensure_snapshot` phải qua; test và bench chỉ chạy trên stack `pa-membench`.
+- `llm-proxy` `GET /_idle` → `{"inflight", "quiet"}`: job chỉ gọi LLM khi chat rảnh, vì `/bg` tự hết giờ chờ sau 300 s.
+- Đổi prompt hoặc ngưỡng trong `scan.py`: chạy lại `bench/memclean/run.py`, ưu tiên không tăng đề xuất sai, ghi vào
+  `docs/nhat-ky-cai-thien-don-ky-uc.md`. Thêm file Python mới vào `memkeep/`: nhớ `COPY` trong `docker/python.Dockerfile`.
+- Sửa code xong: `./check py`, rồi `./dc build memkeep && ./dc up -d memkeep`.
+
 ## SearXNG (`searxng/settings.yml`)
 
 - Image `searxng/searxng:${SEARXNG_VERSION}` (tag = `<ngày>-<commit>`, repo không gắn tag nên docs

@@ -172,6 +172,7 @@ services:
     environment:
       HERMES_UPSTREAM: agent:8642
       WATCH_UPSTREAM: watch:8710
+      MEMKEEP_UPSTREAM: memkeep:8750
     ports:
       - 127.0.0.1:${PA_WEB_PORT:-8700}:8700
     depends_on:
@@ -212,6 +213,33 @@ services:
       - ${PA_CONF_DIR}/api_key:/conf/api_key:ro
       - ${PA_WATCH_DIR}:/data
       - /etc/localtime:/etc/localtime:ro
+    restart: unless-stopped
+    logging: *logging
+
+  # --- Quản lý ký ức mem0: API /_memories của màn hình Ký ức (Caddy chuyển vào, tự kiểm Bearer) và job dọn
+  #     ký ức (chỉ đề xuất, gọi LLM qua /bg khi chat rảnh). Không publish cổng. Thùng rác + hàng chờ duyệt
+  #     nằm ở ~/.hermes/pa-memory. Code: infra/memkeep/. ---
+  memkeep:
+    image: pa-python:py${PYTHON_VERSION}-uv${UV_VERSION}
+    build:
+      <<: *python-build
+      target: runtime
+    command: ["python", "-u", "/app/infra/memkeep/server.py"]
+    init: true
+    environment:
+      PA_MEMKEEP_DATA: /data
+      PA_API_KEY_FILE: /conf/api_key
+      PA_QDRANT: http://qdrant:6333
+      PA_EMBED: http://embed:8091
+      # llm-proxy chung network namespace với agent: tới được qua tên agent.
+      PA_LLM: http://agent:8080
+    volumes:
+      - ${PA_HERMES_HOME}/pa-memory:/data
+      - ${PA_CONF_DIR}/api_key:/conf/api_key:ro
+      - /etc/localtime:/etc/localtime:ro
+    depends_on:
+      - qdrant
+      - embed
     restart: unless-stopped
     logging: *logging
 

@@ -145,6 +145,13 @@ class BackgroundLane(unittest.TestCase):
     def test_quiet_goes_now(self):
         self.assertEqual(self.fg.wait_idle(idle=20, max_wait=300), 0)
 
+    def test_state_for_background_jobs(self):
+        self.fg.enter()
+        self.assertEqual(self.fg.state()["inflight"], 1)
+        self.fg.leave()
+        self.now[0] += 30
+        self.assertEqual(self.fg.state(), {"inflight": 0, "quiet": 30.0})
+
     def test_gives_up_after_max_wait(self):
         self.fg.enter()  # a chat that never ends
         real_wait = self.fg.cv.wait
