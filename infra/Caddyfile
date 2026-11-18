@@ -37,6 +37,13 @@
 	handle /_ctx/* {
 		reverse_proxy {$WATCH_UPSTREAM:127.0.0.1:8710}
 	}
+	# /_memories* → memkeep (tự kiểm key): màn hình Ký ức (xem, xoá mềm, thùng rác, duyệt đề xuất).
+	handle /_memories* {
+		request_body {
+			max_size 16KB
+		}
+		reverse_proxy {$MEMKEEP_UPSTREAM:127.0.0.1:8750}
+	}
 	# /_mem/<id> → pa-watch (kiểm key): nút bật/tắt mem0 của từng hội thoại.
 	handle /_mem/* {
 		request_body {

@@ -33,6 +33,11 @@ chạy `python3 docs-index/build.py`).
 | Plugin mem0 | 1.3.0 | `~/.hermes/plugins/mem0/` (README, `__init__.py`); `infra/README.md` mục 4d |
 | Python | 3.14 | code của repo chỉ dùng stdlib; `pyproject.toml` + `uv.lock` |
 
+## Đánh giá dọn ký ức
+
+Khi người dùng nói **"đánh giá dọn ký ức"**: làm theo mục "Quy trình đánh giá" trong
+[docs/danh-gia-don-ky-uc.md](docs/danh-gia-don-ky-uc.md).
+
 ## Luật
 
 - Không chắc một API, tham số, khoá cấu hình có tồn tại ở bản đang ghim: grep `docs-index/raw/`
