@@ -1,0 +1,10 @@
+[Unit]
+Description=Gửi báo cáo simlife lúc 7h30
+
+[Timer]
+OnCalendar=*-*-* 07:30
+# Máy tắt lúc 07:30 thì gửi bù ngay khi bật lại.
+Persistent=true
+
+[Install]
+WantedBy=timers.target

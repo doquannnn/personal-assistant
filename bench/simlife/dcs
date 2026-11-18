@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+# docker compose for the simulated-user stack (bench/simlife/compose.yaml).
+set -euo pipefail
+HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+export PA_UID="$(id -u)" PA_GID="$(id -g)"
+export SIM_DATA="${SIM_DATA:-$HOME/.local/share/pa-simlife}"
+mkdir -p "$SIM_DATA"/{home,guard}
+exec docker compose --project-directory "$HERE" -f "$HERE/compose.yaml" --env-file "$HERE/../../versions.env" "$@"

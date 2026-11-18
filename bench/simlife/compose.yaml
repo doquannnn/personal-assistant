@@ -1,0 +1,48 @@
+# Simulated-user test stack, beside the live one (bench/simlife/README.md). Host network, 127.0.0.1 only.
+#   sim Hermes :8652 ──> live llm-proxy :8080 (the one llama slot, shared with the app)
+#        └─ MCP :8731 (gtasks), :8741 (google) ──> guard.py ──> the real Google account, [SIM] items only
+name: pa-simlife
+
+x-common: &common
+  network_mode: host
+  restart: "no"
+  logging:
+    driver: json-file
+    options: {max-size: 20m, max-file: "2"}
+
+services:
+  mcp:
+    <<: *common
+    image: pa-mcp:py${PYTHON_VERSION}-uv${UV_VERSION}
+    init: true
+    user: "${PA_UID}:${PA_GID}"
+    command: ["python", "-u", "/sim/guarded_mcp.py"]
+    environment:
+      TZ: ${PA_TZ:-Asia/Ho_Chi_Minh}
+      PA_GOOGLE_DIR: /data
+      PA_GOOGLE_HOST: 127.0.0.1
+      PA_GOOGLE_PORT: "8741"
+      PA_GTASKS_HOST: 127.0.0.1
+      PA_GTASKS_PORT: "8731"
+      SIM_GUARD_DIR: /guard
+    volumes:
+      - ${HOME}/.config/personal-assistant/google:/data:ro
+      - ./guard.py:/sim/guard.py:ro
+      - ./guarded_mcp.py:/sim/guarded_mcp.py:ro
+      - ${SIM_DATA}/guard:/guard
+
+  hermes:
+    <<: *common
+    image: nousresearch/hermes-agent:${HERMES_VERSION}
+    command: ["gateway", "run"]
+    depends_on: [mcp]
+    environment:
+      HERMES_UID: ${PA_UID}
+      HERMES_GID: ${PA_GID}
+      HERMES_HOME: ${SIM_DATA}/home
+      HERMES_WRITE_SAFE_ROOT: ${SIM_DATA}/home:/opt/data
+      API_SERVER_HOST: 127.0.0.1
+    volumes:
+      - ${SIM_DATA}/home:${SIM_DATA}/home
+      - ${SIM_DATA}/home:/opt/data
+      - /etc/localtime:/etc/localtime:ro

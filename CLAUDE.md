@@ -33,6 +33,11 @@ chạy `python3 docs-index/build.py`).
 | Plugin mem0 | 1.3.0 | `~/.hermes/plugins/mem0/` (README, `__init__.py`); `infra/README.md` mục 4d |
 | Python | 3.14 | code của repo chỉ dùng stdlib; `pyproject.toml` + `uv.lock` |
 
+## Bug từ người dùng mô phỏng (simlife)
+
+Sổ bug: `~/.local/share/pa-simlife/BUGS.md`. Khi người dùng nói **"fix bug SIM-xxx"**: đọc mục đó trong sổ, tái hiện, sửa theo quy trình
+chỉ-main, rồi chạy `bench/simlife/bugs.py status SIM-xxx fixed`. Không tự sửa bug khi chưa được yêu cầu. Vận hành: [bench/simlife/README.md](bench/simlife/README.md).
+
 ## Đánh giá dọn ký ức
 
 Khi người dùng nói **"đánh giá dọn ký ức"**: làm theo mục "Quy trình đánh giá" trong

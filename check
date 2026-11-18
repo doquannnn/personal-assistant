@@ -18,6 +18,7 @@ run() {  # run <tên> <thư mục> <lệnh…>
 if [[ "$WHAT" == all || "$WHAT" == py ]]; then
   run "infra: unittest" "$ROOT/infra" python3 -m unittest -q
   run "infra/mem0: unittest" "$ROOT/infra/mem0" python3 -m unittest -q
+  run "bench/simlife: unittest" "$ROOT/bench/simlife" python3 -m unittest -q
   run "infra/memkeep: unittest" "$ROOT/infra/memkeep" python3 -m unittest -q
   for d in "$ROOT"/mcp_servers/*/; do
     compgen -G "$d/test_*.py" >/dev/null || continue
