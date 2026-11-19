@@ -1,0 +1,8 @@
+[Unit]
+Description=Personal Assistant: tạo lại llm-proxy/mcp khi chúng bám agent cũ
+
+[Service]
+Type=oneshot
+EnvironmentFile=%h/.config/personal-assistant/web.env
+ExecStart=/usr/bin/env python3 "${PA_REPO}/infra/pa-heal.py"
+TimeoutStartSec=5min

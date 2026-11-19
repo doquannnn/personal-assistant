@@ -75,10 +75,12 @@ Chỉ một profile Hermes (default, `~/.hermes`); không có bản dev/preview.
 - Compose 2.40.3, luôn gọi qua `../dc` (thêm `--env-file versions.env`, `PA_UID/PA_GID`).
 - `compose.yaml`: `llm`, `agent`, `llm-proxy` (chung network namespace với `agent`), `llm-warmup`,
   `web`, `watch` (canh lỗi, `pa-watch.py`), `searxng` (tìm kiếm web, không publish cổng), `mcp` (3 MCP server trong một tiến trình, chung namespace với `agent`), `qdrant` + `embed` (mem0, không publish cổng), `tunnel` (profile `tunnel`), công cụ `flutter` / `python` (profile `tools`). Dockerfile ở `docker/`.
-- `../start.sh` chạy cả stack (Ctrl+C = `down`). systemd chỉ còn `pa-deploy.timer`, `pa-backup.timer`.
+- `../start.sh` chạy cả stack (Ctrl+C = `down`). systemd: `pa-deploy.timer`, `pa-backup.timer`, `pa-heal.timer`.
   Thử thay đổi hạ tầng bằng project khác (`./dc -p pa-test ...` + cổng `PA_*_PORT` khác) để không tranh cổng với bản thật.
 - `llm-proxy` chung network namespace với `agent`: tạo lại agent thì luôn kèm proxy
-  (`./dc up -d agent llm-proxy`), nếu không proxy mất mạng và mọi lượt chat lỗi.
+  (`./dc up -d agent llm-proxy`), nếu không proxy mất mạng và mọi lượt chat lỗi (19/11: gần 9 tiếng
+  `run.failed` vì start.sh không chạy). `pa-heal.timer` (`pa-heal.py`) bắt ca này trong ≤1 phút kể cả khi
+  không có start.sh: so `NetworkMode` của proxy/mcp với id agent hiện tại, lệch thì tạo lại.
 - Service Python (`llm-proxy`, `llm-warmup`, `watch`) có `init: true`: Python làm PID 1 bỏ qua
   SIGTERM, `down` phải chờ 10 s rồi SIGKILL; một `up -d` chạy trong 10 s đó tưởng chúng còn sống
   → mất proxy (đã xảy ra 2026-11-12: start.sh cũ đang `down`, start.sh mới `up`).
