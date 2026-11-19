@@ -2,7 +2,8 @@
 # Chuẩn bị máy Linux này chạy Personal Assistant (mọi dịch vụ nằm trong container, xem ../start.sh):
 #   - thư mục deploy (git worktree detached) mà pa-deploy.timer cập nhật theo origin/main,
 #   - ~/.config/personal-assistant/{web.env,tunnel.env},
-#   - systemd user unit pa-deploy (auto-deploy) và pa-backup (backup ~/.hermes hằng ngày).
+#   - systemd user unit pa-deploy (auto-deploy), pa-backup (backup ~/.hermes hằng ngày) và
+#     pa-heal (mỗi phút: tạo lại llm-proxy/mcp khi agent bị tạo lại riêng).
 #
 #   ./infra/install.sh
 #
@@ -55,7 +56,7 @@ fi
 # ── 3. systemd user units ───────────────────────────────────────────────
 mkdir -p "$UNIT_DIR"
 changed=0
-for unit in pa-deploy.service pa-deploy.timer pa-backup.service pa-backup.timer; do
+for unit in pa-deploy.service pa-deploy.timer pa-backup.service pa-backup.timer pa-heal.service pa-heal.timer; do
   src="$ROOT/infra/systemd/$unit"
   dst="$UNIT_DIR/$unit"
   if ! cmp -s "$src" "$dst" 2>/dev/null; then
@@ -78,6 +79,9 @@ fi
 # pa-deploy.timer do ./start.sh bật/tắt cùng stack. Backup chạy cả khi assistant đang tắt.
 systemctl --user enable --now pa-backup.timer >/dev/null 2>&1
 say "pa-backup.timer: $(systemctl --user is-active pa-backup.timer) (backup ~/.hermes mỗi ngày, xem infra/backup.sh)"
+# Tự sửa luôn bật, kể cả khi không có terminal start.sh: không làm gì khi agent đang tắt.
+systemctl --user enable --now pa-heal.timer >/dev/null 2>&1
+say "pa-heal.timer: $(systemctl --user is-active pa-heal.timer) (tạo lại llm-proxy/mcp khi chúng bám agent cũ, xem infra/pa-heal.py)"
 
 # ── 4. ngrok (service tunnel trong compose) ─────────────────────────────
 # shellcheck disable=SC1090
