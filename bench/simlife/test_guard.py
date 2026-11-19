@@ -101,6 +101,19 @@ class GuardTest(unittest.TestCase):
         _, d = self.call("GET", f"{GM}/messages?q=newer_than%3A7d&maxResults=25")
         self.assertEqual([m["id"] for m in d["messages"]], ["s"])
 
+    def test_read_one_event_only_if_sim(self):
+        self.assertEqual(self.call("GET", f"{CAL}/sim1")[1]["summary"], "Họp")
+        self.assertDenied(self.call("GET", f"{CAL}/real1"))
+
+    def test_draft_without_recipient_is_allowed_but_send_is_not(self):
+        m = EmailMessage()
+        m["From"], m["Subject"] = ME, "Số liệu Q4"
+        m.set_content("nội dung")
+        blank = base64.urlsafe_b64encode(m.as_bytes()).decode()
+        self.assertDenied(self.call("POST", f"{GM}/messages/send", {"raw": blank}))
+        self.assertEqual(self.call("POST", f"{GM}/drafts", {"message": {"raw": blank}})[0], 200)
+        self.assertEqual(self.log()[-1]["kind"], "mail.draft")
+
     def test_read_real_mail_refused(self):
         self.assertDenied(self.call("GET", f"{GM}/messages/r?format=full"))
 

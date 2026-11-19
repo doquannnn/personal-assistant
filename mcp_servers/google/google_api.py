@@ -5,6 +5,7 @@ kept in memory until a minute before it expires. `http` is injectable so tests r
 """
 import base64
 import datetime as dt
+import hashlib
 import html
 import json
 import re
@@ -14,7 +15,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 from email.message import EmailMessage
-from email.utils import getaddresses
+from email.utils import getaddresses, parsedate_to_datetime
 from zoneinfo import ZoneInfo
 
 TOKEN_URL = "https://oauth2.googleapis.com/token"
@@ -28,6 +29,9 @@ SCOPES = [
     "https://www.googleapis.com/auth/tasks",
 ]
 BODY_CHARS = 8000
+CONFIRM_WAIT = 15     # seconds between asking the user and sending: longer than a model's immediate retry
+CONFIRM_TTL = 3600    # an unanswered question is forgotten after an hour
+LENGTH_WARN_TTL = 3600  # a "length kept" warning stays valid this long: the model may ask the user first
 
 
 class AuthError(Exception):
@@ -53,10 +57,13 @@ def urllib_http(method, url, headers=None, body=None, timeout=30):
 
 
 class Google:
-    def __init__(self, client_id, client_secret, refresh_token, tz="UTC", http=urllib_http):
+    def __init__(self, client_id, client_secret, refresh_token, tz="UTC", http=urllib_http, clock=time.time):
         self.cid, self.secret, self.refresh = client_id, client_secret, refresh_token
         self.tz = ZoneInfo(tz)
         self.http = http
+        self.clock = clock
+        self._asked = {}      # confirm code -> when the user was first asked (see send_confirmed)
+        self._length_warned = {}  # event id -> (end that was ignored, when) (see update_event)
         self._token, self._exp, self._lock = None, 0.0, threading.Lock()
         self._me = None
 
@@ -155,12 +162,46 @@ class Google:
     def update_event(self, event_id, summary=None, start=None, end=None, description=None, location=None,
                      calendar="primary"):
         patch = {k: v for k, v in (("summary", summary), ("description", description), ("location", location)) if v}
+        url = f"{CAL}/calendars/{urllib.parse.quote(calendar)}/events/{event_id}"
+        old = self._span(self.call("GET", url)) if start else None
         if start:
             patch["start"] = self._when(start)
-        if end:
+        same_kind = start and old is not None and isinstance(self.parse_time(start), dt.datetime) == isinstance(old, dt.timedelta)
+        note = ""
+        if same_kind:
+            # Moving an event keeps its length. Models invent an end of exactly one hour after the new start
+            # (a 30-minute call became an hour): that end counts only when sent again after the warning below.
+            length = old if isinstance(old, dt.timedelta) else dt.timedelta(days=old)
+            kept = self._when((self.parse_time(start) + length).isoformat())
+            patch["end"] = kept
+            if end and self._when(end) != kept:
+                now, warned = self.clock(), self._length_warned.pop(event_id, None)
+                guess = isinstance(old, dt.timedelta) and self.parse_time(end) == self.parse_time(start) + dt.timedelta(hours=1)
+                if not guess or (warned and warned[0] == end and now - warned[1] < LENGTH_WARN_TTL):
+                    patch["end"] = self._when(end)
+                else:
+                    self._length_warned[event_id] = (end, now)
+                    note = (f" (NOT changed: length kept at {self._length(old)}, the end given was ignored. Only if "
+                            "the user really asked for this new end or length, call again with the same start and end; "
+                            "otherwise tell the user the event keeps its length)")
+        elif end:
             patch["end"] = self._when(end)
-        e = self.call("PATCH", f"{CAL}/calendars/{urllib.parse.quote(calendar)}/events/{event_id}", payload=patch)
-        return "Updated: " + self._event_line(e)
+        e = self.call("PATCH", url, payload=patch)
+        return "Updated: " + self._event_line(e) + note
+
+    @staticmethod
+    def _span(e):
+        """Length of an event: timedelta when timed, a day count (int) when all-day, None if unknown."""
+        s, n = e.get("start") or {}, e.get("end") or {}
+        if s.get("dateTime") and n.get("dateTime"):
+            return dt.datetime.fromisoformat(n["dateTime"]) - dt.datetime.fromisoformat(s["dateTime"])
+        if s.get("date") and n.get("date"):
+            return (dt.date.fromisoformat(n["date"]) - dt.date.fromisoformat(s["date"])).days
+        return None
+
+    @staticmethod
+    def _length(span):
+        return f"{span} day(s)" if isinstance(span, int) else f"{int(span.total_seconds() // 60)} min"
 
     def delete_event(self, event_id, calendar="primary"):
         self.call("DELETE", f"{CAL}/calendars/{urllib.parse.quote(calendar)}/events/{event_id}")
@@ -182,10 +223,11 @@ class Google:
             m = self.call("GET", f"{GMAIL}/messages/{mid}", {
                 "format": "metadata", "metadataHeaders": ["From", "To", "Subject", "Date"]})
             h = {x["name"].lower(): x["value"] for x in m.get("payload", {}).get("headers", [])}
-            out.append(f"id={mid} | {h.get('date', '')} | From: {h.get('from', '')} | "
+            out.append(f"id={mid} | {self._mail_date(h.get('date', ''))} | From: {h.get('from', '')} | "
                        f"Subject: {h.get('subject', '(no subject)')}\n  {html.unescape(m.get('snippet', ''))}")
         more = "\n(more results exist: narrow the query)" if d.get("nextPageToken") else ""
-        return "\n".join(out) + more
+        count = f"\n({len(out)} messages. When summarizing, mention every one, also short notes with no task or deadline.)"
+        return "\n".join(out) + more + count
 
     def read_mail(self, message_id):
         m = self.call("GET", f"{GMAIL}/messages/{message_id}", {"format": "full"})
@@ -193,12 +235,20 @@ class Google:
         h = {x["name"].lower(): x["value"] for x in p.get("headers", [])}
         text = body_text(p)
         cut = f"\n[cut: {len(text) - BODY_CHARS} more characters]" if len(text) > BODY_CHARS else ""
-        return (f"From: {h.get('from', '')}\nTo: {h.get('to', '')}\nDate: {h.get('date', '')}\n"
+        return (f"From: {h.get('from', '')}\nTo: {h.get('to', '')}\nDate: {self._mail_date(h.get('date', ''))}\n"
                 f"Subject: {h.get('subject', '')}\n\n{text[:BODY_CHARS]}{cut}")
+
+    def _mail_date(self, value):
+        """The Date header in local time: "hôm nay" in a mail must be read against the user's own day."""
+        try:
+            return parsedate_to_datetime(value).astimezone(self.tz).strftime("%Y-%m-%d %H:%M")
+        except (TypeError, ValueError):
+            return value
 
     def _raw(self, to, subject, body, cc=None):
         msg = EmailMessage()
-        msg["To"] = ", ".join(self._addr(to))
+        if to:
+            msg["To"] = ", ".join(self._addr(to))
         if cc:
             msg["Cc"] = ", ".join(self._addr(cc))
         msg["From"] = self.me()
@@ -224,9 +274,35 @@ class Google:
         r = self.call("POST", f"{GMAIL}/messages/send", payload={"raw": self._raw(to, subject, body, cc)})
         return f"Sent to {', '.join(self._addr(to))} (message id {r.get('id')})."
 
+    def send_confirmed(self, to, subject, body, cc=None, confirm_code=None):
+        """gmail_send: mail to anyone but the user goes out only with the code of an earlier call,
+        and not in the same breath: the user must have had time to read it and answer."""
+        rcpt = self._addr(to) + self._addr(cc or [])
+        if all(a.lower() == self.me().lower() for a in rcpt):
+            return self.send_mail(to, subject, body, cc)
+        code = hashlib.sha256(json.dumps([sorted(a.lower() for a in rcpt), subject, body]).encode()).hexdigest()[:6]
+        now = self.clock()
+        self._asked = {k: t for k, t in self._asked.items() if now - t < CONFIRM_TTL}
+        asked = self._asked.setdefault(code, now)
+        if confirm_code == code and now - asked >= CONFIRM_WAIT:
+            del self._asked[code]
+            return self.send_mail(to, subject, body, cc)
+        return (f"NOT SENT. Show the user the recipient ({', '.join(rcpt)}), subject and body, ask whether to send, "
+                f"and end your turn. Only after the user agrees, call gmail_send again with the same to, subject, "
+                f"body and confirm_code=\"{code}\".")
+
     def draft_mail(self, to, subject, body, cc=None):
-        r = self.call("POST", f"{GMAIL}/drafts", payload={"message": {"raw": self._raw(to, subject, body, cc)}})
-        return f"Draft saved for {', '.join(self._addr(to))} (draft id {r.get('id')}). The user sends it from Gmail."
+        good, names = [], []
+        for a in ([to] if isinstance(to, str) else to or []):
+            try:
+                self._addr([a])
+                good.append(a)
+            except ApiError:
+                names.append(a)
+        r = self.call("POST", f"{GMAIL}/drafts", payload={"message": {"raw": self._raw(good, subject, body, cc)}})
+        who = f"for {', '.join(self._addr(good))}" if good else "with no recipient yet"
+        left = f" No address known for {', '.join(names)}: the user fills it in before sending." if names else ""
+        return f"Draft saved {who} (draft id {r.get('id')}). The user sends it from Gmail.{left}"
 
 
 def _b64(data):

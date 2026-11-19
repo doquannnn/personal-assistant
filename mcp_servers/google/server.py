@@ -48,7 +48,9 @@ def main():
                                     location: str | None = None) -> str:
         return await run("calendar_create_event", Google.create_event, summary, start, end, description, location)
 
-    @server.tool(description=f"Change an event (only the fields given). event_id from calendar_list_events. {TIME}")
+    @server.tool(description=("Change an event (only the fields given). event_id from calendar_list_events. "
+                              "To move an event pass start only: end follows and the length stays the same. "
+                              f"Pass end with start only when the user states a new end or length. {TIME}"))
     async def calendar_update_event(event_id: str, summary: str | None = None, start: str | None = None,
                                     end: str | None = None, description: str | None = None,
                                     location: str | None = None) -> str:
@@ -71,13 +73,17 @@ def main():
         return await run("gmail_read", Google.read_mail, message_id)
 
     @server.tool(description=(
-        "Send an email from the user's Gmail right away. to: list of addresses; use 'me' for the user's "
-        "own address (you do not need to know it). body: plain text."))
-    async def gmail_send(to: list[str], subject: str, body: str, cc: list[str] | None = None) -> str:
-        return await run("gmail_send", Google.send_mail, to, subject, body, cc)
+        "Send an email from the user's Gmail. to: list of addresses; use 'me' for the user's own address "
+        "(you do not need to know it; mail to 'me' goes out right away). Mail to anyone else needs the user's "
+        "yes: the first call returns NOT SENT and a confirm_code; ask the user, and only after they agree call "
+        "again with the same arguments and that confirm_code. body: plain text."))
+    async def gmail_send(to: list[str], subject: str, body: str, cc: list[str] | None = None,
+                         confirm_code: str | None = None) -> str:
+        return await run("gmail_send", Google.send_confirmed, to, subject, body, cc, confirm_code)
 
-    @server.tool(description="Save an email as a Gmail draft (not sent). Same arguments as gmail_send.")
-    async def gmail_draft(to: list[str], subject: str, body: str, cc: list[str] | None = None) -> str:
+    @server.tool(description=("Save an email as a Gmail draft (not sent). to: addresses or 'me'; if the user gave "
+                              "only a name, pass the name: the draft is saved and the user fills in the address."))
+    async def gmail_draft(subject: str, body: str, to: list[str] | None = None, cc: list[str] | None = None) -> str:
         return await run("gmail_draft", Google.draft_mail, to, subject, body, cc)
 
     log(f"google MCP on http://{HOST}:{PORT}/mcp (data {DIR}, tz {TZ})")

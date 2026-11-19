@@ -101,6 +101,27 @@ class Tools(Base):
         row = next(o for o in self.call("get-overview") if o["title"] == "T")
         self.assertEqual((row["open"], row["overdue"], row["dueToday"]), (4, 1, 1))
 
+    def test_by_date_accepts_words_for_dates(self):  # SIM-002
+        tl = self.call("add-tasklists", titles=["T"])[0]["id"]
+        today = tasks._today(self.g)
+        self.call("add-tasks", tasks=[{"tasklist": tl, "title": "cũ", "dueDate": tasks.add_days(today, -2)},
+                                      {"tasklist": tl, "title": "mai", "dueDate": tasks.add_days(today, 1)}])
+        found = lambda **a: [t["title"] for t in self.call("find-tasks-by-date", **a)["tasks"]]  # noqa: E731
+        self.assertEqual(found(overdue=True, startDate="today"), ["cũ"])
+        self.assertEqual(found(startDate="tomorrow"), ["mai"])
+        self.assertEqual(found(startDate="Hôm nay", endDate="ngày mai"), ["mai"])
+
+    def test_find_ignores_accents_and_a_wrong_list(self):  # SIM-008
+        self.call("add-tasklists", titles=["Du lịch"])
+        self.call("add-tasks", tasks=[{"tasklist": "Du lịch", "title": "Đặt vé máy bay"},
+                                      {"tasklist": "Du lịch", "title": "dat khach san"}])
+        self.assertEqual(self.titles(search="dat ve may bay"), ["Đặt vé máy bay"])
+        self.assertEqual(self.titles(search="đặt khách sạn"), ["dat khach san"])
+        found = self.call("find-tasks", search="dat ve may bay", tasklist="@default")
+        self.assertEqual((found["count"], found["searchedAllLists"]), (1, True))
+        self.assertEqual(found["tasks"][0]["tasklist"], "Du lịch")
+        self.assertNotIn("searchedAllLists", self.call("find-tasks", search="dat ve", tasklist="Du lịch"))
+
     def test_pagination(self):
         self.call("add-tasks", tasks=[{"tasklist": "@default", "title": f"việc {i:03d}"} for i in range(100)])
         self.call("add-tasks", tasks=[{"tasklist": "@default", "title": f"thêm {i}"} for i in range(30)])
