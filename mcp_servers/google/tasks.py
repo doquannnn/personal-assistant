@@ -14,6 +14,7 @@ import datetime as dt
 import json
 import pathlib
 import re
+import unicodedata
 import urllib.parse
 
 from google_api import ApiError
@@ -153,17 +154,32 @@ def _scope(api, a):
     return [resolve_list(api, a["tasklist"], lists)] if a.get("tasklist") else lists
 
 
-def find_tasks(api, a):
-    s, parent, done = (a.get("search") or "").lower(), a.get("parentId"), bool(a.get("includeCompleted"))
+def fold(text):
+    """Search the way a person reads: "dat ve" finds "Đặt vé" and the other way round."""
+    text = unicodedata.normalize("NFD", str(text or "").casefold().replace("đ", "d"))
+    return "".join(c for c in text if not unicodedata.combining(c))
+
+
+def _find_in(api, lists, a):
+    s, parent, done = fold(a.get("search")), a.get("parentId"), bool(a.get("includeCompleted"))
     out = []
-    for l in _scope(api, a):
+    for l in lists:
         for t in api.tasks(l["id"], showCompleted=done, showHidden=done):
-            if s and s not in f"{t.get('title', '')} {t.get('notes') or ''}".lower():
+            if s and s not in fold(f"{t.get('title', '')} {t.get('notes') or ''}"):
                 continue
             if parent and t.get("parent") != parent:
                 continue
             out.append({**slim(t, l["id"]), "tasklist": l["title"]})
-    return {"count": len(out), "tasks": out[:a["limit"]] if a.get("limit") else out}
+    return out
+
+
+def find_tasks(api, a):
+    out, extra = _find_in(api, _scope(api, a), a), {}
+    if not out and a.get("search") and a.get("tasklist"):
+        # The model often guesses "@default"; a task that exists in another list must still be found.
+        out = _find_in(api, api.lists(), a)
+        extra = {"searchedAllLists": True}
+    return {"count": len(out), **extra, "tasks": out[:a["limit"]] if a.get("limit") else out}
 
 
 def find_tasks_by_date(api, a):
@@ -304,9 +320,24 @@ def check_args(name, args):
         raise ToolError(f"Invalid arguments for {name}: {where}: {err.message}")
 
 
+_RELATIVE_DAYS = {"today": 0, "hôm nay": 0, "tomorrow": 1, "ngày mai": 1, "mai": 1, "yesterday": -1, "hôm qua": -1}
+
+
+def _absolute_dates(g, args):
+    """The model sometimes writes startDate="today": turn such words into the date the schema asks for."""
+    out = dict(args)
+    for key in ("startDate", "endDate"):
+        days = _RELATIVE_DAYS.get(str(out.get(key)).strip().casefold())
+        if days is not None:
+            out[key] = add_days(_today(g), days)
+    return out
+
+
 def call(g, name, args):
     if name not in HANDLERS:
         raise ToolError(f"Unknown tool: {name}")
     args = args or {}
+    if name == "find-tasks-by-date":
+        args = _absolute_dates(g, args)
     check_args(name, args)
     return HANDLERS[name](Tasks(g), args)

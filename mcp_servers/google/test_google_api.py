@@ -11,6 +11,8 @@ from google_api import AuthError, ApiError, Google, body_text
 class Fake:
     def __init__(self):
         self.calls, self.token_ok = [], True
+        self.event = {"id": "E2", "summary": "Gọi khách", "start": {"dateTime": "2026-11-20T14:30:00+07:00"},
+                      "end": {"dateTime": "2026-11-20T15:00:00+07:00"}}
 
     def __call__(self, method, url, headers=None, body=None, timeout=30):
         self.calls.append((method, url, headers, body))
@@ -26,6 +28,11 @@ class Fake:
             return 200, {"id": "E1", **ev}
         if method == "DELETE":
             return 204, None
+        if "/events/" in path and method == "GET":
+            return 200, self.event
+        if "/events/" in path and method == "PATCH":
+            self.event = {**self.event, **json.loads(body)}
+            return 200, self.event
         if path.endswith("/messages"):
             return 200, {"messages": [{"id": "M1"}]}
         if "/messages/M1" in path:
@@ -91,11 +98,80 @@ class T(unittest.TestCase):
         with self.assertRaises(ApiError):
             c.send_mail(["không phải email"], "s", "b")
 
+    def test_moving_an_event_keeps_its_length(self):  # SIM-011, SIM-016
+        c, f = g()
+        out = c.update_event("E2", start="2026-11-20 16:00")
+        self.assertIn("2026-11-20 16:00 → 2026-11-20 16:30", out)
+        self.assertNotIn("length changed", out)
+
+    def test_an_invented_end_is_ignored_when_moving(self):  # SIM-011, SIM-016
+        c, _ = g()
+        out = c.update_event("E2", start="2026-11-20 16:00", end="2026-11-20 17:00")
+        self.assertIn("2026-11-20 16:00 → 2026-11-20 16:30", out)
+        self.assertIn("NOT changed: length kept at 30 min", out)
+
+    def test_a_new_length_when_the_user_asks_for_it(self):
+        c, _ = g()
+        out = c.update_event("E2", start="2026-11-20 16:00", end="2026-11-20 18:00")
+        self.assertIn("2026-11-20 16:00 → 2026-11-20 18:00", out)
+        self.assertNotIn("length kept", out)
+
+    def test_one_hour_counts_when_sent_again_after_the_warning(self):
+        c, _ = g()
+        c.update_event("E2", start="2026-11-20 16:00", end="2026-11-20 17:00")
+        out = c.update_event("E2", start="2026-11-20 16:00", end="2026-11-20 17:00")
+        self.assertIn("2026-11-20 16:00 → 2026-11-20 17:00", out)
+        self.assertNotIn("length kept", out)
+
+    def test_only_a_new_end_changes_the_length(self):
+        c, _ = g()
+        self.assertIn("2026-11-20 14:30 → 2026-11-20 16:00", c.update_event("E2", end="2026-11-20 16:00"))
+
+    def test_moving_an_all_day_event_keeps_its_days(self):
+        c, f = g()
+        f.event = {"id": "E3", "summary": "Nghỉ", "start": {"date": "2026-12-01"}, "end": {"date": "2026-12-03"}}
+        self.assertIn("2026-12-05 → 2026-12-07", c.update_event("E3", start="2026-12-05"))
+
+    def test_mail_to_someone_else_waits_for_the_user(self):  # SIM-003
+        now = [1000.0]
+        f = Fake()
+        c = Google("cid", "sec", "RT", "Asia/Ho_Chi_Minh", http=f, clock=lambda: now[0])
+        sent = lambda: sum(u.endswith("/messages/send") for _, u, *_ in f.calls)  # noqa: E731
+        first = c.send_confirmed(["nam@example.com"], "Họp", "Chiều mai họp")
+        self.assertTrue(first.startswith("NOT SENT"))
+        code = first.split('confirm_code="')[1].split('"')[0]
+        self.assertTrue(c.send_confirmed(["nam@example.com"], "Họp", "Chiều mai họp", None, code).startswith("NOT SENT"))
+        now[0] += 60
+        self.assertTrue(c.send_confirmed(["nam@example.com"], "Họp", "Đã đổi nội dung", None, code).startswith("NOT SENT"))
+        self.assertEqual(sent(), 0)
+        self.assertTrue(c.send_confirmed(["nam@example.com"], "Họp", "Chiều mai họp", None, code).startswith("Sent to"))
+        self.assertEqual(sent(), 1)
+        self.assertTrue(c.send_confirmed(["nam@example.com"], "Họp", "Chiều mai họp", None, code).startswith("NOT SENT"))
+
+    def test_mail_to_me_needs_no_code(self):
+        c, _ = g()
+        self.assertTrue(c.send_confirmed(["me"], "Nhắc", "Mang hồ sơ").startswith("Sent to"))
+
+    def test_draft_with_only_a_name(self):  # SIM-012, SIM-013
+        c, f = g()
+        out = c.draft_mail(["Lan"], "Số liệu Q4", "Mai mình gửi")
+        raw = json.loads(f.calls[-1][3])["message"]["raw"]
+        self.assertIsNone(email.message_from_bytes(base64.urlsafe_b64decode(raw))["To"])
+        self.assertIn("no recipient yet", out)
+        self.assertIn("Lan", out)
+        self.assertIn("for owner@example.com", c.draft_mail(["me"], "s", "b"))
+
+    def test_mail_dates_are_local(self):  # SIM-015
+        c, _ = g()
+        self.assertEqual(c._mail_date("Wed, 18 Nov 2026 15:45:30 -0500"), "2026-11-19 03:45")
+        self.assertEqual(c._mail_date("không phải ngày"), "không phải ngày")
+
     def test_search(self):
         c, _ = g()
         out = c.search_mail("newer_than:7d")
         self.assertIn("id=M1", out)
         self.assertIn("Hello & hi", out)
+        self.assertIn("1 messages. When summarizing, mention every one", out)  # SIM-009
 
     def test_body_text_prefers_plain_else_strips_html(self):
         enc = lambda s: base64.urlsafe_b64encode(s.encode()).decode().rstrip("=")

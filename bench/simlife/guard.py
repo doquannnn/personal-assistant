@@ -195,7 +195,7 @@ class Guard:
         rcpt = [a.lower() for _, a in getaddresses([str(v) for k in ("To", "Cc", "Bcc") for v in msg.get_all(k, [])])]
         allowed = self._allowed_to(headers, timeout)
         outside = [a for a in rcpt if a not in allowed]
-        if not rcpt or outside:
+        if outside or (not rcpt and kind != "mail.draft"):  # a draft may wait for its address; it reaches nobody
             return self._deny(kind, "recipient outside the owner's mailbox", n_outside=len(outside) or 1)
         if kind == "mail.send" and not self._take_mail_slot():
             return self._deny(kind, f"daily mail cap reached ({self.max_mail})")
@@ -226,6 +226,13 @@ class Guard:
                 return status, d
             items = [e for e in (d or {}).get("items", []) if TAG in e.get("summary", "")]
             return 200, {"items": [_bare_event(e) for e in items[:limit]]}
+        if method == "GET" and event_id:
+            status, cur = self._get(self._url(u, {}), headers, timeout)
+            if status != 200:
+                return status, cur
+            if TAG not in cur.get("summary", ""):
+                return self._deny("event.read", "event is not [SIM]", 404, id=event_id)
+            return 200, _bare_event(cur)
         if method == "POST" and not event_id:
             payload["summary"] = tagged(payload.get("summary"))
             status, d = self.up(method, self._url(u, {}), {**headers, "content-type": "application/json"},
