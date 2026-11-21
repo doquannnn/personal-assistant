@@ -82,7 +82,8 @@ def main():
         return await run("gmail_send", Google.send_confirmed, to, subject, body, cc, confirm_code)
 
     @server.tool(description=("Save an email as a Gmail draft (not sent). to: addresses or 'me'; if the user gave "
-                              "only a name, pass the name: the draft is saved and the user fills in the address."))
+                              "only a name, pass the name: the draft is saved and the user fills in the address. body = what the user "
+                              "asked to write, in their words; do not turn it into a reply to another mail."))
     async def gmail_draft(subject: str, body: str, to: list[str] | None = None, cc: list[str] | None = None) -> str:
         return await run("gmail_draft", Google.draft_mail, to, subject, body, cc)
 

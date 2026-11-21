@@ -179,6 +179,11 @@ def find_tasks(api, a):
         # The model often guesses "@default"; a task that exists in another list must still be found.
         out = _find_in(api, api.lists(), a)
         extra = {"searchedAllLists": True}
+    if not out and a.get("search") and not a.get("includeCompleted"):
+        # "Mở lại việc mua sữa": the task is completed, so the default search cannot see it.
+        out = [t for t in _find_in(api, api.lists(), {**a, "includeCompleted": True}) if t.get("status") == "completed"]
+        if out:
+            extra = {"searchedAllLists": True, "onlyCompletedMatches": True}
     return {"count": len(out), **extra, "tasks": out[:a["limit"]] if a.get("limit") else out}
 
 
@@ -237,6 +242,9 @@ def update_tasks(api, a):
             patch["notes"] = t["notes"]            # None clears
         if "dueDate" in t:
             patch["due"] = None if t["dueDate"] is None else to_due(t["dueDate"])
+        if not patch:
+            # Nothing to change (an unknown key was sent): the old task coming back looked like success.
+            raise ToolError("Nothing to update: pass title, notes or dueDate (YYYY-MM-DD).")
         out.append(slim(api.patch_task(l["id"], t["id"], patch), l["id"]))
     return out
 
@@ -333,11 +341,36 @@ def _absolute_dates(g, args):
     return out
 
 
+_DUE_ALIASES = ("due", "due_date", "date")
+
+
+def _due_key(args):
+    """The model sometimes writes `due` instead of `dueDate` (SIM-018): the schema allows extra keys, so
+    the new date was silently dropped. Rename it, and keep only the date part of a full timestamp."""
+    out = dict(args)
+    items = []
+    for t in out.get("tasks") or []:
+        t = dict(t) if isinstance(t, dict) else t
+        if isinstance(t, dict):
+            for k in _DUE_ALIASES:
+                if k in t and "dueDate" not in t:
+                    t["dueDate"] = t.pop(k)
+            if isinstance(t.get("dueDate"), str):
+                m = _DATE.match(t["dueDate"].strip())
+                t["dueDate"] = m.group(1) if m else t["dueDate"]
+        items.append(t)
+    if "tasks" in out:
+        out["tasks"] = items
+    return out
+
+
 def call(g, name, args):
     if name not in HANDLERS:
         raise ToolError(f"Unknown tool: {name}")
     args = args or {}
     if name == "find-tasks-by-date":
         args = _absolute_dates(g, args)
+    if name in ("add-tasks", "update-tasks"):
+        args = _due_key(args)
     check_args(name, args)
     return HANDLERS[name](Tasks(g), args)
