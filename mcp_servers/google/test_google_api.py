@@ -80,6 +80,14 @@ class T(unittest.TestCase):
         c.create_event("Nghỉ", "2026-11-20", "2026-11-21")
         self.assertEqual(json.loads(f.calls[-1][3])["start"], {"date": "2026-11-20"})
 
+    def test_all_day_event_with_end_equal_to_start_lasts_one_day(self):  # SIM-022
+        c, f = g()
+        c.create_event("Đám cưới", "2026-12-05", "2026-12-05")
+        ev = json.loads(f.calls[-1][3])
+        self.assertEqual((ev["start"], ev["end"]), ({"date": "2026-12-05"}, {"date": "2026-12-06"}))
+        c.create_event("Đi chơi", "2026-12-05", "2026-12-07")                # a real span is kept
+        self.assertEqual(json.loads(f.calls[-1][3])["end"], {"date": "2026-12-07"})
+
     def test_delete(self):
         c, f = g()
         self.assertIn("Deleted", c.delete_event("E1"))

@@ -150,8 +150,15 @@ class Google:
         return "\n".join(f"id={c['id']} | {c.get('summary', '')}{' (primary)' if c.get('primary') else ''}"
                          for c in d.get("items", []))
 
+    def _all_day_end(self, start, end):
+        """Google's all-day end date is exclusive: one day on 5/12 ends 6/12. Models send end = start (SIM-022)."""
+        s, e = self.parse_time(start), self.parse_time(end)
+        if not isinstance(s, dt.datetime) and not isinstance(e, dt.datetime) and e <= s:
+            return (s + dt.timedelta(days=1)).isoformat()
+        return end
+
     def create_event(self, summary, start, end, description=None, location=None, calendar="primary"):
-        ev = {"summary": summary, "start": self._when(start), "end": self._when(end)}
+        ev = {"summary": summary, "start": self._when(start), "end": self._when(self._all_day_end(start, end))}
         if description:
             ev["description"] = description
         if location:
@@ -185,7 +192,7 @@ class Google:
                             "the user really asked for this new end or length, call again with the same start and end; "
                             "otherwise tell the user the event keeps its length)")
         elif end:
-            patch["end"] = self._when(end)
+            patch["end"] = self._when(self._all_day_end(start, end) if start else end)
         e = self.call("PATCH", url, payload=patch)
         return "Updated: " + self._event_line(e) + note
 

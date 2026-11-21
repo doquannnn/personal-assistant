@@ -122,6 +122,27 @@ class Tools(Base):
         self.assertEqual(found["tasks"][0]["tasklist"], "Du lịch")
         self.assertNotIn("searchedAllLists", self.call("find-tasks", search="dat ve", tasklist="Du lịch"))
 
+    def test_find_falls_back_to_completed_tasks(self):  # SIM-017, SIM-020
+        tl = self.call("add-tasklists", titles=["Việc của tôi"])[0]["id"]
+        t = self.call("add-tasks", tasks=[{"tasklist": tl, "title": "Mua sữa"}])[0]
+        self.call("complete-tasks", tasks=[{"tasklist": tl, "id": t["id"]}])
+        found = self.call("find-tasks", search="sữa")
+        self.assertEqual((found["count"], found.get("onlyCompletedMatches")), (1, True))
+        self.call("uncomplete-tasks", tasks=[{"tasklist": tl, "id": t["id"]}])
+        self.assertNotIn("onlyCompletedMatches", self.call("find-tasks", search="sữa"))
+        self.assertEqual(self.call("find-tasks", search="trứng")["count"], 0)
+
+    def test_update_accepts_due_and_rejects_empty_patch(self):  # SIM-018, SIM-019
+        tl = self.call("add-tasklists", titles=["T"])[0]["id"]
+        t = self.call("add-tasks", tasks=[{"tasklist": tl, "title": "Ký hợp đồng thuê kho", "due": "2026-11-23"}])[0]
+        self.assertEqual(t["due"], "2026-11-23")
+        upd = self.call("update-tasks", tasks=[{"tasklist": tl, "id": t["id"], "due": "2026-11-25"}])[0]
+        self.assertEqual(upd["due"], "2026-11-25")
+        upd = self.call("update-tasks", tasks=[{"tasklist": tl, "id": t["id"], "dueDate": "2026-11-26T00:00:00Z"}])[0]
+        self.assertEqual(upd["due"], "2026-11-26")
+        with self.assertRaises(tasks.ToolError):
+            self.call("update-tasks", tasks=[{"tasklist": tl, "id": t["id"], "deadline": "2026-11-27"}])
+
     def test_pagination(self):
         self.call("add-tasks", tasks=[{"tasklist": "@default", "title": f"việc {i:03d}"} for i in range(100)])
         self.call("add-tasks", tasks=[{"tasklist": "@default", "title": f"thêm {i}"} for i in range(30)])
