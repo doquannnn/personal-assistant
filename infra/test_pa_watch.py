@@ -285,6 +285,31 @@ class Digest(unittest.TestCase):
         finally:
             os.unlink(f.name)
 
+    def _log(self, text):
+        f = tempfile.NamedTemporaryFile("w", delete=False, suffix=".log")
+        f.write(text)
+        f.close()
+        self.addCleanup(os.unlink, f.name)
+        return f.name
+
+    def test_telegram_blips(self):
+        t = lambda s: time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(time.time() - s))
+        errs = self._log(
+            f"{t(600)},1 ERROR telegram.ext: Network Retry Loop (Bootstrap delete Webhook): Timed out\n"
+            f"{t(590)},2 ERROR gateway.run: Fatal telegram adapter error (telegram_network_error): x\n"
+            f"{t(580)},3 ERROR telegram.ext.Updater: Error while calling `get_updates` one more time\n"
+            f"{t(570)},4 ERROR hermes_plugins.platforms__telegram.adapter: [Telegram] Telegram "
+            "updater.stop() did not finish before the network-recovery deadline\n"
+            f"{t(560)},5 ERROR hermes_plugins.platforms__telegram.adapter: [Telegram] bad token\n")
+        since = time.time() - 3600
+        self.assertEqual(dict(w.scan_errors(errs, since)), {"hermes_plugins.platforms__telegram.adapter": 1})
+        healed = self._log(f"{t(500)},1 INFO hermes_plugins.platforms__telegram.adapter: "
+                           "[Telegram] Telegram polling recovered: getUpdates progressing\n")
+        self.assertEqual(w.telegram_blips(errs, healed, since), (4, False))
+        stale = self._log(f"{t(900)},1 INFO x: [Telegram] Telegram polling confirmed healthy\n")
+        self.assertEqual(w.telegram_blips(errs, stale, since), (4, True))
+        self.assertEqual(w.telegram_blips(errs, "/nonexistent", time.time()), (0, False))
+
 
 if __name__ == "__main__":
     unittest.main()
