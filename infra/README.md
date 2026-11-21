@@ -215,7 +215,9 @@ Hermes chết):
   lần liên tiếp thì báo, kèm tầng nào chết (LLM → agent → web → tunnel); báo lại khi chạy lại.
 - **Báo cáo 24 h** lúc `PA_WATCH_DIGEST_AT` (mặc định 07:40), chỉ gửi khi có vấn đề: lượt hỏi
   không được trả lời / `failed_turn`, dòng `ERROR` trong `~/.hermes/logs/errors.log`, lỗi Dart,
-  tỉ lệ canary và p50/p95.
+  tỉ lệ canary và p50/p95. Lỗi rớt mạng Telegram (DNS/timeout tới `api.telegram.org`) không tính
+  là vấn đề nếu sau đó `gateway.log` có `Telegram polling recovered/confirmed healthy`; chỉ ghi
+  một dòng "rớt mạng tạm thời".
 
 Dữ liệu ở `~/.local/share/personal-assistant/watch/` (`PA_WATCH_DIR`). `~/.hermes` mount chỉ đọc.
 

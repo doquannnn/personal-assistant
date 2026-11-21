@@ -550,24 +550,45 @@ def scan_turns(key, since):
     return asked, bad
 
 
-LOG_LINE = re.compile(r"^(\d{4}-\d\d-\d\d \d\d:\d\d:\d\d),\d+ ERROR (\S+?):")
+LOG_LINE = re.compile(r"^(\d{4}-\d\d-\d\d \d\d:\d\d:\d\d),\d+ ([A-Z]+) (\S+?):(.*)")
+# Telegram blips (DNS/timeout to api.telegram.org): Hermes logs these as ERROR while it rebuilds
+# the adapter, then reconnects on its own. Only a problem if no recovery followed.
+TG_NET = re.compile(r"Network Retry Loop|telegram_network_error|network-recovery deadline"
+                    r"|calling `get_updates` one more time")
+TG_OK = re.compile(r"Telegram polling (recovered|confirmed healthy)")
 
 
-def scan_errors(path, since, tail=4 << 20):
-    """ERROR lines per logger in Hermes' errors.log since `since`."""
-    counts = collections.Counter()
+def _log_lines(path, since, tail=4 << 20):
+    """(timestamp, level, logger, message) of log lines at or after `since`."""
     try:
         with open(path, "rb") as f:
             f.seek(0, 2)
             f.seek(max(0, f.tell() - tail))
             lines = f.read().decode("utf-8", "replace").splitlines()
     except OSError:
-        return counts
+        return
     for line in lines:
         m = LOG_LINE.match(line)
-        if m and dt.datetime.strptime(m[1], "%Y-%m-%d %H:%M:%S").timestamp() >= since:
-            counts[m[2]] += 1
-    return counts
+        if m:
+            ts = dt.datetime.strptime(m[1], "%Y-%m-%d %H:%M:%S").timestamp()
+            if ts >= since:
+                yield ts, m[2], m[3], m[4]
+
+
+def scan_errors(path, since, tail=4 << 20):
+    """ERROR lines per logger in Hermes' errors.log since `since`, minus Telegram network blips."""
+    return collections.Counter(lg for _, lv, lg, msg in _log_lines(path, since, tail)
+                               if lv == "ERROR" and not TG_NET.search(msg))
+
+
+def telegram_blips(errors_path, gateway_path, since):
+    """(blip ERROR lines, still_down): still_down when no recovery is logged after the last blip."""
+    blips = [ts for ts, lv, _, msg in _log_lines(errors_path, since)
+             if lv == "ERROR" and TG_NET.search(msg)]
+    if not blips:
+        return 0, False
+    ok = [ts for ts, _, _, msg in _log_lines(gateway_path, blips[-1]) if TG_OK.search(msg)]
+    return len(blips), not ok
 
 
 def _pct(xs, p):
@@ -598,6 +619,12 @@ def digest(since=None):
     if errs:
         wrong = True
         lines.append("• Hermes errors.log: " + ", ".join(f"{k} ×{v}" for k, v in errs.most_common(5)))
+    blips, down = telegram_blips(HERMES_HOME / "logs/errors.log", HERMES_HOME / "logs/gateway.log", since)
+    if down:
+        wrong = True
+        lines.append(f"• Telegram: mất kết nối tới api.telegram.org, chưa thấy nối lại ({blips} lỗi)")
+    elif blips:
+        lines.append(f"• Telegram: rớt mạng tạm thời ({blips} lỗi), đã tự nối lại")
     reports = read_jsonl("reports.jsonl", since)
     if reports:
         wrong = True
