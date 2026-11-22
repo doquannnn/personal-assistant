@@ -98,8 +98,22 @@ class Tools(Base):
         self.assertEqual(by_date(overdue=True), ["quá hạn"])
         self.assertEqual(by_date(startDate=today, endDate=tasks.add_days(today, 7)), ["hôm nay", "tuần sau"])  # inclusive
         self.assertEqual(by_date(startDate=tasks.add_days(today, 7), tasklist="T"), ["tuần sau"])
-        row = next(o for o in self.call("get-overview") if o["title"] == "T")
+        ov = self.call("get-overview")
+        row = next(o for o in ov["lists"] if o["title"] == "T")
         self.assertEqual((row["open"], row["overdue"], row["dueToday"]), (4, 1, 1))
+        # SIM-025: the tasks themselves, not just counts, so "what is due today" cannot be missed.
+        self.assertEqual(ov["today"], today)
+        self.assertEqual([(t["title"], t["tasklist"]) for t in ov["dueTodayTasks"]], [("hôm nay", "T")])
+        self.assertEqual([t["title"] for t in ov["overdueTasks"]], ["quá hạn"])
+
+    def test_slipped_list_name(self):  # SIM-026: the model wrote "Nh Nhà cửa" for "Nhà cửa"
+        self.call("add-tasklists", titles=["Nhà cửa", "Việc nhà"])
+        t = self.call("add-tasks", tasks=[{"tasklist": "Nhà cửa", "title": "giặt đồ"}])[0]
+        for ref in ("Nh Nhà cửa", "nha cua"):
+            done = self.call("complete-tasks", tasks=[{"id": t["id"], "tasklist": ref}])[0]
+            self.assertEqual(done["status"], "completed")
+        with self.assertRaisesRegex(tasks.ToolError, "not found"):
+            self.call("complete-tasks", tasks=[{"id": t["id"], "tasklist": "Nhà cửa Việc nhà"}])  # two candidates
 
     def test_by_date_accepts_words_for_dates(self):  # SIM-002
         tl = self.call("add-tasklists", titles=["T"])[0]["id"]

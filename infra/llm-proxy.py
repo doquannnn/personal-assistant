@@ -17,9 +17,10 @@ into something the model obeys (thinking on/off + `thinking_budget_tokens`):
 The app's thinking button sends these via model_options.reasoning; Hermes' config
 default (agent.reasoning_effort: minimal) makes AUTO the default for every client.
 
-It also appends the current local time to the last user message of agent turns:
-Hermes keeps only the date in the system prompt (so the prefix stays cacheable), and
-without it the model invents the time. Appending at the end keeps the cached prefix.
+It also appends the current local time, weekday and the dates of the next 7 days to the last
+user message of agent turns: Hermes keeps only the session's start date in the system prompt (so
+the prefix stays cacheable); without the stamp the model invents the time and miscounts "thứ 7",
+"mai". Appending at the end keeps the cached prefix.
 
 Repetition loops: Gemma occasionally (~1 in 30 agent turns with a thinking budget) falls
 into a runaway loop that Hermes only cuts after ~100s. Streamed replies are watched:
@@ -54,6 +55,7 @@ above, PA_DRY (0 = off), PA_INJECT_TIME (1), PA_BG_IDLE (20), PA_BG_MAX_WAIT (30
 agent request body here), PA_PROXY_TRACE (debug: directory; every agent request body and
 its raw response stream are saved there as <time>_<n>_req.json / _resp.txt).
 """
+import datetime
 import http.client
 import json
 import os
@@ -218,16 +220,27 @@ def apply_effort(body: dict, effort):
     return label + f"on/{budget}"
 
 
-def inject_time(body: dict):
+WEEKDAY_VI = ["T2", "T3", "T4", "T5", "T6", "T7", "CN"]
+
+
+def time_stamp(now: datetime.datetime) -> str:
+    """"[Giờ hiện tại: 03:47 CN 22/11/2026 | 7 ngày tới: T2 23/11, ..., CN 29/11]".
+
+    The weekday and the next seven dates are spelled out because the local model gets relative
+    days wrong on its own: "thứ 7" said on a Sunday became yesterday, "chiều mai" became today
+    (SIM-023, SIM-027, SIM-028). Copying a date from this list is something it does reliably."""
+    days = ", ".join(f"{WEEKDAY_VI[d.weekday()]} {d:%d/%m}"
+                     for d in (now + datetime.timedelta(days=i) for i in range(1, 8)))
+    return f"{TIME_TAG} {now:%H:%M} {WEEKDAY_VI[now.weekday()]} {now:%d/%m/%Y} | 7 ngày tới: {days}]"
+
+
+def inject_time(body: dict, now=None):
     """Append the local time (minute precision, so tool-loop calls in the same turn share
     the same text and stay cache-friendly) to the last user message."""
     msg = last_user(body)
     if not msg:
         return
-    # Compact on purpose: the model tends to read the stamp back verbatim, and every extra
-    # word is ~45ms of generation. Weekday/timezone are in Hermes' system prompt already.
-    lt = time.localtime()
-    stamp = f"\n\n{TIME_TAG} {time.strftime('%H:%M %d/%m/%Y', lt)}]"
+    stamp = "\n\n" + time_stamp(now or datetime.datetime.now())
     c = msg.get("content")
     if isinstance(c, str):
         if TIME_TAG not in c:

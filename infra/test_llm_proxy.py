@@ -14,6 +14,24 @@ p = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(p)
 
 
+class TimeStamp(unittest.TestCase):
+    def test_weekday_and_next_seven_days(self):  # SIM-023, SIM-027, SIM-028
+        import datetime
+        s = p.time_stamp(datetime.datetime(2026, 11, 22, 3, 47))  # a Sunday
+        self.assertEqual(s, "[Giờ hiện tại: 03:47 CN 22/11/2026 | 7 ngày tới: T2 23/11, T3 24/11, "
+                            "T4 25/11, T5 26/11, T6 27/11, T7 28/11, CN 29/11]")
+        self.assertRegex(s, p._INJECTED_RE)
+
+    def test_injected_once(self):
+        import datetime
+        body = {"messages": [{"role": "user", "content": "chiều mai họp"}]}
+        p.inject_time(body, datetime.datetime(2026, 12, 30, 9, 5))
+        p.inject_time(body, datetime.datetime(2026, 12, 30, 9, 6))
+        c = body["messages"][0]["content"]
+        self.assertEqual(c.count("[Giờ hiện tại:"), 1)
+        self.assertIn("09:05 T4 30/12/2026 | 7 ngày tới: T5 31/12, T6 01/01,", c)
+
+
 class ContextUsed(unittest.TestCase):
     def test_timings_then_usage(self):
         self.assertEqual(p.context_used({"cache_n": 100, "prompt_n": 5, "predicted_n": 7}, None), 112)

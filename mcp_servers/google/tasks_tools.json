@@ -409,7 +409,7 @@
  {
   "name": "get-overview",
   "title": "Overview",
-  "description": "Per-list counts of open, overdue and due-today tasks.",
+  "description": "What is due today and what is overdue, by name (dueTodayTasks, overdueTasks), plus per-list counts of open, overdue and due-today tasks.",
   "inputSchema": {
    "type": "object",
    "properties": {}

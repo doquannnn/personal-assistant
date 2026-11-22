@@ -112,6 +112,12 @@ def resolve_list(api, ref, lists=None):
     hit = (next((l for l in lists if l["id"] == ref), None)
            or next((l for l in lists if l["title"].lower() == ref.lower()), None))
     if not hit:
+        # A slipped name ("Nh Nhà cửa", "nha cua"): take the one list whose folded title is the
+        # folded ref, or the only one contained in it (SIM-026). Two candidates -> still an error.
+        f = fold(ref)
+        near = [l for l in lists if fold(l["title"]) == f] or [l for l in lists if fold(l["title"]) in f]
+        hit = near[0] if len(near) == 1 else None
+    if not hit:
         raise ToolError(f'Task list "{ref}" not found. Existing: {", ".join(l["title"] for l in lists)}')
     return hit
 
@@ -295,13 +301,22 @@ def delete_object(api, a):
 
 
 def get_overview(api, a):
-    today, out = _today(api.g), []
+    """Due-today and overdue tasks by name (SIM-025: with counts only, the model read "dueToday": 5
+    and still answered "nothing due today"), then per-list counts."""
+    today, lists, due_today, overdue = _today(api.g), [], [], []
     for l in api.lists():
         tasks = api.tasks(l["id"], showCompleted=False)
-        due = [(t.get("due") or "")[:10] for t in tasks]
-        out.append({"id": l["id"], "title": l["title"], "open": len(tasks),
-                    "overdue": sum(1 for d in due if d and d < today), "dueToday": sum(1 for d in due if d == today)})
-    return out
+        n_over = n_today = 0
+        for t in tasks:
+            d = (t.get("due") or "")[:10]
+            if not d or d > today:
+                continue
+            row = {"id": t.get("id"), "title": t.get("title"), "due": d, "tasklist": l["title"]}
+            (due_today if d == today else overdue).append(row)
+            n_today, n_over = n_today + (d == today), n_over + (d < today)
+        lists.append({"id": l["id"], "title": l["title"], "open": len(tasks), "overdue": n_over, "dueToday": n_today})
+    overdue.sort(key=lambda t: t["due"])
+    return {"today": today, "dueTodayTasks": due_today, "overdueTasks": overdue, "lists": lists}
 
 
 HANDLERS = {
