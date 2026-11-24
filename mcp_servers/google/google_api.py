@@ -75,7 +75,7 @@ def user_typed(db_path):
                 " WHERE t.role = 'tool' AND t.tool_name LIKE '%gmail_send' AND t.timestamp >= ?"
                 " AND instr(t.content, ?) > 0"
                 " AND u.role = 'user' AND u._compressed_summary = 0",
-                (since - 5, f'confirm_code="{code}"')).fetchall()
+                (since - 5, code)).fetchall()  # Hermes stores the result as JSON: quotes come back as \"
         except sqlite3.Error:
             return False
         finally:
@@ -330,6 +330,10 @@ class Google:
         elif confirm_code == code and self.user_said(code, self._asked[code][1]):
             del self._asked[code]
             return self.send_mail(to, subject, body, cc)
+        elif confirm_code:
+            return (f"NOT SENT: the user's own message does not contain the code {code} yet. Do not say the mail "
+                    f"was sent. Show the user the recipient ({', '.join(rcpt)}), subject and body again and ask "
+                    f"them to reply with {code} if they want it sent; then end your turn.")
         return (f"NOT SENT. Show the user the recipient ({', '.join(rcpt)}), subject and body, and tell them to "
                 f"reply with the code {code} if they want it sent; then end your turn. Never type or answer the "
                 f"code yourself. Only after the user's own message contains {code}, call gmail_send again with "
