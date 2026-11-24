@@ -325,8 +325,13 @@ services:
       BRAVE_API_KEY: ${BRAVE_API_KEY:-}   # ~/.config/personal-assistant/research.env; rỗng = chỉ SearXNG
       TZ: ${PA_TZ:-Asia/Ho_Chi_Minh}
       PA_GTASKS_MOCK: ${PA_GTASKS_MOCK:-}
+      # gmail_send to someone else: sends only when the user's own message has the code (google_api.user_typed).
+      PA_HERMES_STATE: /hermes/state.db
     volumes:
       - ${PA_CONF_DIR}/google:/data:ro
+      # Read-only: state.db (+ -wal/-shm) for the gmail_send check. The whole folder: SQLite's WAL files
+      # come and go next to the db.
+      - ${PA_HERMES_HOME}:/hermes:ro
     restart: unless-stopped
     logging: *logging
 

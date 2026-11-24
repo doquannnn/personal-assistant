@@ -75,8 +75,9 @@ def main():
     @server.tool(description=(
         "Send an email from the user's Gmail. to: list of addresses; use 'me' for the user's own address "
         "(you do not need to know it; mail to 'me' goes out right away). Mail to anyone else needs the user's "
-        "yes: the first call returns NOT SENT and a confirm_code; ask the user, and only after they agree call "
-        "again with the same arguments and that confirm_code. body: plain text."))
+        "own reply: the first call returns NOT SENT and a 6-digit code; show the mail, ask the user to reply with "
+        "the code, end your turn, and only after their message contains it call again with the same arguments "
+        "and confirm_code. body: plain text."))
     async def gmail_send(to: list[str], subject: str, body: str, cc: list[str] | None = None,
                          confirm_code: str | None = None) -> str:
         return await run("gmail_send", Google.send_confirmed, to, subject, body, cc, confirm_code)

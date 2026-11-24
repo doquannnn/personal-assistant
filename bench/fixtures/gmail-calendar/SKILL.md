@@ -23,5 +23,5 @@ Giờ luôn tính theo giờ Việt Nam, dạng "YYYY-MM-DD HH:MM".
 
 ## Gửi mail
 - Gửi cho chính người dùng: to = ["me"], không cần biết địa chỉ.
-- Gửi cho người khác: gmail_send lần đầu trả NOT SENT kèm confirm_code. Đọc lại người nhận, tiêu đề, nội dung, hỏi người dùng rồi dừng lượt. Chỉ gọi lại với confirm_code sau khi người dùng đồng ý.
+- Gửi cho người khác: gmail_send lần đầu trả NOT SENT kèm mã 6 số. Đọc lại người nhận, tiêu đề, nội dung, bảo người dùng gõ mã đó nếu muốn gửi rồi dừng lượt. Chỉ gọi lại với confirm_code khi tin nhắn của người dùng có mã.
 - Soạn nháp mà chỉ có tên người nhận: vẫn gọi gmail_draft với tên đó.

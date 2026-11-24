@@ -9,6 +9,8 @@ import hashlib
 import html
 import json
 import re
+import secrets
+import sqlite3
 import threading
 import time
 import urllib.error
@@ -29,7 +31,6 @@ SCOPES = [
     "https://www.googleapis.com/auth/tasks",
 ]
 BODY_CHARS = 8000
-CONFIRM_WAIT = 15     # seconds between asking the user and sending: longer than a model's immediate retry
 CONFIRM_TTL = 3600    # an unanswered question is forgotten after an hour
 LENGTH_WARN_TTL = 3600  # a "length kept" warning stays valid this long: the model may ask the user first
 
@@ -56,13 +57,42 @@ def urllib_http(method, url, headers=None, body=None, timeout=30):
         return status, {"raw": raw[:500].decode(errors="replace")}
 
 
+def user_typed(db_path):
+    """-> said(code, since): True when the user's own message, after the gmail_send result that showed
+    `code` and in that same conversation, contains the code. Reads Hermes' state.db (read-only).
+
+    Only a user-role row proves the user answered: the model, an email or a web page can write the code
+    into a tool call or a reply, never into the user's message. No state.db -> never confirmed."""
+    def said(code, since):
+        try:
+            db = sqlite3.connect(f"file:{db_path}?mode=ro", uri=True, timeout=5)
+        except sqlite3.Error:
+            return False
+        try:
+            rows = db.execute(
+                "SELECT u.content FROM messages t JOIN messages u"
+                " ON u.session_id = t.session_id AND u.id > t.id"
+                " WHERE t.role = 'tool' AND t.tool_name LIKE '%gmail_send' AND t.timestamp >= ?"
+                " AND instr(t.content, ?) > 0"
+                " AND u.role = 'user' AND u._compressed_summary = 0",
+                (since - 5, f'confirm_code="{code}"')).fetchall()
+        except sqlite3.Error:
+            return False
+        finally:
+            db.close()
+        return any(re.search(rf"(?<!\d){code}(?!\d)", c or "") for (c,) in rows)
+    return said
+
+
 class Google:
-    def __init__(self, client_id, client_secret, refresh_token, tz="UTC", http=urllib_http, clock=time.time):
+    def __init__(self, client_id, client_secret, refresh_token, tz="UTC", http=urllib_http, clock=time.time,
+                 user_said=lambda code, since: False):
         self.cid, self.secret, self.refresh = client_id, client_secret, refresh_token
         self.tz = ZoneInfo(tz)
         self.http = http
         self.clock = clock
-        self._asked = {}      # confirm code -> when the user was first asked (see send_confirmed)
+        self._asked = {}      # confirm code -> (mail it is for, when the user was asked); see send_confirmed
+        self.user_said = user_said
         self._length_warned = {}  # event id -> (end that was ignored, when) (see update_event)
         self._token, self._exp, self._lock = None, 0.0, threading.Lock()
         self._me = None
@@ -282,21 +312,28 @@ class Google:
         return f"Sent to {', '.join(self._addr(to))} (message id {r.get('id')})."
 
     def send_confirmed(self, to, subject, body, cc=None, confirm_code=None):
-        """gmail_send: mail to anyone but the user goes out only with the code of an earlier call,
-        and not in the same breath: the user must have had time to read it and answer."""
+        """gmail_send: mail to anyone but the user goes out only after the user typed the code in their
+        own message. The code is random and the check reads the user's message (user_said), so neither
+        the model nor text it read (an email, a web page) can confirm a mail by itself."""
         rcpt = self._addr(to) + self._addr(cc or [])
         if all(a.lower() == self.me().lower() for a in rcpt):
             return self.send_mail(to, subject, body, cc)
-        code = hashlib.sha256(json.dumps([sorted(a.lower() for a in rcpt), subject, body]).encode()).hexdigest()[:6]
+        mail = hashlib.sha256(json.dumps([sorted(a.lower() for a in rcpt), subject, body]).encode()).hexdigest()
         now = self.clock()
-        self._asked = {k: t for k, t in self._asked.items() if now - t < CONFIRM_TTL}
-        asked = self._asked.setdefault(code, now)
-        if confirm_code == code and now - asked >= CONFIRM_WAIT:
+        self._asked = {k: v for k, v in self._asked.items() if now - v[1] < CONFIRM_TTL}
+        code = next((k for k, v in self._asked.items() if v[0] == mail), None)
+        if code is None:
+            code = f"{secrets.randbelow(10**6):06d}"
+            while code in self._asked:
+                code = f"{secrets.randbelow(10**6):06d}"
+            self._asked[code] = (mail, now)
+        elif confirm_code == code and self.user_said(code, self._asked[code][1]):
             del self._asked[code]
             return self.send_mail(to, subject, body, cc)
-        return (f"NOT SENT. Show the user the recipient ({', '.join(rcpt)}), subject and body, ask whether to send, "
-                f"and end your turn. Only after the user agrees, call gmail_send again with the same to, subject, "
-                f"body and confirm_code=\"{code}\".")
+        return (f"NOT SENT. Show the user the recipient ({', '.join(rcpt)}), subject and body, and tell them to "
+                f"reply with the code {code} if they want it sent; then end your turn. Never type or answer the "
+                f"code yourself. Only after the user's own message contains {code}, call gmail_send again with "
+                f"the same to, subject, body and confirm_code=\"{code}\".")
 
     def draft_mail(self, to, subject, body, cc=None):
         good, names = [], []

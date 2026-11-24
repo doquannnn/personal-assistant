@@ -7,10 +7,12 @@ import json
 import os
 import pathlib
 
-from google_api import AuthError, Google
+from google_api import AuthError, Google, user_typed
 
 DIR = pathlib.Path(os.environ.get("PA_GOOGLE_DIR", "/data"))
 TZ = os.environ.get("TZ", "UTC")
+# Hermes' state.db (read-only): gmail_send checks there that the user typed the confirm code.
+STATE_DB = os.environ.get("PA_HERMES_STATE", "/hermes/state.db")
 NOT_CONNECTED = ("Google (Gmail, Calendar, Tasks) is not connected yet. Tell the user to run on the server "
                  "machine: python3 infra/google-auth.py")
 
@@ -33,7 +35,7 @@ def client():
         c = json.loads((DIR / "credentials.json").read_text())
         c = c.get("installed") or c.get("web")
         t = json.loads(tok.read_text())
-        g = Google(c["client_id"], c["client_secret"], t["refresh_token"], TZ)
+        g = Google(c["client_id"], c["client_secret"], t["refresh_token"], TZ, user_said=user_typed(STATE_DB))
         g.scopes = set((t.get("scope") or "").split())
         _client["g"], _client["mtime"] = g, mtime
     return _client["g"]
