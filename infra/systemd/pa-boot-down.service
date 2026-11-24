@@ -1,0 +1,11 @@
+[Unit]
+Description=Personal Assistant: gỡ container Docker tự bật lại lúc khởi động (chỉ start.sh mới bật)
+
+[Service]
+Type=oneshot
+EnvironmentFile=%h/.config/personal-assistant/web.env
+ExecStart=/usr/bin/env bash "${PA_REPO}/infra/boot-down.sh"
+TimeoutStartSec=6min
+
+[Install]
+WantedBy=default.target

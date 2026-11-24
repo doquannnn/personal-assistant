@@ -26,11 +26,12 @@ chat (GET) nhưng gửi tin (POST) bị 403 → app báo "Không kết nối đ�
 | File | Vai trò |
 |---|---|
 | `Caddyfile` | Serve bản web + proxy `/api/*` → agent, `/_report`, `/_ctx/*` → watch |
-| `install.sh` | Tạo thư mục deploy, file env, cài `pa-deploy` + `pa-backup` + `pa-heal`, bật linger (chạy lại thoải mái) |
+| `install.sh` | Tạo thư mục deploy, file env, cài `pa-deploy` + `pa-backup` + `pa-heal` + `pa-boot-down`, bật linger (chạy lại thoải mái) |
 | `autodeploy.sh` + `systemd/pa-deploy.{service,timer}` | Mỗi 2 phút kiểm tra `origin/main`; có commit mới → build image `pa-web`, thay container `web` |
 | `deploy.sh` | Deploy ngay, không chờ timer |
 | `backup.sh` + `systemd/pa-backup.{service,timer}` | Backup `~/.hermes` + snapshot mem0 (qdrant) hằng ngày |
 | `pa-heal.py` + `systemd/pa-heal.{service,timer}` | Mỗi phút: agent bị tạo lại riêng mà `llm-proxy`/`mcp` còn bám namespace của agent cũ → tạo lại chúng. Chạy cả khi không có terminal `start.sh`; agent tắt hoặc `start.sh` đang chạy thì không làm gì. Log: `journalctl --user -u pa-heal` |
+| `boot-down.sh` + `systemd/pa-boot-down.service` | Lúc máy khởi động: Docker tự bật lại container `unless-stopped` chưa được `down` (tắt máy khi `start.sh` còn chạy thì `down` lúc dọn dẹp thường hỏng vì Docker dừng trước) → gỡ cả stack, chỉ `./start.sh` mới bật ứng dụng. `start.sh` đang chạy thì không làm gì. Log: `journalctl --user -u pa-boot-down` |
 | `systemd/pa-simlife*.{service,timer}` | Người dùng mô phỏng mỗi đêm và báo cáo 7h30, cài bằng `bench/simlife/install.sh` (xem `bench/simlife/README.md`) |
 | `mem0.sh`, `mem0/patch-queue.py`, `mem0/patch-instructions.py`, `mem0/instructions.txt` | Cài plugin bộ nhớ dài hạn mem0 vào `~/.hermes` (start.sh gọi mỗi lần bật), vá để không bỏ lượt và để chỉ lưu sự thật về người dùng — mục 4d |
 | `memkeep/` | Màn hình Ký ức (API `/_memories`) và job dọn ký ức chỉ đề xuất — mục 4f |
