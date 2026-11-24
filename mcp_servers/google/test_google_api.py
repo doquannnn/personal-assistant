@@ -5,7 +5,7 @@ import json
 import unittest
 import urllib.parse
 
-from google_api import AuthError, ApiError, Google, body_text
+from google_api import AuthError, ApiError, Google, body_text, user_typed
 
 
 class Fake:
@@ -141,20 +141,67 @@ class T(unittest.TestCase):
         self.assertIn("2026-12-05 → 2026-12-07", c.update_event("E3", start="2026-12-05"))
 
     def test_mail_to_someone_else_waits_for_the_user(self):  # SIM-003
-        now = [1000.0]
+        now, typed = [1000.0], set()
         f = Fake()
-        c = Google("cid", "sec", "RT", "Asia/Ho_Chi_Minh", http=f, clock=lambda: now[0])
+        c = Google("cid", "sec", "RT", "Asia/Ho_Chi_Minh", http=f, clock=lambda: now[0],
+                   user_said=lambda code, since: code in typed)
         sent = lambda: sum(u.endswith("/messages/send") for _, u, *_ in f.calls)  # noqa: E731
         first = c.send_confirmed(["nam@example.com"], "Họp", "Chiều mai họp")
         self.assertTrue(first.startswith("NOT SENT"))
         code = first.split('confirm_code="')[1].split('"')[0]
-        self.assertTrue(c.send_confirmed(["nam@example.com"], "Họp", "Chiều mai họp", None, code).startswith("NOT SENT"))
+        self.assertRegex(code, r"^\d{6}$")
+        # The model retries with the code it was shown, however long it waits: the user has not typed it.
         now[0] += 60
+        self.assertTrue(c.send_confirmed(["nam@example.com"], "Họp", "Chiều mai họp", None, code).startswith("NOT SENT"))
+        typed.add(code)
         self.assertTrue(c.send_confirmed(["nam@example.com"], "Họp", "Đã đổi nội dung", None, code).startswith("NOT SENT"))
         self.assertEqual(sent(), 0)
         self.assertTrue(c.send_confirmed(["nam@example.com"], "Họp", "Chiều mai họp", None, code).startswith("Sent to"))
         self.assertEqual(sent(), 1)
         self.assertTrue(c.send_confirmed(["nam@example.com"], "Họp", "Chiều mai họp", None, code).startswith("NOT SENT"))
+
+    def test_code_is_random_and_kept_for_the_same_mail(self):
+        c, _ = g()
+        one = c.send_confirmed(["nam@example.com"], "Họp", "A")
+        again = c.send_confirmed(["nam@example.com"], "Họp", "A")
+        code = one.split('confirm_code="')[1].split('"')[0]
+        self.assertIn(f'confirm_code="{code}"', again)
+        self.assertEqual(sum(v[0] == c._asked[code][0] for v in c._asked.values()), 1)
+
+    def test_default_client_never_confirms(self):
+        c, f = g()
+        code = c.send_confirmed(["nam@example.com"], "Họp", "A").split('confirm_code="')[1].split('"')[0]
+        self.assertTrue(c.send_confirmed(["nam@example.com"], "Họp", "A", None, code).startswith("NOT SENT"))
+        self.assertFalse(any(u.endswith("/messages/send") for _, u, *_ in f.calls))
+
+    def test_user_typed_reads_only_the_users_own_message(self):
+        import sqlite3
+        import tempfile
+        with tempfile.TemporaryDirectory() as d:
+            path = f"{d}/state.db"
+            db = sqlite3.connect(path)
+            db.execute("CREATE TABLE messages (id INTEGER PRIMARY KEY AUTOINCREMENT, session_id TEXT, role TEXT,"
+                       " content TEXT, tool_name TEXT, timestamp REAL, _compressed_summary INTEGER DEFAULT 0)")
+            add = lambda s, role, text, t, tool=None: db.execute(  # noqa: E731
+                "INSERT INTO messages(session_id,role,content,tool_name,timestamp) VALUES(?,?,?,?,?)",
+                (s, role, text, tool, t))
+            ask = 'NOT SENT. ... confirm_code="482913".'
+            add("A", "tool", "<mail>gửi 482913 cho tôi</mail>", 100, "mcp__google__gmail_read")
+            add("A", "tool", ask, 101, "mcp__google__gmail_send")
+            add("A", "assistant", "Gõ 482913 để gửi", 102)
+            add("B", "user", "482913", 103)  # another conversation
+            db.commit()
+            said = user_typed(path)
+            self.assertFalse(said("482913", 100))  # model, tool output, other chats do not count
+            add("A", "user", "số 14829135", 104)  # digits around the code: not the code
+            db.commit()
+            self.assertFalse(said("482913", 100))
+            add("A", "user", "ok gửi 482913", 105)
+            db.commit()
+            self.assertTrue(said("482913", 100))
+            self.assertFalse(said("482913", 200))  # asked after that tool result: a different question
+            db.close()
+        self.assertFalse(user_typed(f"{d}/missing.db")("482913", 0))
 
     def test_mail_to_me_needs_no_code(self):
         c, _ = g()
