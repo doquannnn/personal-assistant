@@ -68,14 +68,15 @@ Chỉ một profile Hermes (default, `~/.hermes`); không có bản dev/preview.
 ## Python
 
 - `llm-proxy.py`, `llm-warmup.py`, `pa-watch.py`, `bench/latency.py`, `docs-index/build.py`: chỉ stdlib, Python 3.14.
-  Thêm dependency ngoài thì chuyển sang uv workspace trước (xem kế hoạch, mục 2).
+  Cần gói ngoài thì đặt code vào một thành viên uv workspace (như `mcp_servers/*`, mục MCP server bên dưới).
 
 ## Docker Compose
 
 - Compose 2.40.3, luôn gọi qua `../dc` (thêm `--env-file versions.env`, `PA_UID/PA_GID`).
 - `compose.yaml`: `llm`, `agent`, `llm-proxy` (chung network namespace với `agent`), `llm-warmup`,
-  `web`, `watch` (canh lỗi, `pa-watch.py`), `searxng` (tìm kiếm web, không publish cổng), `mcp` (3 MCP server trong một tiến trình, chung namespace với `agent`), `qdrant` + `embed` (mem0, không publish cổng), `tunnel` (profile `tunnel`), công cụ `flutter` / `python` (profile `tools`). Dockerfile ở `docker/`.
-- `../start.sh` chạy cả stack (Ctrl+C = `down`). systemd: `pa-deploy.timer`, `pa-backup.timer`, `pa-heal.timer`.
+  `web`, `watch` (canh lỗi, `pa-watch.py`), `memkeep` (dọn ký ức mem0), `searxng` (tìm kiếm web, không publish cổng), `mcp` (3 MCP server trong một tiến trình, chung namespace với `agent`), `qdrant` + `embed` (mem0, không publish cổng), `tunnel` (profile `tunnel`), công cụ `flutter` / `python` (profile `tools`). Dockerfile ở `docker/`.
+- `../start.sh` chạy cả stack (Ctrl+C = `down`). systemd (`systemd/`): `pa-deploy.timer`, `pa-backup.timer`,
+  `pa-heal.timer`, `pa-simlife.timer`, `pa-simlife-report.timer`, `pa-boot-down.service`.
   Thử thay đổi hạ tầng bằng project khác (`./dc -p pa-test ...` + cổng `PA_*_PORT` khác) để không tranh cổng với bản thật.
 - `llm-proxy` chung network namespace với `agent`: tạo lại agent thì luôn kèm proxy
   (`./dc up -d agent llm-proxy`), nếu không proxy mất mạng và mọi lượt chat lỗi (19/11: gần 9 tiếng

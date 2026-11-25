@@ -1,8 +1,8 @@
 # app/ — Flutter 3.47.9, Dart 3.13.7
 
-Dependency: `http` 1.6.0, `shared_preferences` 2.5.6, `image_picker` (ảnh: camera/thư viện; trên web
-resize bằng canvas), `crypto` (sha256 ghép ảnh đã gửi với transcript), `cupertino_icons` 1.0.9,
-lint `flutter_lints` 6.
+Dependency (bản ghim ở `pubspec.lock`): `http`, `shared_preferences`, `image_picker` (ảnh: camera/thư
+viện; trên web resize bằng canvas), `crypto` (sha256 ghép ảnh đã gửi với transcript),
+`flutter_markdown_plus`, `url_launcher`, `cupertino_icons`, lint `flutter_lints` 6.
 Ảnh: picker web giữ nguyên định dạng gốc khi resize, mà llama.cpp chỉ đọc JPEG/PNG/GIF, nên
 `data/image_format.dart` vẽ lại WebP/HEIC/… thành PNG trước khi gửi. Safari iOS luôn hiện sheet
 riêng (Photo Library / Take Photo / Choose File) cho input file, web không mở thẳng thư viện được:
@@ -19,7 +19,7 @@ Tra cứu: hướng dẫn và breaking changes ở
 
 - **Màu**: dùng `Color.withValues(alpha: ...)` (code đang dùng), không dùng `withOpacity`.
 - **Font biến thiên (Geist)**: từ 3.41, `fontWeight` tự đặt trục `wght`; không cần
-  `FontVariation('wght', ...)` kèm theo nữa. `theme/` còn 2 chỗ đặt `fontVariations` thủ công,
+  `FontVariation('wght', ...)` kèm theo nữa. `theme/typography.dart` còn đặt `fontVariations` thủ công,
   giữ đồng bộ với `fontWeight` nếu sửa. `FontWeight` nhận số nguyên bất kỳ 1–1000.
 - **`describeEnum` đã bị xoá** (3.47): dùng `enumValue.name`.
 - **`IconData` là `final`** (3.44): không kế thừa/implement.
@@ -33,7 +33,7 @@ Tra cứu: hướng dẫn và breaking changes ở
 
 `package:flutter/material.dart` và `cupertino.dart` bị deprecated chính thức ở 3.50, thay bằng
 gói `material_ui` / `cupertino_ui` trên pub.dev (bản 1.0 có từ 3.47, giống hệt code trong SDK).
-Hiện 10 file import `package:flutter/material.dart`. Chưa cần đổi; khi nâng lên 3.50 đọc
+Phần lớn file UI import `package:flutter/material.dart`. Chưa cần đổi; khi nâng lên 3.50 đọc
 `release/breaking-changes/material-ui-and-cupertino-ui.md` rồi chuyển một lượt.
 
 ## Build
