@@ -31,7 +31,7 @@ chạy `python3 docs-index/build.py`).
 | SearXNG | 2026.11.14-a7128d5d1 | `docs-index/raw/searxng@*/docs/admin/settings/`, `.../docs/dev/search_api.rst` |
 | Qdrant | v1.20.1 | `docs-index/raw/qdrant@*/docs/` (bộ nhớ mem0; embedding bge-m3 chạy bằng llama-server, service `embed`) |
 | Plugin mem0 | 1.3.0 | `~/.hermes/plugins/mem0/` (README, `__init__.py`); `infra/README.md` mục 4d |
-| Python | 3.14 | code của repo chỉ dùng stdlib; `pyproject.toml` + `uv.lock` |
+| Python | 3.14 | script gốc (`infra/`, `bench/`, `docs-index/`) chỉ dùng stdlib; MCP server `mcp_servers/*` là thành viên uv workspace có gói riêng; `pyproject.toml` + `uv.lock` |
 
 ## Bug từ người dùng mô phỏng (simlife)
 
