@@ -1,17 +1,10 @@
-# personal_assistant
+# Personal Assistant — Flutter client
 
-A new Flutter project.
+Thin client for the assistant: chat with live SSE streaming (reasoning and tool activity shown under
+each reply), conversation list, Memories screen, photo upload, context gauge. Runs as a PWA on iPhone;
+the same code builds for Android and desktop. All AI logic lives in the agent, see the
+[root README](../README.md) and [ARCHITECTURE.md](../ARCHITECTURE.md).
 
-## Getting Started
-
-This project is a starting point for a Flutter application.
-
-A few resources to get you started if this is your first Flutter project:
-
-- [Learn Flutter](https://docs.flutter.dev/get-started/learn-flutter)
-- [Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Flutter learning resources](https://docs.flutter.dev/reference/learning-resources)
-
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+```bash
+flutter analyze && flutter test
+```
